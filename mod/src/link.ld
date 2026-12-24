@@ -17,5 +17,6 @@ SECTIONS
     } > sdram AT > flash
     __code_load = LOADADDR(.code);
     .bss (NOLOAD) : ALIGN(8) { *(.bss .bss.*) *(COMMON) __bss_end = .; } > sdram
+    ASSERT(vn_boot == ORIGIN(flash), "vn_boot must come first")
     /DISCARD/ : { *(.ARM.exidx*) *(.ARM.extab*) *(.comment) *(.ARM.attributes) }
 }

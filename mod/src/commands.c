@@ -22,6 +22,8 @@ u32 vn_media_cmd_dispatch(const u8 *msg)
 {
     u32 a = arg(msg, 0), b = arg(msg, 1), c = arg(msg, 2), album = a >> 12 & 0xFFF, track = a & 0xFFF, word = a & 0x1FFFFFF;
 
+    if (msg[0] == 0x09 && (a & SD_BIT))
+        vn.told = vn.active && vn.message;
     if (!(a & SD_BIT) || !vn.active)
         return orig_media_cmd_dispatch(msg);
     switch (msg[0]) {
@@ -112,25 +114,41 @@ static int start_card(int again)
     return card_error || file_error;
 }
 
-/* A card that cannot be read is offered as one track with ten seconds of silence; its title says what is wrong. The original only shows NO SD AUDIO TRACK. */
-static int show_error(void)
+#define MESSAGE_SECONDS 10
+#define MESSAGE_ID (1 << 22 | MESSAGE_SECONDS)          /* what SC takes as the identity of every card that shows a message, see command 0C */
+
+/* A card that cannot be played is offered as one track with ten seconds of silence; its title says why. The original shows NO SD AUDIO TRACK in all these cases.
+   It still does so for a card up to 2 GB that is in order and just has no music on it: SC treats a card with a track as a medium of its own, and the display and the
+   buttons would no longer behave as usual for somebody who uses the card for sample pads. */
+static int show_error(int answered)
 {
-    static const char format[] = "NOT FAT32: FORMAT CARD ON A PC", files[] = "FILE SYSTEM ERROR";
+    static const char format[] = "NOT FAT32: FORMAT CARD ON A PC", own[] = "NO FILE SYSTEM: USE SD FORMAT", none[] = "NO MP3 FILES ON THIS CARD";
+    int faulty = card_error || card_errors || !answered;
+    if (!faulty && !file_error && card_is_standard())
+        return -1;
     lock();
     memset(&tracks[0], 0, sizeof tracks[0]);
-    if (card_error)
+    if (faulty)
         card_describe(tracks[0].title, card_error);
-    else if (file_error == NO_FILE_SYSTEM)
-        memcpy(tracks[0].title, format, sizeof format);
+    else if (!file_error)
+        memcpy(tracks[0].title, none, sizeof none);
+    else if (card_is_standard())                        /* FAT32 would do for music, but not for sample pads */
+        memcpy(tracks[0].title, own, sizeof own);
     else
-        memcpy(tracks[0].title, files, sizeof files);
-    tracks[0].length = 750;
+        memcpy(tracks[0].title, format, sizeof format);
+    tracks[0].length = 75 * MESSAGE_SECONDS;
     vn.tracks = vn.message = 1;
-    vn.seconds = 10;
+    vn.seconds = MESSAGE_SECONDS;
     vn.active = 1;
     unlock();
     return 0;
 }
+
+/* SC offers to save panel data (cue points) for every card with a track, and first deletes what is on the card. A message has no panel data, and the card may only be
+   unreadable for the moment. -20 = NO DATA on the display */
+static int is_message(int medium, u32 id) { return medium == 1 && id == MESSAGE_ID; }
+int vn_usr_pnl_create(int medium, u32 id, u32 size) { return is_message(medium, id) ? -20 : orig_usr_pnl_create(medium, id, size); }
+int vn_usr_pnl_delete(int medium, u32 id) { return is_message(medium, id) ? -20 : orig_usr_pnl_delete(medium, id); }
 
 /* One attempt to mount the card in the slot. 0 = ready to play, -1 = nothing to play on it, 1 = it stopped answering on the way: worth another attempt */
 static int mount(void)
@@ -198,9 +216,13 @@ int vn_sda_mount_and_index(void)
         dly_tsk(200);                                   /* the original also makes two attempts */
         if (sdp_card_switch())
             r = mount();
+        if (r > 0 && card_is_standard() && !sdp_changed && sdp_card_switch() && orig_sda_mount_and_index() == 0) {
+            sd_audio = 1;                               /* the original driver gets on better with this small card. (changed: another card is in the slot by now, perhaps SDHC) */
+            r = 0;
+        }
     }
-    if (r && (card_error || file_error) && sdp_card_switch())
-        r = show_error();
+    if (r && sdp_card_switch())
+        r = show_error(r < 0);
     return r ? -1 : 0;
 }
 

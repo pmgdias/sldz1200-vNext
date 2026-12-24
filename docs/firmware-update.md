@@ -18,11 +18,12 @@ Statements marked **[run]** were observed by executing the original boot loaders
 
 From the service manual, with the reasons found in the code:
 
-1. Use an SD card of 64 MB or less, formatted in the unit. See [Which cards work](#which-cards-work).
-2. Copy `DZ12MD.DAT` and `DZ12SC.DAT` to the root directory. Both must be present, with these names.
+1. Use an SD card of 64 MB or less, formatted in the unit, or prepare a [larger one](#cards-from-128-mb-to-2-gb). See [Which cards work](#which-cards-work).
+2. Copy `DZ12MD.DAT` and `DZ12SC.DAT` to the root directory. Both must be present, with these names. Take the card out of the PC, put it in again and compare size and checksum of both copies with the originals; for the modified firmware they are in
+   `version.txt`. On Windows, `certutil -hashfile E:\DZ12MD.DAT SHA256` prints the checksum. A file that was cut off while copying can destroy the boot loader, see [above](#in-short).
 3. Switch on while holding CUE PADS 1, 2, 3 and 4. All four are needed; with three the unit starts normally. **[run]**
 4. Do not switch off until all pads are lit. The simulated v2.3 update takes 104 seconds; the manual says about two minutes.
-5. Switch off and on again. The boot loader waits; it does not restart by itself. **[run]**
+5. Switch off, take the card out and switch on again. The boot loader waits; it does not restart by itself. **[run]** From version 1.1 on, the modified firmware shows [its version](modifying.md#which-firmware-is-running) below DZ1200.
 
 ### Which cards work
 
@@ -33,24 +34,36 @@ card layouts ([`emu_card.py`](../analysis/scripts/emu_card.py)): **[run]**
 |---|---|
 | FAT12, formatted by the unit or to the SD standard | accepted |
 | FAT12, formatted by Windows | **rejected** |
-| FAT16 or FAT32 | **rejected** |
+| FAT16 or FAT32, that is every usual format of a card above 64 MB | **rejected** |
 | more than 512 root entries, or one FAT copy | rejected |
 
 SD cards above 64 MB are normally formatted as FAT16, which explains the size limit in the manual. Windows writes boot code right after the
 `FAT12` label in the boot sector; the loader compares the label as a zero-terminated string, so the extra bytes make it fail. That explains why
 the manual insists on formatting in the unit.
 
-If no small card is available, a larger one can be prepared with a volume the loader accepts:
+The unit itself also formats a card above 64 MB as FAT16, so SD FORMAT does not help. On a real turntable, a card of 128 MB was refused: CUE PADS 1 and 2 lit, CUE PAD 3 flashing.
+
+### Cards from 128 MB to 2 GB
+
+A larger card can be prepared with a small volume that the loader accepts. `mod/build.py` makes a card image with such a volume for every version: `update-card.img` lies beside the modified files, and beside the original ones in `stock/`.
+
+Write it to the card with a raw image writer such as balenaEtcher or Win32 Disk Imager. Copying the image file onto the card is not enough. **The program overwrites whatever drive is selected.** First take all other cards and USB drives out of the PC, and
+check the size that the program shows: about 120 MB for a card of 128 MB.
+
+Afterwards the card must not be formatted, neither on a PC nor in the unit. Files can be added and replaced as usual, so the next version needs no image writer, only the two `.DAT` files copied to the card. **[run]** To use the full size of the card again,
+format it with the [SD Memory Card Formatter](https://www.sdcard.org/downloads/formatter/).
+
+For other files, [`make_card_image.py`](../analysis/scripts/make_card_image.py) makes the image. Without `--md` and `--sc` it takes the original files:
 
 ```sh
 cd analysis/scripts
-python make_card_image.py card.img --mb 64
-python simulate_update.py --card card.img      # expect PASS after 1-2 minutes
+python make_card_image.py card.img --mb 64 --md my/DZ12MD.DAT --sc my/DZ12SC.DAT
+python simulate_update.py --card card.img --card-mb 128 --md my/DZ12MD.DAT --sc my/DZ12SC.DAT      # expect PASS after a minute
 ```
 
-Write `card.img` to the card with a raw image writer such as balenaEtcher or Win32 Disk Imager (this erases the card). Copying the image file onto the card is not enough. On a real turntable this worked with a card of
-128 MB that had been refused before: CUE PADS 1 and 2 lit, CUE PAD 3 flashing. SDHC and SDXC cards (above 2 GB) postdate this unit and
-should not be expected to work. `--card` also accepts a dump of a real card, to find out why it is refused.
+With `--card-mb`, the loader's own card driver runs as well, against a model of the SD controller and of the card. It accepted this image on cards of 128 MB and 2 GB, and all files arrived complete. **[run]** On a real turntable the update worked after this
+image had been provided for the card of 128 MB that had been refused before.
+SDHC and SDXC cards (above 2 GB) do not work: the loader cannot start them. **[run]** `--card` also accepts a dump of a real card, to find out why it is refused.
 
 ### What the pads mean
 
@@ -180,5 +193,5 @@ Practical rules:
 
 * Keep the file larger than 64 KiB and the application at offset `0x10000`.
 * Leave the first 64 KiB as they are. They are not flashed, but a wrong start is one mistake less.
-* Change one processor at a time, using the original file for the other. Both files must be on the card.
+* When you try something new, change one processor at a time and use the original file for the other. Both files must be on the card. The versions in `mod/` belong together from 1.1 on: always install both of their files.
 * Finished changes with their own build script and tests are in [`mod/`](../mod/README.md); see [Changing the firmware](modifying.md).

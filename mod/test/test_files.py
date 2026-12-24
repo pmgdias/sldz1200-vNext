@@ -1,6 +1,6 @@
 """Sample pads, panel data and formatting: SC's file commands, given to the original and to the modified MD program, must leave exactly the same card behind.
 
-    python test_files.py [part ...]        parts: pads format large disc_panel exchange driver
+    python test_files.py [part ...]        parts: pads format large disc_panel message exchange driver
 
 "large" does the same with an SDHC card: the commands have to fail quickly, and nothing may be written. "exchange" and "driver" change the card at a bad moment.
 """
@@ -124,6 +124,29 @@ def part_disc_panel():
     return ok & expect("plays", len(u.sectors) >= 60, True)
 
 
+def part_message():
+    """A card that shows a message has an identity for SC, 0040000A, and SC offers to save panel data for it. It deletes the panel file of the card first, but that may
+    belong to music that is only unreadable for the moment. So MD refuses both. The panel data of other cards, and of a disc with the same number, are saved as before."""
+    ok = True
+    panel = bytes(i ^ 0x55 for i in range(224))
+    for path in (STOCK, IMAGE):
+        u, c = unit(path, "sd")
+        send(u, 0x1B, P("<H", 1))
+        saved = [send(u, 0x13, P("<III", 1, 0xC00006, 224))[1], send(u, 0x0A, P("<H", 224) + panel)[1], send(u, 0x05)[1], send(u, 0x1C)[1]]
+        ok &= expect(f"{'original' if path == STOCK else 'modified'}: panel data of an ordinary card", saved, [0, 224, 0, 224])
+        before = c.writes
+        refused = [send(u, 0x12, P("<II", 1, 0x40000A))[1], send(u, 0x13, P("<III", 1, 0x40000A, 224))[1]]
+        if path == IMAGE:
+            ok &= expect("  delete and create for a message: NO DATA", refused, [-20, -20]) & expect("  write commands", c.writes - before, 0)
+            ok &= expect("  the panel data are still there", panel in send(u, 0x0E, P("<IIH", 1, 0xC00006, 224))[0], True)
+        else:
+            print(f"         the original answers {refused} and writes {c.writes - before} times")
+        send(u, 0x05)
+        ok &= expect("  a disc with this number", [send(u, 0x13, P("<III", 0, 0x40000A, 224))[1], send(u, 0x0A, P("<H", 224) + panel)[1], send(u, 0x05)[1]], [0, 224, 0])
+        send(u, 0x1B, P("<H", 0))
+    return ok
+
+
 def part_exchange():
     """The card is changed between two writes: nothing of the second one may get to the new card."""
     ok = True
@@ -165,7 +188,7 @@ def part_driver():
     return ok & expect("write after the exchange fails", request(4), 4) & expect("write commands to the second card", second.writes, 0)
 
 
-PARTS = {"pads": part_pads, "format": part_format, "large": part_large, "disc_panel": part_disc_panel, "exchange": part_exchange, "driver": part_driver}
+PARTS = {"pads": part_pads, "format": part_format, "large": part_large, "disc_panel": part_disc_panel, "message": part_message, "exchange": part_exchange, "driver": part_driver}
 
 if __name__ == "__main__":
     good = all([PARTS[p]() for p in sys.argv[1:] or PARTS])

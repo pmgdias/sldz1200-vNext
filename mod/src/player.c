@@ -90,7 +90,8 @@ u32 vn_cd_abort_requested(void)
     return sdplay_cancel;
 }
 
-/* Ordinary silence for a card that only shows a message. The original marks its silence as faulty, and SC would never take the card as ready to play. */
+/* Ordinary silence for a card that only shows a message. The original marks its silence as faulty, and SC would never take the card as ready to play.
+   But if the card had music on it a moment ago and SC does not know yet that it has become unreadable, TRACK ERROR is the right answer. */
 static void send_silence(u32 track, u32 first, u32 count)
 {
     u32 i, header[2];
@@ -134,7 +135,7 @@ void vn_sdplay_run_request(void)
         return;
     }
     if (vn.message) {
-        send_silence(sdplay_req_track, sdplay_req_first, sdplay_req_count);
+        (vn.told ? send_silence : sdplay_send_silence)(sdplay_req_track, sdplay_req_first, sdplay_req_count);
         sdplay_req_active = 0;
         return;
     }

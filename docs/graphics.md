@@ -10,7 +10,7 @@ python extract_assets.py ../out/assets
 
 ## Display
 
-The panel has 128 x 128 dots, black or white. The controller understands the commands of a Toshiba T6963C (data at `06900000`, commands at `06900004`).
+The panel has 128 x 128 dots, black or white. The window is round, so the corners are not visible; how much exactly has not been measured. The original main screen keeps its lowest lines within 57 dots of the middle. The controller understands the commands of a Toshiba T6963C (data at `06900000`, commands at `06900004`).
 
 SC draws into two layers in SDRAM with one byte per dot:
 
@@ -65,5 +65,4 @@ A character consists of vertical strips, each 8 dots wide, from left to right. A
 
 ## Changing them
 
-A picture or character can be replaced by overwriting its bytes in `DZ12SC.DAT`, as long as the size stays the same. The updater does not check the contents. This has not been tried, and it means installing a
-modified SC program as well, which the [MP3 and card changes](modifying.md) avoid.
+A picture or character can be replaced by overwriting its bytes in `DZ12SC.DAT`, as long as the size stays the same. The updater does not check the contents. This has not been tried.

@@ -380,7 +380,7 @@ def unreadable():
         u.command(1, SD)
         ok &= expect(f"{kind}: the card manager finishes", u.run(lambda: u.r16(0xA3DC8A) == 0, 5000), True)
         ok &= expect(f"{kind}: original mount function called", len(called) >= 1, kind == "sd")
-        ok &= expect(f"{kind}: message instead of tracks", titles(u, u.command(9, SD)), ["NOT FAT32: FORMAT CARD ON A PC"])
+        ok &= expect(f"{kind}: message instead of tracks", titles(u, u.command(9, SD)), ["NO FILE SYSTEM: USE SD FORMAT" if kind == "sd" else "NOT FAT32: FORMAT CARD ON A PC"])
     return ok
 
 
@@ -413,6 +413,78 @@ def messages():
     return ok
 
 
+def empty():
+    """Cards that can be read but have nothing to play, and cards that fail while the files are being looked for. The original shows NO SD AUDIO TRACK for all of them.
+    That must stay so for small cards that are in order, because they are used for sample pads; in all other cases the title of a silent track says what is wrong.
+    The original code gets its chance with small cards."""
+    def pads(v):
+        v.file(v.folder(v.folder(v.rootdir, "PRIVATE"), "MEIGROUP"), "PAD.SWV", bytes(3000))
+        v.file(v.rootdir, "readme.txt", bytes(100))
+    ok = True
+    for kind, bad, want in (("sd", False, None), ("sdhc", False, "NO MP3 FILES ON THIS CARD"), ("sd", True, "READ ERROR (18:-5 V:0 H:0)"), ("sdhc", True, "READ ERROR (18:-5 V:1 H:1)")):
+        v = Volume(32, 3850000 if kind == "sd" else 15000000, 8, card_sectors=3862528 if kind == "sd" else 15010000)
+        pads(v)
+        if bad:
+            for i in range(6):
+                v.file(v.folder(v.rootdir, f"Folder {i}"), "song.mp3", mp3(100))
+        c = Card(kind, v.sectors, v.finish())
+        if bad:                                                          # the root folder can be read, the folders in it cannot
+            c.bad = {v.sector(f["cluster"]) + k for f in v.rootdir["entries"] if f["attr"] & 0x10 for k in range(8)}
+        u = unit(c)
+        called = []
+        u.replace(0x906EA0, lambda x, *a: called.append(1) or _leave(x, 0xFFFFFFFF))
+        status = u.select_card(30000)
+        n = u.command(9, SD)
+        ok &= expect(f"{kind}, {'folders cannot be read' if bad else 'no MP3 files'}: status, titles", (status, titles(u, n)), (0, [want] if want else []))
+        ok &= expect("  original mount function called", len(called) >= 1, kind == "sd") & expect("  card never written", c.writes, 0)
+        if want is None:
+            ok &= expect("  albums: SC then shows NO SD AUDIO TRACK", u.command(7, SD), 0)
+            continue
+        ok &= expect("  length", u.command(0x0B, SD), 750)
+        u.sectors.clear()
+        u.command(5, SD, 0, 60)
+        u.run(lambda: not busy(u), 3000)
+        u.run(ms=300)
+        ok &= expect("  silence without an error mark", [len(u.sectors), sum(1 for x in u.sectors if x[1] >> 31)], [60, 0])
+    return ok
+
+
+def old_list():
+    """The folders of a card become unreadable while SC has the card for its own files. SC does not ask for the tracks again, so requests for the old ones must be answered
+    with an error, not with silence. After SC has asked, the message is an ordinary track."""
+    from test_files import send
+    ok = True
+    for kind in ("sd", "sdhc"):
+        folders = []
+
+        def extra(v):
+            for i in range(6):
+                folders.append(v.folder(v.rootdir, f"Folder {i}"))
+                v.file(folders[-1], "song.mp3", mp3(300, 128, seed=i))
+            extra.volume = v
+        c = card(names=(), kind=kind, extra=extra)
+        u = unit(c)
+        u.replace(0x906EA0, lambda x, *a: _leave(x, 0xFFFFFFFF))
+        ok &= expect(f"{kind}: status, tracks", (u.select_card(), u.command(9, SD)), (0, 6))
+        send(u, 0x1B, b"\1\0")                                           # SC opens the card for its own files
+        c.bad = {extra.volume.sector(f["cluster"]) + k for f in folders for k in range(64)}
+        send(u, 0x1B, b"\0\0")
+        u.run(lambda: u.command(0, SD) == 0, 30000)
+        for track in (0, 3):
+            u.sectors.clear()
+            u.command(5, SD | track, 0, 60)
+            u.run(lambda: not busy(u), 5000)
+            u.run(ms=300)
+            ok &= expect(f"  old track {track + 1}: blocks, marked as faulty", (len(u.sectors), sum(1 for x in u.sectors if x[1] >> 31)), (60, 60))
+        ok &= expect("  message", titles(u, u.command(9, SD))[0][:10], "READ ERROR")
+        u.sectors.clear()
+        u.command(5, SD, 0, 60)
+        u.run(lambda: not busy(u), 5000)
+        u.run(ms=300)
+        ok &= expect("  now silence without an error mark", (len(u.sectors), sum(1 for x in u.sectors if x[1] >> 31)), (60, 0))
+    return ok
+
+
 def _leave(u, value):
     """return from a function whose first instruction (stmdb sp!,{r4-r9,lr}) has already run"""
     t = u.tasks[2]
@@ -435,7 +507,7 @@ def symbol(name):
 
 PARTS = dict(dead_decoder=dead_decoder, memory=memory, power_up=power_up, interrupt=interrupt, removal=removal, switching=switching, own_files=own_files, sd_audio=sd_audio,
              unreadable=unreadable, stack=stack, contact=contact, knocks=knocks, cue_points=cue_points,
-             pulled_early=pulled_early, disc_question=disc_question, exchanged=exchanged, messages=messages)
+             pulled_early=pulled_early, disc_question=disc_question, exchanged=exchanged, messages=messages, empty=empty, old_list=old_list)
 
 if __name__ == "__main__":
     todo = sys.argv[1:] or list(PARTS)

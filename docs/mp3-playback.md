@@ -53,8 +53,8 @@ The limit is built by two instructions in `0092f75c`, and both checks above depe
 The instruction before it loads `0x200`, so the limit becomes `0x4E200` = 320,000. In the file the word is stored low byte first:
 `BB EB 8E E2` becomes `4E EA 8E E2`.
 
-With this change no rate is flagged any more, and a 320 kbps disc that the original refuses plays to the end. **[run]** `mod/build.py --only-bitrate` makes this file. It has
-**not been tried on a turntable**. [`emu_bitrate.py`](../analysis/scripts/emu_bitrate.py) reproduces the measurements for the original code.
+With this change no rate is flagged any more, and a 320 kbps disc that the original refuses plays to the end. **[run]** `mod/build.py --only-bitrate` makes this change and
+adds the version on the display. The same instruction is changed in the full version 1.0, which runs on a real turntable. [`emu_bitrate.py`](../analysis/scripts/emu_bitrate.py) reproduces the measurements for the original code.
 
 ## How an MP3 disc is played
 

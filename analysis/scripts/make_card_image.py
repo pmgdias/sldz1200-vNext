@@ -9,8 +9,11 @@ which is what Windows and mkfs write.  Cards above 64 MB are normally FAT16 and
 fail for that reason.  This image avoids all of that, so it can be written to the
 start of a larger card (not SDHC/SDXC: the unit predates those).
 
-Writing an image erases the card.  Afterwards let the unit format the card again
-before normal use.
+Without --md and --sc the image contains the original files from ../../firmware.
+
+Writing an image erases the card.  Afterwards the card can be used without
+formatting it.  Do not format it as long as it is to be used for updates: the unit
+and Windows format cards above 64 MB in ways that the updater refuses.
 """
 from __future__ import annotations
 

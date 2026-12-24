@@ -3,14 +3,13 @@
 How to return from a modified firmware to Panasonic's v2.3, why this works even after a failed experiment, and the few things that could make it
 impossible.
 
-**[run]** marks what was tried with the original boot loaders in the [update simulator](../analysis/scripts/simulate_update.py). On a real turntable,
-an update to the modified firmware has been done, but not yet the way back.
+**[run]** marks what was tried with the original boot loaders in the [update simulator](../analysis/scripts/simulate_update.py). On a real turntable, an update to the modified firmware has been done, but not yet the way back.
 
 ## In short
 
 * Going back is an ordinary update with the two original files. It needs only the boot loaders, not a working firmware. **[run]**
 * An update never writes the boot loaders, so a modified firmware that crashes, or a power cut in the middle, can be repaired with a second update. **[run]**
-* The changes described in [Changing the firmware](modifying.md) replace the MD program only. SC, its settings memory and the panel processor keep what they have.
+* The changes described in [Changing the firmware](modifying.md) are in the MD program, apart from the version on SC's start-up screen. SC's settings memory and the panel processor keep what they have.
 * Two areas cannot be restored from the update files: the boot loaders, and the last 64 KB of MD's flash with this unit's own SD-Audio keys. Files made with
   `mod/build.py` do not reach either of them.
 
@@ -23,8 +22,8 @@ an update to the modified firmware has been done, but not yet the way back.
    | `DZ12MD.DAT` | 452,656 | `44d39b542f57cdc263719b449199e9440989a6e1369e457af753bd625e51c66f` |
    | `DZ12SC.DAT` | 1,577,440 | `6a98b20ceb58ea24aae40bf35c5bcd7cd2979e13601941e7c40c293881212ebb` |
 
-2. **Prepare the update card.** The boot loader is strict: FAT12, in practice 64 MB or less, formatted in the unit.
-   See [which cards work](firmware-update.md#which-cards-work).
+2. **Prepare the update card.** The boot loader is strict. Use a card of 64 MB or less that was formatted in the unit, or write `mod/out/stock/update-card.img` to a card from 128 MB to 2 GB with a raw image writer; this erases the card, or [whatever drive is selected](firmware-update.md#cards-from-128-mb-to-2-gb).
+   Larger cards that are formatted in the usual way are refused. See [which cards work](firmware-update.md#which-cards-work).
 3. **Install the original v2.3 files once, with this card.** It changes nothing on a unit that already has v2.3, and it proves that your card, the pads and the
    procedure work, before anything depends on them. If your unit still has an older version, this step is the point of no return to it: only v2.3 is publicly
    available.
@@ -33,14 +32,15 @@ an update to the modified firmware has been done, but not yet the way back.
 
 1. Take any SDHC or SDXC card out of the unit, and keep such cards out from now on. With one in the slot, the original firmware hangs at power-up; discs do not play
    either, whatever PLAY SELECT is set to. Taking the card out ends it. **[run]**
-2. Copy both files from `mod/out/stock/` to the root folder of the update card. Compare the copies with the originals; the updater does not check them.
+2. Copy both files from `mod/out/stock/` to the root folder of a card that the updater has accepted before, or write `mod/out/stock/update-card.img` to the card, which [erases it](firmware-update.md#cards-from-128-mb-to-2-gb).
+   [Compare the copies](firmware-update.md#doing-an-update) with the originals; the updater does not check them.
 3. With the unit switched off, insert the card. Hold CUE PADS 1, 2, 3 and 4 and switch on.
 4. Wait until all four cue pads **and** all four sample pads are lit, about two minutes. Then switch off, take the card out and switch on.
 
 If a pad keeps flashing instead, see [what the pads mean](firmware-update.md#what-the-pads-mean).
 
-To find out which firmware is installed: only the full modified version plays MP3 files from a card of up to 2 GB. The small version (`--only-bitrate`) does not, but unlike the original it plays an MP3 disc
-with 320 kbps.
+To find out which firmware is installed, look at the display when the unit is switched on: from version 1.1 on, the modified firmware shows [its version](modifying.md#which-firmware-is-running) below DZ1200. The original and version 1.0 show nothing
+there. To tell these two apart: only version 1.0 plays MP3 files from a card of up to 2 GB.
 
 ## What an update writes
 
@@ -57,13 +57,13 @@ with 320 kbps.
 | `00110000-0028FFFF` | application | always |
 | the rest | empty | no |
 
-After going back, about 22 KB of new code remain in MD's flash behind the original program. Nothing refers to them any more, and the next longer file erases them. **[run]**
+After going back, about 22 KB of new code remain in MD's flash behind the original program. Nothing refers to them any more, and the next longer file erases them. In SC's flash nothing remains. **[run]**
 
 ### Settings and cards
 
 | Data | After going back |
 |---|---|
-| [Settings and cue points](settings.md) (EEPROM on SC) | kept: the modified MD program does not touch them, and SC's program is the same. But SC remembers only the last 50 media, and each new content of an MP3 card takes one of these places. Cue points of a disc that has not been used for a long time can drop out |
+| [Settings and cue points](settings.md) (EEPROM on SC) | kept: the new code does not touch them. But SC remembers only the last 50 media, and each new content of an MP3 card takes one of these places. Cue points of a disc that has not been used for a long time can drop out |
 | Sample pads and panel data on cards | unchanged: names and [formats](files-on-card.md) are the same |
 | Cue points of cards with plain MP3 files | stay stored but are not used, because the original firmware does not recognise such a card |
 | The cards themselves | unchanged: the new code contains no command that writes to a card |
@@ -75,7 +75,7 @@ After going back, about 22 KB of new code remain in MD's flash behind the origin
 | Unit does not start, display stays dark, controls do not react | Repeat the update with the original files. The question "update or normal start?" is asked before either program runs. **[run]** |
 | Power failed during an update, in either direction | Same. **[run]** |
 | All pads lit, but the unit behaves strangely | Same, with a freshly written card. The updater ignores read errors of the card and still reports success. **[run]** |
-| Cue pad 3 flashes | The card was not accepted or a file is missing. Normally nothing was changed, but **wait two minutes before switching off**: if the card is only very slow (more than about 6 seconds), MD may be writing its own part after all. **[run]** Then repeat with another card. |
+| Cue pad 3 flashes | The card was not accepted or a file is missing. Normally nothing was changed, but **wait two minutes before switching off**: if the card is only very slow (more than about 6 seconds), MD may be writing its own part after all. **[run]** Then write `update-card.img` to the card and repeat; another card with the usual format would be refused as well. |
 | Both the program and the update mode are dead | The boot loader is damaged. IC38 or IC23 must be programmed directly, for example with a flash programmer. The first 64 KB of the update files contain a boot loader. For MD, save the last 64 KB of the chip first. |
 
 ## Never do this
@@ -89,7 +89,7 @@ After going back, about 22 KB of new code remain in MD's flash behind the origin
 
 [`rollback_test.py`](../analysis/scripts/rollback_test.py) starts from the original flash contents, does something to them with the original boot loaders, installs the
 original files again and compares the result byte by byte. Where the power fails, a sector is left half erased or a word half written. All nine cases passed with the complete files, including the
-modified MD file from `mod/`: **[run]**
+modified files from `mod/`: **[run]**
 
 | Case | Application afterwards | Boot loaders |
 |---|---|---|
@@ -101,7 +101,7 @@ modified MD file from `mod/`: **[run]**
 
 ```sh
 cd analysis/scripts
-python rollback_test.py --md ../../mod/out/DZ12MD.DAT --full      # a few minutes; without --full about 20 seconds
+python rollback_test.py --md ../../mod/out/DZ12MD.DAT --sc ../../mod/out/DZ12SC.DAT --full      # one to two minutes
 ```
 
 What the simulator cannot show: worn-out or faulty flash chips, bad contacts at the card slot, and units whose boot loader differs from the one in the update files.

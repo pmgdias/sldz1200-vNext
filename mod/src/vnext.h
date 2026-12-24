@@ -27,6 +27,7 @@ struct vn {
     u8 streaming;                       /* the MP3 player reads from the card at the moment */
     u8 from_sd;                         /* the file functions refer to the card */
     u8 message;                         /* there is no music; the only "track" is a message for the display */
+    u8 told;                            /* SC knows that: the list of tracks it has asked for last is the message */
     u16 tracks;
     u32 seconds;                        /* identity of the card for SC */
 };
@@ -38,7 +39,7 @@ void unlock(void);
 
 /* sdcard.c */
 int card_start(void);                   /* 0 = ready */
-void card_describe(char *text, int error);  /* text for the display, for a result of card_start */
+void card_describe(char *text, int error);  /* text for the display, for a result of card_start; 0 = read errors */
 int card_ready(void);
 int card_read(u32 sector, void *buf, u32 count);
 int card_is_high_capacity(void);        /* 1 = SDHC or SDXC, as found by the last card_start */
@@ -48,7 +49,6 @@ extern u32 card_errors;                 /* sectors that could not be read */
 
 /* library.c */
 int library_mount(void);                /* 0 = file system readable, else the error code of FatFs */
-#define NO_FILE_SYSTEM 13
 int library_has_sd_audio(void);
 int library_scan(void);                 /* number of MP3 files */
 

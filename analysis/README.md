@@ -57,7 +57,7 @@ afterwards.
 | `dspscan.py`, `dsplift.py` | Extract, disassemble and lift the six DSP programs |
 | `fnmatch_dsp.py` | Finds functions shared between DSP programs |
 | `sldtool.py` | Packs and unpacks `.SLD` compressed update files |
-| `simulate_update.py` | Runs a complete SD-card update with both boot loaders in emulators: test files before flashing them |
+| `simulate_update.py` | Runs a complete SD-card update with both boot loaders in emulators: test files or a card image before flashing them. With `--card-mb` also the updater's own card driver |
 | `make_card_image.py` | Builds an SD card image the boot loader accepts |
 | `rollback_test.py` | Shows that the original firmware can be put back after a modified or interrupted update |
 | `emu_flash.py`, `emu_card.py` | Smaller experiments: the flash routines on each supported chip, and which card formats are accepted |

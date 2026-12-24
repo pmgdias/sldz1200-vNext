@@ -6,8 +6,10 @@ How to change the v2.3 firmware, shown with three changes that already exist as 
 2. **ordinary MP3 files from the SD card**,
 3. **cards larger than 2 GB** (SDHC, and SDXC formatted as FAT32).
 
-> **Status: runs on a real turntable since 24 December 2026**, where the full version plays MP3 files from a 64 GB card. What was seen there is listed under [What is known from the real unit](#what-is-known-from-the-real-unit).
-> Everything else is known from simulation only. It runs the unit's real programs, not a rewrite of them. Read [Going back to the original firmware](rollback.md) before installing anything.
+The display shows [which firmware is running](#which-firmware-is-running) when the unit is switched on.
+
+> **Status: version 1.0 runs on a real turntable since 24 December 2026** and reads MP3 files from a 64 GB card. What was seen there is listed under [What is known from the real unit](#what-is-known-from-the-real-unit).
+> Version 1.1, described here, has only been simulated; it is the first one that also changes SC's file. The simulation runs the unit's real programs, not a rewrite of them. Read [Going back to the original firmware](rollback.md) before installing anything.
 
 **[run]** marks results from the simulation.
 
@@ -31,17 +33,36 @@ This is possible because
 | Card size | up to 1 GB for SD-Audio (2 GB fails because of an error), 2 GB for the unit's own files | 2 GB, 32 GB and 128 GB cards tested |
 | File systems | FAT12, FAT16 | also FAT32 |
 | Track names on the display | from SD-Audio | file names |
+| A card that cannot be played | NO SD AUDIO TRACK | says why, see [below](#what-the-display-says-about-a-card) |
+| Start-up screen | DZ1200 | DZ1200 and the version |
 | Discs up to 192 kbps, sample pads, panel data | | unchanged |
 | SD-Audio | | goes to the original code, which is not changed. Playing it was not simulated, because its copy protection was left out |
 
-Only `DZ12MD.DAT` is modified. `DZ12SC.DAT` stays original: SC asks for the number of tracks, their lengths and titles, and then for audio, and does not care what kind of file is behind them.
+All of this happens in `DZ12MD.DAT`. SC asks for the number of tracks, their lengths and titles, and then for audio, and does not care what kind of file is behind them. `DZ12SC.DAT` is changed only for the version on the start-up screen.
+
+### Which firmware is running
+
+When the unit is switched on, DZ1200 appears after the animation. Below it the modified firmware shows two lines for three seconds: **[run]**
+
+| Below DZ1200 | Meaning |
+|---|---|
+| `VNEXT 1.1`, `FULL` and four characters | the full version |
+| `VNEXT 1.1`, `320K` and four characters | the version with the bit-rate change only |
+| nothing | SC's file is not from version 1.1 or later. So the unit has the original firmware or version 1.0, or only `DZ12MD.DAT` was replaced. Version 1.0 plays MP3 files from a card, the original does not |
+| `MD FILE NOT UPDATED` | only SC's file is new; MD still has the original or version 1.0. Copy both files again and repeat the update |
+| `NO ANSWER FROM MD` | MD did not answer in time. Switch off, take out card and disc, and switch on again. Repeat the update only if the text comes back. It also appears if a card above 2 GB is in the slot and MD has the original program or the version with the bit-rate change only, and if EJECT is pressed during the start-up pictures while a disc is being read |
+
+From version 1.1 on, **both** files on the update card have to be replaced.
+
+The text is part of MD's file, because the new code runs there. The four characters tell builds apart; `version.txt` in the folder of the files contains the ones to expect. They do not prove that every byte arrived, and they say nothing about
+SC's file. If something behaves strangely, repeat the update with a freshly written card.
 
 ### Limits of this version
 
 * At most 999 tracks. They appear as one list: folder by folder, alphabetically. SC has no album selection for cards.
 * Only MPEG-1 layer III (32, 44.1 and 48 kHz), like the original. 320 kbps at 32 kHz is refused, because two such frames do not fit into the decoder's memory.
 * SDXC cards are sold with exFAT and have to be formatted as FAT32 first. Windows only offers this for small cards; other tools do it for any size.
-* **Sample pads and panel data cannot be saved to or loaded from SDHC and SDXC cards.** That part of the firmware has its own FAT12/FAT16 code. It works as before with cards up to 2 GB.
+* **Sample pads and panel data cannot be saved to or loaded from SDHC and SDXC cards.** That part of the firmware has its own FAT12/FAT16 code. It works as before with cards up to 2 GB, but not if they are formatted as FAT32. SD FORMAT in the unit formats them correctly.
 * A damaged MP3 file plays up to the damage, as in the original.
 * Of every name, the first 32 characters count: they are shown, and files are sorted by them.
 * Files the player cannot use stay in the list, and SC skips them. **[run]** These are MPEG-2 files (24 kHz and less, common for speech) and files that only have the name of an MP3.
@@ -60,12 +81,15 @@ files in `firmware/`.
 
 ```sh
 cd mod
-python build.py --gcc /path/to/bin/arm-none-eabi-        # writes out/DZ12MD.DAT, out/DZ12SC.DAT and out/stock/
-python build.py --only-bitrate --out out-bitrate         # the smallest change: one instruction, no compiler needed
+export ARMGCC=/path/to/bin/arm-none-eabi-                # or give the path with --gcc
+python build.py                                          # writes the two files, update-card.img and version.txt to out/, and the originals to out/stock/
+python build.py --only-bitrate --out out-bitrate         # the smallest change: one instruction for 320 kbps, and the version on the display
 python test/run_all.py                                   # a few minutes, needs ffmpeg
 cd ../analysis/scripts
-python simulate_update.py --md ../../mod/out/DZ12MD.DAT  # expect PASS
+python simulate_update.py --card ../../mod/out/update-card.img --card-mb 128      # expect PASS
 ```
+
+`update-card.img` is for a raw image writer and makes an update card out of any SD card from 128 MB to 2 GB. Cards of this size are [refused by the updater](firmware-update.md#which-cards-work) if they are formatted in the usual way.
 
 `build.py` stops if the original file is not v2.3, if a place to be changed does not contain the expected instruction, if an address in [`fw.ld`](../mod/src/fw.ld) does not agree with the
 [name table](../analysis/symbols/md_app.csv), or if the result would touch the boot loader or be refused by the updater.
@@ -115,16 +139,30 @@ SDHC and SDXC cards differ from older ones in three ways, and the original drive
 The new driver does this and leaves older cards as they were. It contains no write command at all. FAT32 comes from [FatFs](http://elm-chan.org/fsw/ff/), a free file-system library, compiled read-only.
 
 **The original must never start such a card**: its SD-Audio code waits for it without a time limit, and MD stops answering until the card is taken out. The new code therefore looks at every card first. It passes on only cards up to 2 GB, and only
-if they contain SD-Audio or if it cannot read them itself.
+if they contain SD-Audio, if there are no MP3 files on them, or if it cannot read them itself.
 
 The original never sends CMD8, and there is no manual for the SD controller. On a real unit the command works. If a controller should get stuck on it, the driver resets it and goes on without the command, so that small cards still start. **[run]**
 
+### The version on the display
+
+SC never sends command 08, "album title", and the original MD answers it with 32 zeros. The modified MD answers with its name. [`version.c`](../mod/sc/version.c) asks for it after SC has drawn DZ1200, and draws the answer below.
+This is the only new code in SC: 0.4 KB in flash without any variables, called from one place. The 24 flash sectors that an update erases are the same as with the original file. The display is [round](graphics.md#display), so the text stays as far from
+the edge as the lowest line of the original main screen.
+
+### Messages about a card
+
+SC knows nothing about these messages. MD offers a card that cannot be played as a card with one track of ten seconds, whose title is the message. For SC that is a medium like any other, which has two consequences:
+
+* A card up to 2 GB that is in order and just has no music on it gets no message. Otherwise the buttons and the display would behave differently for somebody who uses the card for sample pads.
+* SC offers to save panel data for the message, and would first delete those on the card, although the music may only be unreadable for the moment. MD refuses that, and the display says NO DATA.
+
 ### Places changed in the original program
 
-All in `md_app`; the list with the expected instructions is [`hooks.py`](../mod/hooks.py).
+The list with the expected instructions is [`hooks.py`](../mod/hooks.py). In `md_app`:
 
 | Address | Function | Why |
 |---|---|---|
+| `00924ed8` | answer to command 08 | name of this firmware |
 | `00935c4c` | `main_init_system` | copies the new code to SDRAM before any other task starts |
 | `00930600`, `00930488` | link commands from SC | answers for a card with plain files |
 | `00906e9c` | mounting a card | decides: SD-Audio, plain files or nothing usable |
@@ -133,27 +171,39 @@ All in `md_app`; the list with the expected instructions is [`hooks.py`](../mod/
 | `00927758`, `009276ac` | track titles | same |
 | `009240b0` | "stop?" test in the decode loop | a new request for the card also has to stop the player |
 | `0092a9c4` | driver for the unit's own files | refuses SDHC cards at once instead of after 5 seconds; also prevents formatting one by mistake, and keeps two tasks from using the controller at the same time |
+| `0091fe74`, `00920e2c` | creating and deleting a panel file | not for a card that only shows a message |
 | `0092b358` | contact that reports a card | ignores openings of less than 20 ms, for example from a knock. The original takes the card for removed, at the latest at the fourth one |
 | `0092f7c4` | highest bit rate | |
 
-| Memory | Range |
+In `sc_app`:
+
+| Address | Function | Why |
+|---|---|---|
+| `0093d5b8` | start-up screen | shows the version |
+| `0093d5c0` | same | 3 seconds instead of 1.7 |
+
+| Memory of MD | Range |
 |---|---|
+| Name of the firmware in flash | from `0016e830`, 44 bytes |
 | New code in flash | from `00170000`, 22 KB used; the limit is `002effff` |
 | New code and variables in SDRAM | `00e00000-00f6ffff`; free up to `010fffff` |
 | Semaphore | 7 (unused by the original) |
+
+New code of SC lies in its flash from `002811e0` to `0028136b`.
 
 ## What was tested
 
 | Test | What it shows |
 |---|---|
 | [`test_card.py`](../mod/test/test_card.py) | SD, SDHC and SDXC cards from 30 MB to 128 GB start and mount; files near the end of the card are found; order, names and lengths are right; cards with only one working data line still work, and so does a controller that gets stuck on the new command; files without length information or without usable contents do not hold up the card; rubbish behind the music, cut-off files and wrong length headers do not disturb playing |
-| [`test_files.py`](../mod/test/test_files.py) | saving, loading and formatting with SC's own commands leave exactly the same card behind as with the original program; SDHC cards are never written; if the card is exchanged between two writes, the new card is not touched |
+| [`test_files.py`](../mod/test/test_files.py) | saving, loading and formatting with SC's own commands leave exactly the same card behind as with the original program; the panel file of a card that only shows a message is neither deleted nor replaced; SDHC cards are never written; if the card is exchanged between two writes, the new card is not touched |
 | [`test_damage.py`](../mod/test/test_damage.py) | cards with random damage neither hang the unit nor make it access foreign memory |
 | [`test_play.py`](../mod/test/test_play.py) | files from 96 to 320 kbps, constant and variable, mono and stereo, 32 to 48 kHz, also fragmented: the audio equals ffmpeg's, and jumps land on the exact sample. The real decoder program runs in a DSP emulator |
 | [`test_disc.py`](../mod/test/test_disc.py) | an MP3 disc up to 192 kbps gives exactly the same decoder input and audio blocks as with the original file; a 320 kbps disc plays |
 | [`test_controller.py`](../mod/test/test_controller.py) | the new card driver works with every behaviour of the SD controller with which both original drivers work; read errors are repaired and never taken for good data |
 | [`test_stress.py`](../mod/test/test_stress.py) | random commands and card changes, with tasks interrupted at arbitrary points: in the end everything works, and an SDHC card never gets to the original start-up |
 | [`test_events.py`](../mod/test/test_events.py) | quick cueing, pulling the card while playing, a loose card contact, cue points in other tracks, changing to CD and back, saving pads while a card is selected, a decoder that does not answer, SD-Audio cards and unreadable small cards going to the original code, but never an SDHC card, not even if cards are exchanged while the unit is busy |
+| [`test_version.py`](../mod/test/test_version.py) | the start-up screen, drawn by SC's original code, shows the text of the MD program; it also tells when the MD file is the original or does not answer; everything else on the way to the main screen is as before |
 | [`test_both.py`](../mod/test/test_both.py) | SC's original program and the modified MD program together: SC finds the tracks, plays a whole card without a gap and skips a file that cannot be played |
 | [`simulate_update.py`](../analysis/scripts/simulate_update.py), [`rollback_test.py`](../analysis/scripts/rollback_test.py) | the file is accepted by the updater, and the original can be put back |
 
@@ -162,13 +212,18 @@ All in `md_app`; the list with the expected instructions is [`hooks.py`](../mod/
 | Date | What was tried | Result |
 |---|---|---|
 | 24 Dec 2026 | update with a card of 128 MB, formatted in the usual way | refused: CUE PADS 1 and 2 lit, CUE PAD 3 flashing, as in the simulation |
-| 24 Dec 2026 | update to the full version with a [card image](firmware-update.md#which-cards-work) for this card | works |
-| 24 Dec 2026 | 64 GB card with ordinary MP3 files | works. So the SD controller MN5772 passes the new command CMD8 on, and FAT32 and SDXC cards work |
+| 24 Dec 2026 | update to version 1.0 (full), after `update-card.img` had been provided for this card | works |
+| 24 Dec 2026 | version 1.0, 64 GB card with ordinary MP3 files | the files are read. So the SD controller MN5772 passes the new command CMD8 on, and this SDXC card works with FAT32. Not reported yet: bit rates, tempo, long playing |
+| 24 Dec 2026 | version 1.0, songs of 320 kbps that begin with digital silence | some start garbled. The cause is known: the decoder loses count when a frame contains much more than its music needs. A correction exists, but is not part of version 1.1 as described here |
+
+Version 1.0 has no version on the display, does not know the messages `NO MP3 FILES ON THIS CARD`, `NO FILE SYSTEM` and `READ ERROR`, does not protect the panel file of a card with a message, and does not hand a small card with read errors to the
+original driver.
 
 ## What only the real unit can tell
 
 | Question | Why the simulation cannot answer it | What happens if it goes badly |
 |---|---|---|
+| Does the changed SC program run on the unit? | Version 1.1 is the first that changes SC's file. | Nothing below DZ1200, or a unit that does not start properly. Go back with the original files; this needs only the boot loaders. |
 | Is the SD clock right for every card? | The input clock of the controller is inferred (27 MHz). The new code uses the original's settings. | Read errors; the driver repeats and falls back to one data line. |
 | Is the decoder fast enough at 320 kbps? | The estimate is 55 % load on average and 63 % at most, but it assumes memory without wait states. | Dropouts at 320 kbps, first with tempo at +16 %. |
 | Does SD-Audio still play? | Its copy protection is not part of the simulation. What was checked is that such cards get to the original code. | Step 3 below shows it, before you depend on the new version. |
@@ -176,11 +231,11 @@ All in `md_app`; the list with the expected instructions is [`hooks.py`](../mod/
 
 ## Trying it on the turntable, in small steps
 
-Each step has a purpose, and after each one you can go back with [the original files](rollback.md#going-back-step-by-step).
+Each step has a purpose, and after each one you can go back with [the original files](rollback.md#going-back-step-by-step). How to install: [Doing an update](firmware-update.md#doing-an-update).
 
 | Step | Install | Try | It shows |
 |---|---|---|---|
-| 1 | original files | normal use | card, pads and procedure work: **the way back is proven** |
+| 1 | original files | normal use | card, pads and procedure work: **the way back is proven**. The display shows no difference |
 | 2 | `--only-bitrate` | a CD-R with MP3 files of 192, 256 and 320 kbps, also with tempo +16 % | decoder speed |
 | 3 | full version | the same disc, an SD-Audio card if you have one, saving and loading sample pads | nothing old is broken |
 | 4 | same | a card up to 2 GB with a few MP3 files | reading files, titles, cueing |
@@ -189,20 +244,29 @@ Each step has a purpose, and after each one you can go back with [the original f
 For step 2, put a file of 128 kbps on the disc as well. If the first file after switching on stutters, play that one for a moment and try again: then it was the decoder's
 [start-up quirk](mp3-playback.md#a-start-up-quirk-of-the-decoder), which the full version avoids, and not its speed.
 
+After steps 2 and 3, first look at the [start-up screen](#which-firmware-is-running). Steps 1 and 2 can be left out: a successful installation of the full version also proves that the procedure works, but if something is wrong afterwards, it is
+harder to say what.
+
 Keep SDHC and SDXC cards out of the unit whenever the original firmware is installed. Step 2 counts as original here.
 
 ## What the display says about a card
 
-If a card cannot be read, the modified firmware offers it as a single track with ten seconds of silence, and the title says why. This is meant for the first trials: please note the text.
+If a card cannot be played, the full version offers it as a single track with ten seconds of silence, and the title says why. Please note the text. It runs across the display once, for about 15 seconds; with the switch on the rear set to CD PLAYER, only
+after PLAY. To see it again, set PLAY SELECT to CD and back to SD.
 
 | Text | Meaning |
 |---|---|
-| `NOT FAT32: FORMAT CARD ON A PC` | the card works, but has no FAT file system. New SDXC cards come with exFAT |
-| `FILE SYSTEM ERROR` | the file system cannot be read |
+| `NO SD AUDIO TRACK` | full version: a card up to 2 GB that is in order, but has no MP3 files and no SD-Audio that the original program can play. The original firmware and the version with the bit-rate change only show it for every card with ordinary MP3 files. [Which one is running?](#which-firmware-is-running) |
+| `NO MP3 FILES ON THIS CARD` | the same for a card above 2 GB. SD-Audio is not supported on such cards |
+| `NOT FAT32: FORMAT CARD ON A PC` | a card above 2 GB that works, but has no FAT file system. New SDXC cards come with exFAT |
+| `NO FILE SYSTEM: USE SD FORMAT` | a card up to 2 GB that works, but has no FAT file system. SD FORMAT in the unit erases it and makes it usable for music and sample pads |
 | `CARD ERROR 2 (8:-1 V:0 H:0)` | the card did not start; example, see below |
-| `NO SD AUDIO TRACK`, as before | the card can be read, but contains neither MP3 files nor SD-Audio |
+| `READ ERROR (18:-5 V:0 H:0)` | the card started, but failed while the files were being looked for |
 
-The numbers of `CARD ERROR` tell where it stopped:
+For the two errors: take the card out and put it in again, then try it in a PC, and try another card in the unit. For SC, a card with a message is a medium like any other: all of them together take one of the
+[50 places](settings.md) for cue points, and if all places are in use, the oldest medium loses its place.
+
+The numbers tell where it stopped:
 
 | Part | Meaning |
 |---|---|
@@ -211,7 +275,7 @@ The numbers of `CARD ERROR` tell where it stopped:
 | `V:` | form of CMD8 that was answered: 0 none, 1 with answer type, 2 without |
 | `H:` | 1 = SDHC or SDXC |
 
-`V:0` together with error 2 and a large card means that the controller does not pass the new command on.
+`55:-1` means that the card answered nothing at all: look at the contacts and the card. `8:-1` with `V:0` means that the last thing that failed was the new command CMD8. It is known to work on a real unit, so suspect the card. With error 2, `H` is always 0.
 
 ## Rules for further changes
 

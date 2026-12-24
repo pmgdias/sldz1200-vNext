@@ -272,10 +272,11 @@ static char *put_number(char *p, int n)
     return p;
 }
 
-/* Text for the display when card_start has failed, 32 characters at most. The numbers are explained in docs/modifying.md */
+/* Text for the display when card_start has failed (error = its result) or sectors could not be read (0), 32 characters at most.
+   The numbers are explained in docs/modifying.md */
 void card_describe(char *p, int error)
 {
-    p = put_number(put(p, "CARD ERROR "), -error);
+    p = error ? put_number(put(p, "CARD ERROR "), -error) : put(p, "READ ERROR");
     p = put_number(put(p, " ("), fault.command);
     p = put_number(put(p, ":"), fault.code);
     p = put_number(put(p, " V:"), card.form);

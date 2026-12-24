@@ -1,11 +1,11 @@
-# Modified MD firmware
+# Modified firmware
 
-New code for the MD processor of the SL-DZ1200: MP3 up to 320 kbps, ordinary MP3 files from the SD card, and cards larger than 2 GB.
-**It runs on a real turntable since 24 December 2026.** What was seen there, what it does, how it works, its limits and the order in which to try it are described in
+New code for the MD processor of the SL-DZ1200: MP3 up to 320 kbps, ordinary MP3 files from the SD card, and cards larger than 2 GB. SC shows the version when the unit is switched on.
+**Version 1.0 runs on a real turntable since 24 December 2026.** What was seen there, what it does, how it works, its limits and the order in which to try it are described in
 [Changing the firmware](../docs/modifying.md). How to get back to the original: [Going back](../docs/rollback.md).
 
 ```sh
-python build.py --gcc /path/to/bin/arm-none-eabi-       # makes out/DZ12MD.DAT and out/DZ12SC.DAT from the original files in ../firmware
+python build.py --gcc /path/to/bin/arm-none-eabi-       # makes out/DZ12MD.DAT, out/DZ12SC.DAT and out/update-card.img from the original files in ../firmware
 python test/run_all.py                                  # needs ffmpeg and the Python packages unicorn and numpy
 ```
 
@@ -13,6 +13,7 @@ python test/run_all.py                                  # needs ffmpeg and the P
 |---|---|
 | `hooks.py` | every place that is changed in the original program, with the expected contents |
 | `build.py` | compiles, links, applies the changes, checks the result |
+| `sc/` | the only new code for SC: the version on the start-up screen |
 | `src/boot.S` | copies the new code from flash to SDRAM at start-up |
 | `src/sdcard.c` | starts SD, SDHC and SDXC cards and reads sectors. Contains no write command |
 | `src/disk.c`, `src/fatfs/` | FatFs R0.16 by ChaN, compiled read-only ([licence](src/fatfs/LICENSE.txt)); the tables for East Asian code pages were removed |
@@ -24,6 +25,7 @@ python test/run_all.py                                  # needs ffmpeg and the P
 | `test/mdsim.py` | runs the complete MD program in an ARM emulator, with models of the SD controller, the card, an empty CD drive and the audio link |
 | `test/sdmodel.py`, `test/fatimage.py` | the SD controller with different kinds of cards; FAT volumes of any size |
 | `test/strictmodel.py` | a second, stricter model of the controller, with a switch for everything that only the real chip can tell |
+| `test/scscreen.py` | runs SC's screens and collects the pictures |
 | `test/test_*.py` | the tests |
 | `drafts/` | [not part of the firmware](drafts/README.md): unfinished code for saving sample pads to large cards |
 

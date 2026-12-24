@@ -65,13 +65,13 @@ int screen(uint id, int value);
 
 ## Places for new code in SC
 
-None of these has been used yet. A modified SC program is a step the [MP3 and card changes](modifying.md) avoid.
+The modified firmware uses only one place, the [start-up screen](modifying.md#the-version-on-the-display). The following have not been used yet.
 
 | Place | Use |
 |---|---|
 | screen numbers 15, 17, 18 | in the table, but never opened by the program |
 | `00942afc` | empty function, called every 6 ms |
 | `00942ab8`, `00942aa4` | empty functions, called every 96 ms |
-| flash from `002811e0` | [519,712 bytes free](memory-map.md#unused-space) |
+| flash from `00281400` | [free](memory-map.md#unused-space); the version on the start-up screen lies before it. Up to `0028ffff` an update erases no additional sector |
 
 The empty functions consist of a single return instruction, which can be replaced by a jump. They run in the main task, may draw and use properties, and must not wait.

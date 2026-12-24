@@ -1,4 +1,4 @@
-"""Every place where the original MD application (DZ12MD.DAT v2.3) is changed.
+"""Every place where the original programs (v2.3) are changed: ENTRIES and WORDS in DZ12MD.DAT, SC in DZ12SC.DAT.
 
 ENTRIES: the first instruction of a function is replaced by a jump to new code. If the original function is still needed, it stays
 reachable as orig_<name>: a copy of the first instruction followed by a jump to the second one.
@@ -24,9 +24,19 @@ ENTRIES = [
     (0x009240B0, 0xE59FCE28, "cd_abort_requested",     "vn_cd_abort_requested",    False),
     (0x0092A9C4, 0xE92D4070, "sdp_block_request",      "vn_sdp_block_request",     True),    # card driver of the unit's own files
     (0x0092B358, 0xE3A0C038, "sdp_card_switch",        "vn_card_switch",           False),   # contact that reports a card in the slot
+    (0x0091FE74, 0xE92D43F0, "usr_pnl_create",         "vn_usr_pnl_create",        True),    # no panel data for a card that only shows a message
+    (0x00920E2C, 0xE92D4070, "usr_pnl_delete",         "vn_usr_pnl_delete",        True),
 ]
 
 WORDS = [
     # address   original    new         what
     (0x0092F7C4, 0xE28EEBBB, 0xE28EEA4E, "highest MP3 bit rate 320 instead of 192 kbps (disc and card)"),
+]
+
+ALBUM_TITLE = (0x00924ED8, 0xE51F02C0)      # cd_get_album_title: always returned 32 zeros, now the name of this firmware (see build.py)
+
+SC = [
+    # address   original    new                 what
+    (0x0093D5B8, 0xE59FF38C, "vn_show_version", "start-up screen: shows the name of the MD firmware below DZ1200, then lcd_update as before"),
+    (0x0093D5C0, 0xE3A01012, 0xE3A01020,        "this screen stays for 3 seconds instead of 1.7"),
 ]

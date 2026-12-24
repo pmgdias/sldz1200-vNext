@@ -2,6 +2,7 @@
 
     python simulate_update.py [--md FILE] [--sc FILE] [--keys cue1,cue2,cue3,cue4] [--chip MBM29LV160B] [--quick]
     python simulate_update.py --card IMAGE          use a card image (a dump of a real card works too)
+    python simulate_update.py --card IMAGE --card-mb 128      also run the boot loader's own card driver, with a card of 128 MB
 
 Both boot loaders run unmodified in ARM emulators and talk to each other.
 Modelled around them: the SD card (sector by sector, so the boot loader's own FAT
@@ -9,8 +10,8 @@ code reads it), the serial link between the two chips, the panel processor
 (buttons and LEDs), time, and a flash chip per side.  The report shows the conversation, the LED sequence, what was
 erased and programmed, and whether the flash ends up matching the file.
 
-What is NOT modelled: the SD card's own protocol, electrical problems,
-and the application that starts afterwards.  Power loss: see rollback_test.py.  A pass here means the files will be accepted and written as
+What is NOT modelled: the SD card's own protocol (unless --card-mb is given; ../../mod/test/sdmodel.py then takes the place of
+the SD controller and the card), electrical problems, and the application that starts afterwards.  Power loss: see rollback_test.py.  A pass here means the files will be accepted and written as
 intended, not that the new firmware works.
 """
 from __future__ import annotations
@@ -22,7 +23,7 @@ import random
 import sys
 from collections import deque
 
-from unicorn import (UC_ARCH_ARM, UC_HOOK_CODE, UC_HOOK_INTR, UC_HOOK_MEM_WRITE, UC_MODE_ARM, Uc)
+from unicorn import (UC_ARCH_ARM, UC_HOOK_CODE, UC_HOOK_INTR, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE, UC_MODE_ARM, Uc)
 from unicorn.arm_const import (UC_ARM_REG_CPSR, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1,
                                UC_ARM_REG_R2, UC_ARM_REG_SP)
 
@@ -176,6 +177,7 @@ class Simulation:
         self._link(self.md, self.sc, 0x3BB8, 0x3EA4)
         self._link(self.sc, self.md, 0x04C8, 0x07B4)
         self._card()
+        self._files()
         self._panel()
 
     def log(self, who, text):
@@ -216,7 +218,6 @@ class Simulation:
     # -- SD card -----------------------------------------------------------
     def _card(self):
         md, uc = self.md, self.md.uc
-        opening = [""]
 
         def driver():
             """Low-level driver entry: command 0 = initialise the card, 3 = read sectors, 12 = capacity."""
@@ -231,6 +232,11 @@ class Simulation:
                 self.log(md, "initialises the SD card" + ("" if self.card else ": no card"))
                 return 0 if self.card else 0x30
             return 0
+        md.stub(0x47B4, driver)
+
+    def _files(self):
+        md, uc = self.md, self.md.uc
+        opening = [""]
 
         def opened(u, a, size, _):
             """Return point of the file-open function."""
@@ -239,7 +245,6 @@ class Simulation:
 
         def opens(u, a, size, _):
             opening[0] = bytes(u.mem_read(u.reg_read(R0), 16)).split(b"\0")[0].decode("latin1")
-        md.stub(0x47B4, driver)
         uc.hook_add(UC_HOOK_CODE, opens, begin=0x2C60, end=0x2C60)
         uc.hook_add(UC_HOOK_CODE, opened, begin=0x2D8C, end=0x2D8C)
 
@@ -296,6 +301,31 @@ class Simulation:
         return all(m.done != POWER_OFF for m in ms)
 
 
+class WithDriver(Simulation):
+    """The boot loader's own card driver runs as well, against a model of the SD controller and of a card of this size"""
+    mb = 128
+
+    def _card(self):
+        sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "mod", "test"))
+        from sdmodel import Card, Host
+        md, uc, image, tick = self.md, self.md.uc, self.card, 0x010B81FC
+
+        class Clock:                                       # the model counts microseconds
+            t = property(lambda s: md.clock * 1e6, lambda s, v: setattr(md, "clock", v / 1e6))
+
+        class Contents(Card):
+            def data(self, sector):
+                return bytes(image[512 * sector:512 * sector + 512]).ljust(512, b"\0")
+
+        def count(u, access, addr, size, value, _):        # counter of 2 ms steps, normally advanced by the timer interrupt
+            md.clock += 1e-6
+            u.mem_write(tick, int(md.clock * 500).to_bytes(4, "little"))
+        host = Host(Clock())
+        host.card = Contents("sdhc" if self.mb > 2048 else "sd", self.mb * 1936, {}) if self.card else None      # cards are a little smaller than their name says
+        uc.mmio_map(0x05100000, 0x1000, lambda u, o, n, _: host.read(o), None, lambda u, o, n, v, _: host.write(o, v & 0xFFFF), None)
+        uc.hook_add(UC_HOOK_MEM_READ, count, begin=tick, end=tick + 3)
+
+
 def expected(data):
     import sldtool
     return sldtool.unpack(data) if data[:5] == b"SLIDE" else data
@@ -304,20 +334,26 @@ def expected(data):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     fw = fwimage.FW_DIR
-    ap.add_argument("--md", default=os.path.join(fw, "DZ12MD.DAT"), help="file to put on the card for MD (.DAT or .SLD), or 'none'")
-    ap.add_argument("--sc", default=os.path.join(fw, "DZ12SC.DAT"), help="file to put on the card for SC (.DAT or .SLD), or 'none'")
+    ap.add_argument("--md", help="file to put on the card for MD (.DAT or .SLD), or 'none'; with --card: the file that has to arrive (default: the one beside the image)")
+    ap.add_argument("--sc", help="same for SC")
     ap.add_argument("--keys", default="cue1,cue2,cue3,cue4", help="pads held at power-on ('' for none)")
     ap.add_argument("--chip", default="MBM29LV160B", choices=["MBM29LV160T", "MBM29LV160B", "MX29LV160B"])
     ap.add_argument("--card", help="card image to use instead of --md/--sc")
+    ap.add_argument("--card-mb", type=int, help="run the boot loader's card driver as well, with a card of this size (above 2048: SDHC)")
     ap.add_argument("--quick", action="store_true", help="use only the first 128 KiB of each file")
     a = ap.parse_args()
     want = {}
     if a.card:
         card = mmap.mmap(os.open(a.card, os.O_RDONLY | getattr(os, "O_BINARY", 0)), 0, access=mmap.ACCESS_READ)
         print("card:", a.card, f"({len(card) // 1048576} MiB)", "| keys held:", a.keys or "none")
+        for side, path in (("MD", a.md), ("SC", a.sc)):
+            path = path or os.path.join(os.path.dirname(os.path.abspath(a.card)), f"DZ12{side}.DAT")
+            if os.path.exists(path):
+                want[side] = expected(open(path, "rb").read())
+                print(f"{side}: compared with {path}")
     else:
         files = {}
-        for side, path in (("MD", a.md), ("SC", a.sc)):
+        for side, path in (("MD", a.md or os.path.join(fw, "DZ12MD.DAT")), ("SC", a.sc or os.path.join(fw, "DZ12SC.DAT"))):
             if path == "none":
                 continue
             d = open(path, "rb").read()
@@ -330,9 +366,10 @@ def main():
                       "Images of 65536 bytes or less are written over the BOOT LOADER.")
         card = make_card_image.build(files) if files else b""
         print("card:", ", ".join(f"{n} ({len(d)} bytes)" for n, d in files.items()) or "none", "| keys held:", a.keys or "none")
-    sim = Simulation(card, [k for k in a.keys.split(",") if k], a.chip, True)
+    WithDriver.mb = a.card_mb or 0
+    sim = (WithDriver if a.card_mb else Simulation)(card, [k for k in a.keys.split(",") if k], a.chip, True)
     sim.run(600)
-    ok = True
+    ok = compared = True
     print("result")
     for m in (sim.md, sim.sc):
         f, w = m.flash, want.get(m.name)
@@ -340,17 +377,19 @@ def main():
         if not er:
             print(f"  {m.name}: flash not touched")
             continue
-        if w is None:                                      # card image: compare with what the loader itself collected
+        known = w is not None
+        compared &= known
+        if not known:                                      # card image without files to compare: only what the loader itself collected
             w = bytes(m.uc.mem_read(0x900000, er[-1][0] + er[-1][1]))
             w = w[:f.programmed.rfind(1) + 1]
         lo = 0x10000 if len(w) > 0x10000 else 0
         good = bytes(f.data[lo:len(w)]) == w[lo:]
         boot = er[0][0] >= 0x10000
         ok &= good and boot and not f.bad
-        print(f"  {m.name}: erased {er[0][0]:06x}-{er[-1][0] + er[-1][1]:06x}, flash {'matches the file' if good else 'DOES NOT MATCH the file'}"
+        print(f"  {m.name}: erased {er[0][0]:06x}-{er[-1][0] + er[-1][1]:06x}, flash {('matches the file' if known else 'holds what the loader read, NOT COMPARED with a file') if good else 'DOES NOT MATCH the file'}"
               f" from {lo:06x} on, boot loader {'not touched' if boot else 'ERASED AND REWRITTEN (dangerous)'}")
     updated = bool(sim.md.flash.erased) and bool(sim.sc.flash.erased)
-    verdict = "PASS" if ok and updated else ("FAIL" if not ok else "NO UPDATE")
+    verdict = ("PASS" if compared else "CARD ACCEPTED, FILES NOT CHECKED") if ok and updated else ("FAIL" if not ok else "NO UPDATE")
     print(f"  simulated duration {max(sim.md.clock, sim.sc.clock):.0f} s; {verdict}")
     return 0 if verdict == "PASS" else 1
 

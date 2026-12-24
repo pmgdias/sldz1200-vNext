@@ -76,6 +76,8 @@ char *orig_cdf_read_tail(u32 album, u32 track);
 char *orig_mp3l_get_title(u32 album, u32 track);
 int orig_mp3l_set_title(u32 album, u32 track, const char *text, int n);
 u32 orig_sdp_block_request(const u16 *req);
+int orig_usr_pnl_create(int medium, u32 id, u32 size);      /* panel data of a medium (0 disc, 1 card): new file on the card */
+int orig_usr_pnl_delete(int medium, u32 id);
 extern u32 cdf_pos;                            /* what the original cdf_tell returns */
 
 /* DSP memory seen by the ARM */

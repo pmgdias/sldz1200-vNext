@@ -267,7 +267,38 @@ def big_folder():
     return ok & expect("tracks", n, 300) & expect("folder by folder", titles(u, n), [f"song {i:03d}" for i in range(300)])
 
 
+def ordinary():
+    """An ordinary 2 GB card, formatted and filled in Windows in the three usual ways, with songs of 320 kbps. (The first card tried on a real turntable was one like this.)"""
+    ok = True
+    for name, bits, spc, first in (("FAT16", 16, 64, 137), ("FAT16 without partition table", 16, 64, 0), ("FAT32", 32, 8, 8192)):
+        v = Volume(bits, 3842048 - first, spc, start=first, card_sectors=3842048)
+        v.file(v.folder(v.rootdir, "System Volume Information", 0x16), "WPSettings.dat", bytes(12))
+        for i in range(3):
+            v.file(v.rootdir, f"{i + 1:02d} - Artist - Song {i + 1} (Original Mix).mp3", mp3(400, 320, seed=i))
+        v.file(v.folder(v.rootdir, "Album"), "Track A.mp3", mp3(300, 320, seed=9))
+        c = Card("sd", 3842048, v.finish())
+        u, status = start(c)
+        ok &= expect(f"{name}: status", status, 0)
+        ok &= expect("  titles", titles(u, u.command(9, SD)), [f"{i} - Artist - Song {i[1]} (Original M" for i in ("01", "02", "03")] + ["Track A"])
+        ok &= expect("  lengths", [u.command(0x0B, SD | i) for i in range(4)], [n * 1152 // 588 for n in (400, 400, 400, 300)]) & expect("  card never written", c.writes, 0)
+    return ok
+
+
+def update_card():
+    """the card image made by build.py, with a song copied to it: the same card can be used for the update and for a first try"""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "analysis", "scripts"))
+    import make_card_image
+    files = {n: open(os.path.join(os.path.dirname(IMAGE), n), "rb").read() for n in ("DZ12MD.DAT", "DZ12SC.DAT")}
+    image = open(os.path.join(os.path.dirname(IMAGE), "update-card.img"), "rb").read()
+    ok = expect("image contains the files of this build", image == make_card_image.build(files, 64), True)
+    image = make_card_image.build({**files, "SONG.MP3": mp3(500, 320)}, 64)
+    c = Card("sd", 247808, {i // 512: image[i:i + 512] for i in range(0, len(image), 512) if any(image[i:i + 512])})
+    u, status = start(c)
+    return ok & expect("status, titles, length", (status, titles(u, u.command(9, SD)), u.command(0x0B, SD)), (0, ["SONG"], 500 * 1152 // 588))
+
+
 PARTS = {
+    "ordinary": ordinary, "update_card": update_card,
     "sd": lambda: simple("sd", 16, 240000, 32, 249000, 5),
     "sd2": lambda: simple("sd2", 16, 3850000, 64, 3862528, 59000),
     "sdhc": lambda: simple("sdhc", 32, 62325760, 64, 62333952, 960000),

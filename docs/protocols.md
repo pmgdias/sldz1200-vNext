@@ -139,7 +139,7 @@ bytes of text instead of the result. The first argument selects the track: bit 2
 | 03 | media type: audio CD, MP3 disc, none; not asked for a card | 0D | open a track; optionally a position and its place in the file |
 | 05 | send audio: first frame, number of frames | 0F | version, self-tests and other service functions |
 | 07 | number of albums | 10 | file service for the SD card |
-| 08 | album title; not used by SC | 11 | place in the MP3 file for a position, for disc cue points |
+| 08 | album title; not used by SC. The [modified firmware](modifying.md#the-version-on-the-display) answers with its name | 11 | place in the MP3 file for a position, for disc cue points |
 | 09 | number of tracks in an album | | |
 
 An answer is awaited for 500 ms, plus one second if MD signals "busy" on a separate line. Callers try up to five times.
