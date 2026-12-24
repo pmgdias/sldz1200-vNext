@@ -1,0 +1,477 @@
+address,kind,name,prototype,confidence,comment
+0000007c,data,bios_ticks,,medium,32-bit clock tick counter (never advances here)
+0000007e,data,bios_trace_mask,,medium,Trace enable bits
+0000007f,data,bios_page,,high,"Data page number of the DSP/BIOS state, E8"
+00000080,data,mbx_ring_start_hi,,high,"Mailbox, ARM 00040100. ARM to DSP. Start of the PCM ring in SDRAM, in 16-bit words from ARM 00900000. High half; the low half is in the next word"
+00000081,data,mbx_ring_start_lo,,high,"Mailbox, ARM 00040102. Low half of the word pair starting at 80"
+00000082,data,mbx_ring_part2_hi,,high,"Mailbox, ARM 00040104. Written by the ARM (0090b23c), ignored by the DSP: start of the second fifth of the ring. High half; the low half is in the next word"
+00000083,data,mbx_ring_part2_lo,,high,"Mailbox, ARM 00040106. Low half of the word pair starting at 82"
+00000084,data,mbx_ring_part3_hi,,high,"Mailbox, ARM 00040108. Written by the ARM (0090b218), ignored by the DSP: start of the third fifth. High half; the low half is in the next word"
+00000085,data,mbx_ring_part3_lo,,high,"Mailbox, ARM 0004010A. Low half of the word pair starting at 84"
+00000086,data,mbx_ring_part4_hi,,high,"Mailbox, ARM 0004010C. Written by the ARM (0090b1f4), ignored by the DSP: start of the fourth fifth. High half; the low half is in the next word"
+00000087,data,mbx_ring_part4_lo,,high,"Mailbox, ARM 0004010E. Low half of the word pair starting at 86"
+00000088,data,mbx_ring_part5_hi,,high,"Mailbox, ARM 00040110. ARM to DSP. Start of the last fifth. Ring end = this + 8A:8B. High half; the low half is in the next word"
+00000089,data,mbx_ring_part5_lo,,high,"Mailbox, ARM 00040112. Low half of the word pair starting at 88"
+0000008a,data,mbx_ring_part_len_hi,,high,"Mailbox, ARM 00040114. ARM to DSP. Length of one fifth in words (ARM: 0x56220 = 300 CD sectors, or 0x1260 = 4 sectors for the hold loop). High half; the low half is in the next word"
+0000008b,data,mbx_ring_part_len_lo,,high,"Mailbox, ARM 00040116. Low half of the word pair starting at 8A"
+0000008c,data,mbx_old_cue0_addr_hi,,high,"Mailbox, ARM 00040118. Not read or preset here; the ARM setter has no callers. In the May 2003 build of this engine (md_dsp_alt 557a) it was the start of cue buffer 0. High half; the low half is in the next word"
+0000008d,data,mbx_old_cue0_addr_lo,,high,"Mailbox, ARM 0004011A. Low half of the word pair starting at 8C"
+0000008e,data,mbx_old_cue1_addr_hi,,high,"Mailbox, ARM 0004011C. Not read or preset here; the ARM setter has no callers. In the May 2003 build of this engine (md_dsp_alt 557a) it was the start of cue buffer 1. High half; the low half is in the next word"
+0000008f,data,mbx_old_cue1_addr_lo,,high,"Mailbox, ARM 0004011E. Low half of the word pair starting at 8E"
+00000090,data,mbx_old_cue2_addr_hi,,high,"Mailbox, ARM 00040120. Not read or preset here; the ARM setter has no callers. In the May 2003 build of this engine (md_dsp_alt 557a) it was the start of cue buffer 2. High half; the low half is in the next word"
+00000091,data,mbx_old_cue2_addr_lo,,high,"Mailbox, ARM 00040122. Low half of the word pair starting at 90"
+00000092,data,mbx_old_cue3_addr_hi,,high,"Mailbox, ARM 00040124. Not read or preset here; the ARM setter has no callers. In the May 2003 build of this engine (md_dsp_alt 557a) it was the start of cue buffer 3. High half; the low half is in the next word"
+00000093,data,mbx_old_cue3_addr_lo,,high,"Mailbox, ARM 00040126. Low half of the word pair starting at 92"
+00000094,data,mbx_old_cue_len_hi,,high,"Mailbox, ARM 00040128. Not read or preset here; the ARM setter has no callers. In the May 2003 build of this engine (md_dsp_alt 557a) it was the length of the cue buffers. High half; the low half is in the next word"
+00000095,data,mbx_old_cue_len_lo,,high,"Mailbox, ARM 0004012A. Low half of the word pair starting at 94"
+00000096,data,mbx_old_extra_addr_hi,,high,"Mailbox, ARM 0004012C. Not read or preset here; the ARM setter has no callers. In the May 2003 build of this engine (md_dsp_alt 557a) it was the start of an extra buffer, played by B4 bit 8. High half; the low half is in the next word"
+00000097,data,mbx_old_extra_addr_lo,,high,"Mailbox, ARM 0004012E. Low half of the word pair starting at 96"
+00000098,data,mbx_old_extra_len_hi,,high,"Mailbox, ARM 00040130. Not read or preset here; the ARM setter has no callers. In the May 2003 build of this engine (md_dsp_alt 557a) it was the length of that extra buffer. High half; the low half is in the next word"
+00000099,data,mbx_old_extra_len_lo,,high,"Mailbox, ARM 00040132. Low half of the word pair starting at 98"
+0000009a,data,mbx_pad1_start_hi,,high,"Mailbox, ARM 00040134. ARM to DSP. Pad 1: sample address in SDRAM words, 16-bit stereo at 44.1 kHz. High half; the low half is in the next word"
+0000009b,data,mbx_pad1_start_lo,,high,"Mailbox, ARM 00040136. Low half of the word pair starting at 9A"
+0000009c,data,mbx_pad1_len_hi,,high,"Mailbox, ARM 00040138. Both ways. Pad 1: length in words. While recording the DSP overwrites it with the length recorded so far. High half; the low half is in the next word"
+0000009d,data,mbx_pad1_len_lo,,high,"Mailbox, ARM 0004013A. Low half of the word pair starting at 9C"
+0000009e,data,mbx_pad2_start_hi,,high,"Mailbox, ARM 0004013C. ARM to DSP. Pad 2: sample address in SDRAM words, 16-bit stereo at 44.1 kHz. High half; the low half is in the next word"
+0000009f,data,mbx_pad2_start_lo,,high,"Mailbox, ARM 0004013E. Low half of the word pair starting at 9E"
+000000a0,data,mbx_pad2_len_hi,,high,"Mailbox, ARM 00040140. Both ways. Pad 2: length in words. While recording the DSP overwrites it with the length recorded so far. High half; the low half is in the next word"
+000000a1,data,mbx_pad2_len_lo,,high,"Mailbox, ARM 00040142. Low half of the word pair starting at A0"
+000000a2,data,mbx_pad3_start_hi,,high,"Mailbox, ARM 00040144. ARM to DSP. Pad 3: sample address in SDRAM words, 16-bit stereo at 44.1 kHz. High half; the low half is in the next word"
+000000a3,data,mbx_pad3_start_lo,,high,"Mailbox, ARM 00040146. Low half of the word pair starting at A2"
+000000a4,data,mbx_pad3_len_hi,,high,"Mailbox, ARM 00040148. Both ways. Pad 3: length in words. While recording the DSP overwrites it with the length recorded so far. High half; the low half is in the next word"
+000000a5,data,mbx_pad3_len_lo,,high,"Mailbox, ARM 0004014A. Low half of the word pair starting at A4"
+000000a6,data,mbx_pad4_start_hi,,high,"Mailbox, ARM 0004014C. ARM to DSP. Pad 4: sample address in SDRAM words, 16-bit stereo at 44.1 kHz. High half; the low half is in the next word"
+000000a7,data,mbx_pad4_start_lo,,high,"Mailbox, ARM 0004014E. Low half of the word pair starting at A6"
+000000a8,data,mbx_pad4_len_hi,,high,"Mailbox, ARM 00040150. Both ways. Pad 4: length in words. While recording the DSP overwrites it with the length recorded so far. High half; the low half is in the next word"
+000000a9,data,mbx_pad4_len_lo,,high,"Mailbox, ARM 00040152. Low half of the word pair starting at A8"
+000000aa,data,mbx_jump_addr_hi,,high,"Mailbox, ARM 00040154. ARM to DSP. Target of a seek (B4 bit 9) or of the jump at the stop address (D5 bit 0), SDRAM words. High half; the low half is in the next word"
+000000ab,data,mbx_jump_addr_lo,,high,"Mailbox, ARM 00040156. Low half of the word pair starting at AA"
+000000ac,data,mbx_keylock,,high,"Mailbox, ARM 00040158. ARM to DSP. 0 = varispeed (pitch follows speed), not 0 = key lock / master tempo."
+000000ad,data,mbx_speed_target,,high,"Mailbox, ARM 0004015A. ARM to DSP. Playback speed, signed, 0x0800 = 1.0x, negative = reverse. The ARM limits it to about +-10x."
+000000ae,data,mbx_deck_gain_target,,high,"Mailbox, ARM 0004015C. ARM to DSP. Deck gain, 0 to 0x7FFF = 1.0. The DSP lowers it further below half speed."
+000000af,data,mbx_pad1_gain_target,,high,"Mailbox, ARM 0004015E. ARM to DSP. Pad 1 gain, 0x0800 = 0 dB, 0x7ECB = +24 dB, 0x0081 = -24 dB (ARM table 00238674)."
+000000b0,data,mbx_pad2_gain_target,,high,"Mailbox, ARM 00040160. ARM to DSP. Pad 2 gain, 0x0800 = 0 dB, 0x7ECB = +24 dB, 0x0081 = -24 dB (ARM table 00238674)."
+000000b1,data,mbx_pad3_gain_target,,high,"Mailbox, ARM 00040162. ARM to DSP. Pad 3 gain, 0x0800 = 0 dB, 0x7ECB = +24 dB, 0x0081 = -24 dB (ARM table 00238674)."
+000000b2,data,mbx_pad4_gain_target,,high,"Mailbox, ARM 00040164. ARM to DSP. Pad 4 gain, 0x0800 = 0 dB, 0x7ECB = +24 dB, 0x0081 = -24 dB (ARM table 00238674)."
+000000b3,data,mbx_gain_step,,high,"Mailbox, ARM 00040166. ARM to DSP. Ramp speed. Deck gain moves by 8 x this per control pass, pad gains by (8 x this) >> 4. ARM: 0x100 normal, 0xFFF when a loop jump is armed. Values above 0xFFF overflow."
+000000b4,data,mbx_transport,,high,"Mailbox, ARM 00040168. Both ways. Bit 10: paused (ARM sets or clears it, DSP sets it at the stop address and clears it after a loop jump). Bit 9: seek to AA:AB, cleared by the DSP when taken. Bits 0-8 are cleared without effect (they started cue buffers in the May 2003 build)."
+000000b5,data,mbx_position_hi,,high,"Mailbox, ARM 0004016A. DSP to ARM. Play position in SDRAM words, refreshed on every turn of the background loop unless C2 is set. High half; the low half is in the next word"
+000000b6,data,mbx_position_lo,,high,"Mailbox, ARM 0004016C. Low half of the word pair starting at B5"
+000000b7,data,mbx_deck_gain_now,,high,"Mailbox, ARM 0004016E. DSP to ARM. Deck gain after ramping; the ARM waits for 0 before it pauses."
+000000b8,data,mbx_pad1_gain_now,,high,"Mailbox, ARM 00040170. DSP to ARM. Pad 1 gain after ramping; the ARM checks for 0 when it stops a pad."
+000000b9,data,mbx_pad2_gain_now,,high,"Mailbox, ARM 00040172. DSP to ARM. Pad 2 gain after ramping; the ARM checks for 0 when it stops a pad."
+000000ba,data,mbx_pad3_gain_now,,high,"Mailbox, ARM 00040174. DSP to ARM. Pad 3 gain after ramping; the ARM checks for 0 when it stops a pad."
+000000bb,data,mbx_pad4_gain_now,,high,"Mailbox, ARM 00040176. DSP to ARM. Pad 4 gain after ramping; the ARM checks for 0 when it stops a pad."
+000000bc,data,mbx_pad_bits,,high,"Mailbox, ARM 00040178. Both ways. One bit per pad in each group. Bits 0-3 start (DSP clears), 4-7 play (DSP clears when a one-shot has ended), 8-11 record (DSP clears when memory is full), 12-15 loop."
+000000bd,data,mbx_slow_step,,high,"Mailbox, ARM 0004017A. Ramp step / 8 for slow ramps, preset to 8 by the DSP; the ARM never writes it."
+000000be,data,mbx_speed_step,,high,"Mailbox, ARM 0004017C. ARM to DSP. Largest speed change per control pass; the ARM writes 0x7FFF (no limit)."
+000000bf,data,mbx_speed_now,,high,"Mailbox, ARM 0004017E. Speed after ramping, used by the whole engine. The ARM does not read it."
+000000c0,data,mbx_stop_addr_hi,,high,"Mailbox, ARM 00040180. ARM to DSP. Playback pauses exactly here when the position crosses it in either direction. High half; the low half is in the next word"
+000000c1,data,mbx_stop_addr_lo,,high,"Mailbox, ARM 00040182. Low half of the word pair starting at C0"
+000000c2,data,mbx_lock,,high,"Mailbox, ARM 00040184. ARM to DSP. While not 0 the DSP neither updates B5/B6 nor reads C0/C1."
+000000c6,data,mbx_unused_c6,,high,"Mailbox, ARM 0004018C. Preset by the DSP, used by nobody."
+000000ca,data,mbx_unused_ca,,high,"Mailbox, ARM 00040194. Preset by the DSP, used by nobody."
+000000ce,data,mbx_unused_ce,,high,"Mailbox, ARM 0004019C. Preset by the DSP, used by nobody."
+000000cf,data,mbx_unused_cf,,high,"Mailbox, ARM 0004019E. Preset by the DSP, used by nobody."
+000000d0,data,mbx_unused_d0,,high,"Mailbox, ARM 000401A0. Preset by the DSP, used by nobody."
+000000d1,data,mbx_unused_d1,,high,"Mailbox, ARM 000401A2. Preset by the DSP, used by nobody."
+000000d2,data,mbx_unused_d2,,high,"Mailbox, ARM 000401A4. Preset by the DSP, used by nobody."
+000000d3,data,mbx_keylock_seg_end,,high,"Mailbox, ARM 000401A6. Key lock sample count at which a cross-fade ends, preset to 44100; the ARM never writes it."
+000000d4,data,mbx_keylock_fade_log2,,high,"Mailbox, ARM 000401A8. Log2 of the key lock cross-fade length, preset to 10 (1024 samples); the ARM never writes it."
+000000d5,data,mbx_jump_enable,,high,"Mailbox, ARM 000401AA. ARM to DSP. Bit 0: after stopping at C0:C1 and fading out, jump to AA:AB and play on (seamless loop)."
+000000d6,data,mbx_input_filter,,high,"Mailbox, ARM 000401AC, written every 2 ms by sc_app 00001bb8 from bits 27:26 of the block tag. 0 = plain 44.1 kHz (DSP adds the treble lift itself when the speed is not 1.0x and pitch lock is off), 1 = CD track with pre-emphasis (md_app 009240bc, CONTROL bit 0; confirmed by emulation), 2 = 32 kHz source, 3 = 48 kHz source"
+000000d7,data,mbx_keylock_seg_min,,high,"Mailbox, ARM 000401AE. DSP internal: shortest key lock segment for the current speed, from table 29A7."
+000000d8,data,mbx_old_cue4_addr_hi,,high,"Mailbox, ARM 000401B0. Not read or preset here; the ARM setter has no callers. In the May 2003 build of this engine (md_dsp_alt 557a) it was the start of cue buffer 4. High half; the low half is in the next word"
+000000d9,data,mbx_old_cue4_addr_lo,,high,"Mailbox, ARM 000401B2. Low half of the word pair starting at D8"
+000000da,data,mbx_rec_spill_start_hi,,high,"Mailbox, ARM 000401B4. ARM to DSP. Free sample memory where a pad recording continues when the pad's own area is full. High half; the low half is in the next word"
+000000db,data,mbx_rec_spill_start_lo,,high,"Mailbox, ARM 000401B6. Low half of the word pair starting at DA"
+000000dc,data,mbx_rec_spill_len_hi,,high,"Mailbox, ARM 000401B8. Both ways. Its length in words; the DSP overwrites it with the length recorded there. High half; the low half is in the next word"
+000000dd,data,mbx_rec_spill_len_lo,,high,"Mailbox, ARM 000401BA. Low half of the word pair starting at DC"
+000000de,data,mbx_out_gain_left,,high,"Mailbox, ARM 000401BC, Q15: output gain of the first word of each stereo pair. Written by ONE WAY (sc_app 00932fa4), TT PAN (00932e3c) and AUTO PAN (00932fe8). The DSP follows at 64 per 8 samples, 93 ms full scale"
+000000df,data,mbx_out_gain_right,,high,"Mailbox, ARM 000401BE, Q15: output gain of the second word of each stereo pair, see mbx_out_gain_left"
+000000e0,data,mbx_eq_commit,,high,"Mailbox flag, ARM 000401C0, for the VINYL SIM speed EQ: ARM writes 1, then E1-EA, then 0. The DSP copies the ten words when it finds 0 and writes 1. The ARM never waits for that (sc_app 00931df4)"
+000000e1,data,mbx_eq1_b0,,high,"Mailbox, ARM 000401C2: speed EQ, section for the RIAA corner at 50 Hz, b0 (Q12, 1000 = 1.0). Computed by sc_app 00931b68 from the playing speed"
+000000e2,data,mbx_eq1_b1,,high,"Mailbox, ARM 000401C4: speed EQ, 50 Hz section, b1 (Q12)"
+000000e3,data,mbx_eq1_a1,,high,"Mailbox, ARM 000401C6: speed EQ, 50 Hz section, coefficient of y[n-1] (Q15)"
+000000e4,data,mbx_eq2_b0,,high,"Mailbox, ARM 000401C8: speed EQ, section for the RIAA corner at 500 Hz, b0 (Q12, 1000 = 1.0). Computed by sc_app 00931b68 from the playing speed"
+000000e5,data,mbx_eq2_b1,,high,"Mailbox, ARM 000401CA: speed EQ, 500 Hz section, b1 (Q12)"
+000000e6,data,mbx_eq2_a1,,high,"Mailbox, ARM 000401CC: speed EQ, 500 Hz section, coefficient of y[n-1] (Q15)"
+000000e7,data,mbx_eq3_b0,,high,"Mailbox, ARM 000401CE: speed EQ, section for the RIAA corner at 2122 Hz, b0 (Q12, 1000 = 1.0). Computed by sc_app 00931b68 from the playing speed"
+000000e8,data,mbx_eq3_b1,,high,"Mailbox, ARM 000401D0: speed EQ, 2122 Hz section, b1 (Q12)"
+000000e9,data,mbx_eq3_a1,,high,"Mailbox, ARM 000401D2: speed EQ, 2122 Hz section, coefficient of y[n-1] (Q15)"
+000000ea,data,mbx_eq_gain,,high,"Mailbox, ARM 000401D4: gain after the three speed EQ sections, Q11 (0800 = 1.0, up to 4000 = 8.0)"
+000000eb,data,mbx_flt1_commit,,high,"Mailbox flag, ARM 000401D6, for EC-EE; same handshake as mbx_eq_commit"
+000000ec,data,mbx_flt1_b0,,high,"Mailbox, ARM 000401D8: gain c0 (Q14) of the 2nd-order section of the VINYL SIM type. Positive = low-pass, negative = high-pass. 4000 0 0 = section off"
+000000ed,data,mbx_flt1_y1,,high,"Mailbox, ARM 000401DA: coefficient of y[n-1] (Q14) of the 2nd-order section"
+000000ee,data,mbx_flt1_y2,,high,"Mailbox, ARM 000401DC: coefficient of y[n-2] (Q14) of the 2nd-order section; 0 switches the section off"
+000000ef,data,mbx_flt2_commit,,high,"Mailbox flag, ARM 000401DE, for F0-F2; same handshake as mbx_eq_commit"
+000000f0,data,mbx_flt2_b0,,high,"Mailbox, ARM 000401E0: shelf 1 of the VINYL SIM type, b0 (Q14)"
+000000f1,data,mbx_flt2_b1,,high,"Mailbox, ARM 000401E2: shelf 1 of the VINYL SIM type, b1 (Q14)"
+000000f2,data,mbx_flt2_a1,,high,"Mailbox, ARM 000401E4: shelf 1 of the VINYL SIM type, coefficient of y[n-1] (Q15)"
+000000f3,data,mbx_flt3_commit,,high,"Mailbox flag, ARM 000401E6, for F4-F6; same handshake as mbx_eq_commit"
+000000f4,data,mbx_flt3_b0,,high,"Mailbox, ARM 000401E8: shelf 2 of the VINYL SIM type, b0 (Q14)"
+000000f5,data,mbx_flt3_b1,,high,"Mailbox, ARM 000401EA: shelf 2 of the VINYL SIM type, b1 (Q14)"
+000000f6,data,mbx_flt3_a1,,high,"Mailbox, ARM 000401EC: shelf 2 of the VINYL SIM type, coefficient of y[n-1] (Q15)"
+000000f7,data,mbx_mod_in_gain,,high,"Mailbox, ARM 000401EE, Q15 gain in front of the dynamic effect. The ARM only ever writes 7FFF (sc_app 00932600)"
+000000f8,data,mbx_mod_rate,,high,"Mailbox, ARM 000401F0: amplitude modulation rate, frequency = value x 44100 / 2^19 = 0.0841 Hz per unit. No flag. Used by TT DIST (21-65 Hz), AIR HAMMER (0-43 Hz), CRUSH RING (0.19-1.55 kHz) and RING STORM (0.34-2.76 kHz)"
+000000f9,data,mbx_unused_f9,,high,"Mailbox, ARM 000401F2: cleared at start-up, never written by the ARM and never read"
+000000fa,data,mbx_mod_depth,,high,"Mailbox, ARM 000401F4, Q15 modulation depth: the gain swings between 1 - depth and 1. The DSP follows at 64 per 8 samples"
+000000fb,data,mbx_unused_fb,,high,"Mailbox, ARM 000401F6: preset to 7FFF, never written by the ARM. The DSP moves 71c0 towards it, but nothing uses 71c0"
+000000fc,data,mbx_res_commit,,high,"Mailbox flag, ARM 000401F8, for FD-FF (TT WAH); same handshake as mbx_eq_commit"
+000000fd,data,mbx_res_gain,,high,"Mailbox, ARM 000401FA: input gain (Q14) of the TT WAH low-pass, from sc_app table 00237f14. 4000 0 0 = flat"
+000000fe,data,mbx_res_y1,,high,"Mailbox, ARM 000401FC: coefficient of y[n-1] (Q14) of the TT WAH low-pass"
+000000ff,data,mbx_res_y2,,high,"Mailbox, ARM 000401FE: coefficient of y[n-2] (Q14) of the TT WAH low-pass"
+00000100,data,mbx_tx_ring_addr_hi,,high,"Mailbox, ARM 00040200. SC-to-MD block ring address, used only by the other program (sc_dsp_mp3). Preset to 0 here. High half; the low half is in the next word"
+00000101,data,mbx_tx_ring_addr_lo,,high,"Mailbox, ARM 00040202. Low half of the word pair starting at 100"
+00000102,data,mbx_tx_hdr_ptr,,high,"Mailbox, ARM 00040204. Address of the send header table (0x0120). Preset only."
+00000103,data,mbx_tx_blocks,,high,"Mailbox, ARM 00040206. Number of send blocks (225). Preset only."
+00000104,data,mbx_tx_read,,high,"Mailbox, ARM 00040208. Send ring read index. Preset only."
+00000105,data,mbx_tx_write,,high,"Mailbox, ARM 0004020A. Send ring write index. Preset only."
+00000106,data,mbx_rx_data_ptr,,high,"Mailbox, ARM 0004020C. DSP to ARM. DSP address of the received blocks (0x04C4)."
+00000107,data,mbx_rx_hdr_ptr,,high,"Mailbox, ARM 0004020E. DSP to ARM. DSP address of the received headers (0x04A4), 4 words each."
+00000108,data,mbx_rx_blocks,,high,"Mailbox, ARM 00040210. DSP to ARM. Number of receive blocks (8, of which 7 can be filled)."
+00000109,data,mbx_rx_read,,high,"Mailbox, ARM 00040212. ARM to DSP. Receive ring read index, advanced by the ARM."
+0000010a,data,mbx_rx_write,,high,"Mailbox, ARM 00040214. DSP to ARM. Receive ring write index, advanced by the DSP when a block is complete."
+0000011c,data,mbx_rx_block_count,,high,"Mailbox, ARM 00040238. 32-bit count of blocks received (high word first). The ARM does not read it."
+0000011f,data,mbx_rx_type_errors,,high,"Mailbox, ARM 0004023E. Frames that arrived while a header was expected but had another type. The ARM does not read it."
+00000120,data,link_tx_headers,,high,"225 x 4 words, cleared by main, not used by this program (send headers of sc_dsp_mp3)"
+000004a4,data,link_rx_headers,,high,"8 headers of 4 words: 32-bit tag, 32-bit block number, high half first"
+000004c4,data,link_rx_blocks,,high,8 blocks of 1176 words = one CD sector (588 stereo samples) each; ARM address 00040988
+00002984,data,fx_input_filter_sets,,high,"4 sets of 3 words b0, b1 (Q14), a (Q15). Set 0: 4000 0000 0000 flat. Set 1: 1d8c f9f1 5107 = CD de-emphasis 50/15 us (within 0.05 dB up to 15 kHz at 44.1 kHz). Sets 2 and 3: 5772 f9aa ddc8 = treble lift, zero 10.0 kHz, pole 14.7 kHz: +2.0 dB at 10 kHz, +4.1 dB at 15 kHz"
+00002990,data,tbl_tx_buffers,,medium,"Constant copy of the transmit buffer addresses 3F70, 3F60. No reader found"
+00002997,data,tbl_bit_masks,,high,"1 << n for n = 0-15; job_pad_commands indexes it with +0 start, +4 play, +8 record, +12 loop"
+000029a7,data,tbl_keylock_seg_min,,high,"17 words indexed by ||speed| - 0x800| / 64 (0-16): shortest key lock segment in samples = 35280 / max(index, 4), rounded. 8820 (200 ms) down to 2205 (50 ms)"
+000029b8,data,tbl_pad_start_clear,,high,"Masks FFFE, FFFD, FFFB, FFF7 that clear a pad's start bit"
+000029bc,data,tbl_sinc,,high,"769 words, 0x2000 = 1.0, 256 per sample: interpolation kernel for distances 0 to 3. Equals within 0.0007 a Kaiser-windowed sinc (beta about 6.3, half width 2) whose taps sum to 1 at every phase; zero beyond distance 2"
+00002cbd,data,tbl_interp_scale,,high,"513 triples (0x1000, 0x2000, 0x3000) x 1024/(1024+T): cut-off scale for speeds 1.0x (T = 0) to 1.5x (T = 512)"
+000032c0,data,fx_sim_builtin_presets,,high,"8 presets of 9 words in the layout of sc_app table 002380cc, but milder (shelves of 1.5 and 3 dB, 2nd-order section off; presets 0, 6 and 7 flat). Only fx_sim_copy_builtin_preset_unused points here: an older tuning of the VINYL SIM types"
+00003308,data,str_sys_abort,,high,"""SYS abort called with message '%s'"", one character per word"
+0000332b,data,str_sys_error,,high,"""SYS_error called: error id = 0x%x"""
+0000334d,data,str_csl_version,,high,"""CSL VERSION 1.10 [Oct 25 2001] [21:22:12]"""
+00003f60,data,audio_tx_buf0,,high,Transmit half buffer 0: left and right sample as sign-extended 32-bit words
+00003f70,data,audio_tx_buf1,,high,Transmit half buffer 1
+00003f80,data,link_tx_frame,,high,"17-word status frame sent continuously to the MD DSP: type (1 = valid, FFFF = idle), free receive blocks, 15 unused words"
+00003fa0,data,link_tx_frame_alt,,medium,Second frame buffer of the unused double-buffered set-up; cleared by main only
+00003fc0,data,link_rx_frame0,,high,"Receive frame 0: type word (FFFF idle, 1 header, 2+n data frame n) and 16 payload words"
+00003fe0,data,link_rx_frame1,,high,Receive frame 1
+00004000,func,LNK_F_dataPump,,medium,Idle function in the tables at 6F8E and 6F90: calls the RTDX poll routine with an aligned stack. Never runs here
+0000400f,func,CLK_F_gethtime_full,,low,"32-bit time from TIM and the tick count, variant for a timer period of 0xFFFF. Unused"
+0000401c,func,CLK_F_gethtime,,medium,"32-bit high-resolution time: ticks x (PRD+1) + elapsed count, with correction for a pending timer interrupt. Pointer at 7406"
+00004030,func,CLK_getltime,,high,Returns the 32-bit tick counter at 7C. Unused
+00004033,func,CLK_gethtime,,medium,Calls the time function at 7406 with interrupts masked and restores the state
+00004054,func,CLK_F_isr,,medium,"Timer interrupt (vector 19): counts ticks at 7C, optional trace, enters the dispatcher. Never runs: IMR bit 3 is not set"
+00004088,func,bios_clk_dispatch,,medium,"Interrupt dispatcher of the clock: saves context, switches to the system stack, runs the function list at 7407, then pending software interrupts. Never runs"
+00004141,func,bios_dispatch_exit,,medium,"Exit half of bios_clk_dispatch (restore and RETE), not a separate function: 0x4141 in the DMA tables is a register value, not a pointer"
+00004199,func,CLK_start,,medium,"Programs the timer (TCR 0x21, PRD 0xC34F: 100000 cycles per tick) and enables its interrupt. Never reached"
+000041b0,func,FXN_F_run,,medium,Calls every function of a zero-terminated list (AR2)
+000041bb,func,FXN_F_nop,,medium,Empty function; hook of the periodic function manager
+000041bc,func,bios_return_zero,,low,Returns 0. Unused
+000041be,func,bios_user_init_nop,,medium,Empty user initialisation hook called at reset
+000041bf,func,bios_clk_open_timer,,medium,"Gets the timer for the clock manager through the chip support library; handles in 713F, 73FC, 73FD"
+000041d3,func,bios_version,,low,Returns 0x0460; BIOS_init hangs if the value differs. Probably the DSP/BIOS version (4.60) the configuration was made for
+000041d6,func,bios_idle_calibrate_unused,,low,Unused: runs the idle calibration function and resets its statistics object
+000041e6,code,IDL_F_loop,,medium,Idle loop: runs the function list at 7400 for ever. Would follow BIOS_start; never reached
+000041ee,func,LOG_F_event,,medium,"Writes one 4-word record {sequence, T, B high, B low} to the log in AR2, circular or fixed"
+00004214,func,PRD_F_tick,,medium,Periodic function manager: counts ticks at 7430 and posts its software interrupt. First entry of the clock function list. Never runs
+00004248,func,bios_sts_delta16_unused,,low,Unused: statistics update with the 16-bit difference to the previous value
+00004250,func,STS_delta,,medium,"Statistics: difference to the previous value, then STS_add"
+00004256,code,STS_add,,medium,"Statistics object update: count, sum, maximum"
+00004269,func,STS_reset,,medium,"Statistics object reset: count 0, sum 0, maximum 0x80000000"
+0000426f,func,SWI_F_enable,,medium,Releases the software interrupt lock and runs whatever is ready
+00004289,func,SWI_F_post,,medium,Posts the software interrupt object in AR2; contains the switch to the system stack
+000043a4,func,SWI_F_exec,,medium,Runs the highest-priority ready software interrupt
+000043f0,func,SWI_enable,,medium,C entry of SWI_F_enable
+000043f5,func,SWI_F_log_post,,medium,Trace record type 2 (post)
+00004400,func,SWI_F_log_begin,,medium,Trace record type 3 (begin)
+0000440a,func,SWI_F_log_end,,medium,Trace record type 4 (end)
+00004419,func,SWI_F_sts_start,,medium,Stores the start time in the software interrupt's statistics object
+00004432,func,SWI_F_sts_stop,,medium,Adds the run time to the statistics object
+00004445,func,MEM_F_init,,medium,"Links the heap segments listed at 71D6 (one: 7990, 0x400 words) into the free list"
+000044b0,func,MEM_F_get_heads,,low,"Returns 7458, the free-list heads"
+000044ba,func,MEM_F_set_heads,,low,Sets 7458
+000044c2,func,MEM_F_get_table,,low,"Returns 7457, the heap segment table (71D6)"
+000044cc,func,MEM_F_get_count,,low,"Returns 7456, the number of heap segments (1)"
+000044d6,func,bios_call_hook_7459,,low,"Jumps to the function in 7459 (empty by default), probably the heap lock"
+000044de,func,bios_call_hook_745a,,low,"Jumps to the function in 745A (empty by default), probably the heap unlock"
+000044e6,func,bios_set_hook_7459,,low,Sets the function in 7459
+000044ee,func,bios_set_hook_745a,,low,Sets the function in 745A
+000044f6,func,UTL_doAbort,,high,"Logs ""SYS abort called with message '%s'"" and halts"
+00004506,func,UTL_doError,,high,"Logs ""SYS_error called: error id = 0x%x"""
+00004515,func,UTL_doPutc,,medium,Appends a character to the circular trace buffer 7580-777E
+0000452f,func,UTL_halt,,medium,Masks interrupts and loops for ever
+00004534,func,bios_hook_nop,,medium,Empty default hook
+00004535,func,HWI_disable,,medium,"Masks interrupts, returns the old ST1"
+0000453b,func,HWI_enable,,medium,Enables interrupts
+0000453e,func,HWI_restore,,medium,Restores the interrupt mask bit from A
+00004545,func,LOG_F_printf,,medium,C entry of LOG_F_event for formatted messages
+0000454c,func,SWI_F_call,,medium,"Calls a software interrupt's function with two arguments, in assembly or C convention"
+0000457a,code,rtdx_emu_trap,,medium,Emulation instruction (opcode F4EF) used by the RTDX driver to talk to a debug probe
+0000457c,code,rtdx_isr,,medium,"Vector 15 handler of the RTDX debug channel: jumps to the address in A for driver calls, otherwise continues the transfer"
+000045d9,code,RTDX_Poll,,medium,RTDX data pump: moves pending debug-channel data through the emulation registers 5C-5F
+0000464c,code,rtdx_write_start,,medium,Starts sending a buffer over RTDX if the channel is free
+00004662,code,rtdx_flush_at_exit,,medium,Exit handler: waits until RTDX output has gone
+00004672,code,rtdx_init,,medium,Start-up constructor listed at 468B: clears the RTDX state at 7984 and registers rtdx_flush_at_exit
+00004688,code,rtdx_status,,low,Returns 7984. Unused
+0000468b,data,rts_pinit,,high,"Constructor list: rtdx_init, 0"
+0000468e,data,rts_cinit,,high,".cinit table, 162 records"
+00004a23,func,BIOS_init,,medium,"DSP/BIOS start-up: PMST 7FE0, SWWSR 1208, BSCR 8806, library version check, fills the unused stack with BEEF and the log buffers with FFFF, heap, timer and serial/DMA set-up"
+00004a72,func,BIOS_start,,medium,DSP/BIOS start: starts the clock timer and enables software interrupts. Never reached because main does not return
+00004a88,func,c_int00,,high,"Reset entry (vector 0): stack at 787E, processor modes, .cinit at 468E, BIOS_init, .pinit constructors at 468B, main, then BIOS_start and the idle loop, which are never reached"
+00004aed,data,bios_fill_table,,high,"Start-up fills {count, address, value}: stack 7780 with BEEF, logs 7540 and 6FC0 with FFFF"
+00004af9,func,play_interp_linear_unused,,high,"Unused: linear interpolation between two stereo samples with the 11-bit fraction 7039, times deck gain. Predecessor of play_interp_sinc6; no reference to it"
+00004b2e,func,play_keylock_crossfade,,high,"out = new + (old - new) * w/16384 for left and right, times deck gain B7. New stream at 8000/8001, old stream at 8002/8003, w in 7038. Checked bit-exactly with 2000 random cases"
+00004b63,func,play_interp_sinc6,,high,"Varispeed read. A = parameter bank. Six-tap windowed-sinc interpolation, 256 phases, between samples 2 and 3 of the 8 stereo samples fetched, times deck gain B7. Result in 709A/709B. Formula in the notes, checked bit-exactly with 3000 random cases"
+00004c24,func,fx_dynamic_process,,high,"Fourth and last effect stage (DYNAMIC FX), once per sample on the stereo pair at 709a/709b: input gain, triangle amplitude modulation (gain = fx_mod_dry + fx_mod_depth x fx_mod_triangle), resonant low-pass per channel (TT WAH), output gain per channel. Every type uses only a subset. Measured in an emulator: rate = fx_mod_rate x 44100 / 2^19 Hz"
+00004c73,func,fx_dynamic_init,,high,"Start-up values of the dynamic stage: depth 0, gains 7fff, wah coefficients 4000 0 0 (flat), states 0, phase 1"
+00004ca1,func,fx_input_filter_process,,high,"First effect stage, once per sample: one first-order section per channel, y = b0 x + s, s' = b1 x + a y. Runs flat, CD de-emphasis or the treble lift that makes up for the loss in the pitch interpolator, see fx_input_filter_sets"
+00004ccd,func,fx_input_filter_build_ramps,,high,"Start-up: fills fx_input_filter_ramps, coefficient = flat + (set - flat) x step / 19 for 4 sets and steps 0-19"
+00004d09,func,fx_input_filter_load_flat_unused,,high,No caller. Loads set 0 (flat) into both channels without a ramp and clears the states
+00004d23,func,fx_input_filter_load_deemph_unused,,high,No caller. Loads set 1 (CD de-emphasis) into both channels without a ramp and clears the states
+00004d3f,func,fx_input_filter_load_step,,high,"A = set (0-3), stack argument = step (0-19): copies the three coefficients from fx_input_filter_ramps to both channels"
+00004d59,func,fx_input_filter_init,,high,"Start-up: builds the ramp table, loads set 0 (flat) and computes fx_input_filter_dc_state_unused"
+00004d81,func,fx_old_resonators_unused,,high,"No caller. Three 2nd-order all-pole sections in series per channel (coefficients 707c, states 708e). The 2003 build of the same program (md_dsp_alt 4bdd) still runs this code on every sample, with coefficients from mailbox words C3-CD"
+00004dce,func,link_tx_dma_isr,,high,DMA channel 5 interrupt (vector 29): the 17-word status frame has been sent. Clears 7025 and marks the frame idle (3F80 = FFFF)
+00004de7,code,audio_tx_isr_old_unused,,high,"Unused: older audio transmit handler without the output FIFO (pointer 71F2, buffers 3F70/3F60). No vector or call leads here"
+00004e2b,func,dsp_init_serial_dma,,high,"Called from BIOS_init. Opens DMA channels 3, 4, 5 and serial ports 0 and 1, loads the DMA set-up from 730C (channel 4, receive) and 7300 (channel 5, send) and the serial port registers from 7366 (audio) and 7375 (packet link)"
+00004f68,func,link_pulse_arm,,medium,Writes 1 eight times and then 0 to I/O port FFFF. Called in every control pass while unread blocks are waiting. Looks like an interrupt request to the ARM; sc_app installs no handler for it and polls instead
+00004f75,func,sdram_xfer_wait,,high,Polls bit 1 of I/O port 7 until the SDRAM block transfer has finished
+00004f87,func,atomic_fetch_add,,high,"A = pointer, stack = increment. Adds with interrupts masked, returns the old value. Leaves interrupts enabled"
+00004f92,func,play_control_pass,,high,"Background loop body. Reposts the free-block count, copies the play position to B5/B6 and takes the stop address from C0/C1 unless C2 is set, performs the loop jump, rebuilds the interpolation scale for the current speed; then, once per 8 samples (semaphore 702F), ramps speed, deck gain, pad gains and effect levels and handles the command word B4"
+000051a2,func,dsp_main,,high,"C main. Presets the mailbox (80-10A except 8C-99 and D8-D9), clears the block rings and serial buffers, enables IMR bits 13, 12 and 5 (packet DMA send, packet DMA receive, audio transmit), starts the two DMA channels and both serial ports, then loops on play_control_pass for ever. It never returns, so BIOS_start and the DSP/BIOS scheduler never run"
+000054e5,func,timer_read,,high,Returns the on-chip timer TIM (counts down once per 16 CPU cycles)
+000054eb,func,timer_elapsed,,high,A - TIM: timer ticks since the time stamp in A
+000054f2,func,link_rx_take_frame,,high,"A = where to store the type word, stack = destination, count. Copies up to 16 payload words of the frame just received and marks the buffer empty. Returns the count, 0 for an idle frame (type FFFF)"
+00005520,func,link_post_free_blocks,,high,"Computes free = (109 + 108 - 10A - 1) mod 108, stores it in 702C and, if the send buffer is idle, posts the frame {1, free} at 3F80. This is the flow control seen by the MD DSP"
+00005553,code,link_to_dac_isr_unused,,high,"Unused: interrupt handler that copied the received 16-bit packet words straight into the audio transmit buffers (712D, 712F, 7131). Early pass-through test; no vector or call leads here"
+00005604,func,delay_loop_unused,,high,"Unused: busy loop, A iterations"
+00005612,func,job_seek_apply,,high,"Housekeeping slots 0 and 8. If a seek was latched (7051) loads the play position and both read pointers from AA:AB, reloads the ring limits from 80:81 and 88:8B, clears the fraction"
+0000564a,func,job_pad_commands,,high,"Housekeeping slots 1 and 9, one pad per call. Splits the pad's four bits of word BC into start, play, record and loop flags and clears the start bit. On start loads address and end; play starts at gain 0, record starts with length 0 in segment 0"
+000056c1,func,job_center_fraction,,high,"Housekeeping slots 2 and 10. While the speed is exactly 0x0800 counts the fractional position down to 0, so that normal speed ends up on whole samples"
+000056d2,func,job_keylock_limits,,high,"Housekeeping slots 3 and 11. 70AC = word D7 (shortest key-lock segment), 70AE = 1.5 x that (longest)"
+000056e1,func,fx_input_filter_fade_job,,high,"Job, slots 4 and 12 of the 16-slot list at 7109. Changes the filter set without a click: steps down to 0 (flat), clears the states, switches to input_filter_wanted, steps up to 19. A complete change takes 39 calls, about 30 ms at the normal job rate"
+00005714,func,fx_riaa_commit_job,,high,"Job, slot 5: if mbx_eq_commit is 0, copies E1-EA to both channels of the speed EQ and sets the flag to 1"
+0000572e,func,fx_sim_commit_biquad_job,,high,"Job, slot 13: if mbx_flt1_commit is 0, copies c0, c1, c2 to both channels, stores 2 x c0, |c0| and the on/off word (= c2), and sets the flag to 1"
+00005766,func,fx_sim_commit_shelf1_job,,high,"Job, slot 6: if mbx_flt2_commit is 0, copies F0-F2 to both channels and sets the flag to 1"
+00005784,func,fx_sim_commit_shelf2_job,,high,"Job, slot 14: if mbx_flt3_commit is 0, copies F4-F6 to both channels and sets the flag to 1"
+000057a2,func,fx_dynamic_commit_job,,high,"Job, slots 7 and 15: copies mbx_mod_rate every time; if mbx_res_commit is 0, also copies FD-FF to both wah channels and sets the flag to 1"
+000057c0,func,play_sample_engine,,high,"Produces one stereo sample: housekeeping job or control tick, SDRAM fetch, varispeed or key-lock read, position update with ring wrap and stop test, effects chain, pad recording or pad mixing, output FIFO, linear extrapolation for missed samples. Called by audio_tx_isr with interrupts enabled; ends with RETE"
+000060c0,func,link_rx_dma_isr,,high,"DMA channel 4 interrupt (vector 28): one 17-word frame has arrived from the MD DSP. Points the DMA at the other buffer, stamps the time in 7031, then runs the receiver: wait for idle frame, header (type 1, 4 words), 74 data frames of up to 16 words, next ring block"
+000061af,func,audio_tx_isr,,high,"Serial port 0 transmit interrupt (vector 21), 88200 per second. Writes the next 32-bit word to DXR20/DXR10. After the right word it refills the finished half buffer from the output FIFO, swaps halves and calls play_sample_engine, or counts a missed sample in 702E when the engine is still busy"
+0000624f,func,play_keylock_sample,,high,"Key lock (master tempo) read. A = position, stack = read pointer. Plays the current segment at 1x; after 70AC samples looks for a point where the waveforms at the read pointer and at the play position cross with slopes of the same sign, then cross-fades to the play position over 1024 samples"
+0000637a,func,play_set_interp_scale,,high,"A = speed. Fills the unused bank of interpolation parameters (filter gain 73E9+bank, six tap offsets 73EB+6*bank) from table 2CBD and switches 73E8 to it. Scale r = 1 up to 1.0x, 2048/|speed| up to 1.5x, 2/3 above"
+000063ca,func,fx_riaa_process,,high,"Second effect stage, once per sample: three first-order sections and a gain per channel, output = 8 x (b0 x + s) per section. Part of VINYL SIM for all types: with the coefficients of sc_app 00931b68 it is the error of a fixed RIAA phono stage when the record runs at another speed (checked against the formula to 0.3 dB)"
+0000641e,func,fx_riaa_init,,high,"Start-up: speed EQ flat (1000 0 0 three times, gain 0800), states 0, both channels"
+00006452,func,pad_mix_voice,,high,"A = pad 0-3. Adds the pad's stereo sample (8014+2n) times its gain B8+n to 709A/709B with saturation. Gain 0x0800 = 0 dB, 0x7FFF = +24 dB"
+0000646f,func,fx_sim_process,,high,"Third effect stage, once per sample: tone of the VINYL SIM type. Per channel one 2nd-order section |c0| (1 +- 2z^-1 + z^-2) / (1 - c1 z^-1 - c2 z^-2), plus for low-pass (c0 > 0), minus for high-pass (c0 < 0), then two first-order shelves. Response measured in an emulator for all 8 types"
+000064d1,func,fx_sim_init,,high,"Start-up: type EQ flat (4000 0 0 three times, 2nd-order section off), states 0, rounding constant 1, both channels"
+00006511,func,fx_sim_copy_builtin_preset_unused,,high,No caller. Copies the 9 words of preset n (stack argument) from fx_sim_builtin_presets to the address in A. The ARM sends the coefficients itself now
+0000651d,func,slew_deck_gain,,high,"A = target, stack = pointer. Moves the value toward the target by at most 7020 (B3 x 8). Normal deck gain ramp"
+0000653d,func,slew_pad_gain,,high,"Same ramp with step 7023 ((B3 x 8) >> 4, at least 1). Pad gains"
+0000655d,func,slew_speed,,high,"Same ramp with the step from mailbox word BE. Used for the speed; the ARM sets BE = 7FFF, so speed changes are immediate"
+0000657d,func,slew_slow,,high,"Same ramp with step 7021 (BD x 8, normally 64: full scale in 512 passes = 93 ms). Deck gain at low speed and effect levels"
+0000659d,func,slew_slow_up_fast_down,,high,"Same ramp, but rises by 7022 (1 per pass) and falls by 7020. Used between 5 and 7.3 percent speed, so the deck hardly opens there but closes at once"
+000065bd,func,extrapolate_quadratic_unused,,high,"Unused: A = destination, stack = history; 3*(x0 - x1) + x2 for left and right, saturated. Checked in the emulator. The engine uses 2*x0 - x1 instead"
+000065e6,func,csl_nop,,medium,Empty function. Unused
+000065e7,func,csl_null_handler,,medium,Empty default handler stored in the library state block
+000065ea,func,CSL_init,,medium,Chip support library start-up: clears the resource flags in the block at 745C
+00006613,func,csl_open_clock_timer,,medium,Library glue for the clock manager: initialises the interrupt tables and opens the timer
+00006698,func,DMA_globalConfig,,high,"A = mask, stack = 13-word structure. Writes DMPREC and the global DMA registers selected by the mask"
+0000674e,func,DMA_open,,high,"A = channel or -1 for any, stack = flags. Returns the channel handle, optionally resetting it"
+000067c5,func,DMA_reset,,high,Clears one DMA channel (or all six) and its interrupt
+0000683b,func,IRQ_enable,,high,Clears a pending interrupt and sets its IMR bit; returns the old bit
+0000685d,func,IRQ_globalDisable,,high,"Masks interrupts, returns the old INTM bit"
+0000686b,func,IRQ_globalRestore,,high,Restores INTM from A
+0000687d,func,MCBSP_open,,high,"A = port or -1, stack = flags. Returns the serial port handle, optionally resetting it"
+000068e3,func,MCBSP_reset,,high,Clears the 15 registers of a serial port (or all three) and its interrupts
+00006998,func,TIMER_configArgs,,high,Stops a timer and loads PRD and TCR
+000069c4,func,TIMER_open,,high,"Returns a timer handle, optionally resetting it"
+00006a31,func,TIMER_reset,,high,Resets a timer
+00006a73,func,TIMER_start,,high,Clears the stop bit of a timer
+00006a7f,func,exit,,high,"C runtime exit: runs the atexit list and the clean-up hooks, then abort"
+00006aae,func,atexit,,high,"Registers an exit function (up to 32, table 738A); returns 1 when full"
+00006ad0,func,abort,,high,Loops for ever
+00006ad3,func,rts_ldiv,,high,"Runtime L$$DIV: signed 32-bit division, A by the stack argument"
+00006afb,code,rts_lmod,,high,Runtime L$$MOD: signed 32-bit remainder
+00006b23,code,rts_uldiv,,high,Runtime UL$$DIV: unsigned 32-bit division
+00006b3f,code,rts_ulmod,,high,Runtime UL$$MOD: unsigned 32-bit remainder
+00006b58,func,rts_ldivmod_core,,high,Shift-and-subtract loop shared by the four 32-bit divisions
+00006b78,func,rts_lmpy,,high,"Runtime L$$MPY: 32 x 32 bit product, low 32 bits"
+00006b8c,func,memcpy,,high,"A = destination, stack = source, count in words. Returns the destination"
+00006b9b,func,rts_uidiv,,high,Runtime U$$DIV: unsigned 16-bit division. Unused
+00006ba0,func,rts_uimod,,high,Runtime U$$MOD: unsigned 16-bit remainder
+00006ba7,func,rts_lock_nop,,high,Default for the runtime lock and unlock hooks
+00006ba8,func,rts_register_lock,,medium,Sets the runtime lock hook 73FA. Unused
+00006bab,func,rts_register_unlock,,medium,Sets the runtime unlock hook 73FB. Unused
+00006f80,data,bios_clk_functions,,medium,"Clock function list: PRD_F_tick, 0"
+00006f8e,data,bios_idle_functions,,medium,"Idle function lists: LNK_F_dataPump, 0 (twice)"
+00006fa0,data,bios_sys_functions,,medium,"UTL_doAbort, UTL_doError, UTL_halt, UTL_doPutc"
+00006fa4,data,bios_log_system,,medium,"System log object, buffer 7540"
+00006faa,data,bios_log_trace,,medium,"Second log object, buffer 6FC0"
+00006fc0,data,bios_log_trace_buf,,medium,64-word log buffer
+00007020,data,gain_step_fast,,high,Deck gain step per control pass = B3 x 8
+00007021,data,gain_step_slow,,high,Slow step per control pass = BD x 8
+00007022,data,gain_step_one,,high,Constant 1: rise per pass between 5 and 7.3 percent speed
+00007023,data,gain_step_pads,,high,"Pad gain step = (B3 x 8) >> 4, at least 1"
+00007024,data,audio_tx_half,,high,"Transmit half buffer in use, 0 or 1"
+00007025,data,link_tx_busy,,high,1 until the first frame has been sent; main waits for 0 before it starts the audio port
+00007026,data,link_rx_half,,high,"Receive frame buffer just filled, 0 or 1"
+00007027,data,link_rx_state,,high,"1 = waiting for a header, 0 = receiving data"
+00007029,data,link_rx_words,,high,"Words of the current block received so far, 0-1176"
+0000702c,data,link_free_blocks,,high,Free receive blocks last reported; headers are ignored while it is 0
+0000702d,data,engine_idle,,high,"1 = play_sample_engine may be entered, 0 = it is running"
+0000702e,data,engine_missed,,high,Samples that became due while the engine was busy; made up by extrapolation
+0000702f,data,control_ticks,,high,"Semaphore: +1 every 8 samples, -1 per control pass (5512.5 per second)"
+00007030,data,audio_words_left,,high,"Words left in the current transmit half buffer, 2 to 0"
+00007031,data,link_rx_time,,high,"Timer value at the last receive interrupt, used to place housekeeping jobs"
+00007032,data,link_rx_irqs,,high,Count of receive interrupts
+00007034,data,link_synced,,high,Set once an all-ones idle frame has been seen
+00007035,data,job_slot,,high,"Next housekeeping slot, 0-15"
+00007036,data,sample_mod8,,high,Sample counter modulo 8; at 0 the control tick replaces the housekeeping job
+00007037,data,input_filter_wanted,,high,"Filter set wanted (0-3), chosen in every control tick (5107-5123): mbx_input_filter if not 0; else 2 when pitch lock (ac) is off and the speed (bf) is not 0800; else 0"
+00007038,data,xfade_weight,,high,"Key lock cross-fade weight of the old segment, 16368 down to 16 (16384 = 1.0)"
+00007039,data,play_fraction,,high,"Fractional play position, 0-0x7FF = 0 to 1 sample"
+0000703a,data,pad_ended,,high,4 flags: the pad has reached its end and is fading out
+0000703e,data,pad_playing,,high,4 flags: play bits of BC
+00007042,data,read_ptr,,high,32-bit SDRAM word address: key lock read pointer; play position + 2 samples in varispeed
+00007044,data,ring_start,,high,32-bit ring start in use
+00007046,data,play_pos,,high,"32-bit play position in SDRAM words, always even"
+00007048,data,ring_end,,high,32-bit ring end in use
+0000704a,data,read_ptr_next,,high,32-bit key lock pointer of the segment being faded in
+0000704c,data,ring_start2,,high,"Second copy of the ring start, used when wrapping forwards"
+0000704e,data,ring_end2,,high,"Second copy of the ring end, used when wrapping backwards"
+00007050,data,paused,,high,"Not 0 = position frozen, deck fading to 0; 1 when the stop address was reached, 0x400 when requested"
+00007051,data,seek_request,,high,"Seek bit taken from B4, waiting for job_seek_apply"
+00007052,data,stop_pos,,high,32-bit stop address in use
+00007054,data,transport_snapshot,,high,Copy of B4 for the current control pass
+00007055,data,pad_bits_snapshot,,high,Copy of BC for the current job
+00007056,data,pad_start,,high,4 words: start bits
+0000705a,data,pad_recording,,high,4 flags: record bits; the engine records while the flag of rec_pad is set
+0000705e,data,pad_loop,,high,4 flags: loop bits
+00007062,data,pad_ptr,,high,4 x 32-bit: current SDRAM address
+0000706a,data,pad_end,,high,4 x 32-bit: end address
+00007072,data,pad_rec_words,,high,4 x 32-bit: words recorded in the current segment
+0000707a,data,rec_segment,,high,"0 = recording into the pad's own area, 1 = into the spill area"
+0000707b,data,rec_pad,,high,"Pad being recorded, 0-3"
+0000707c,data,fx_old_resonator_coef,,high,"18 words, 2 channels x 3 sections x (b0, y1, y2 coefficients) for fx_old_resonators_unused. Preset to 3fff 0 0, never used"
+0000708e,data,fx_old_resonator_state,,high,"12 words, 2 channels x 3 sections x (y1, y2) for fx_old_resonators_unused. Cleared at start-up, never used"
+0000709a,data,sample_left,,high,"Working sample, first (left) channel, 16-bit; every stage of the chain reads and writes it"
+0000709b,data,sample_right,,high,"Working sample, second (right) channel"
+0000709c,data,out_history,,high,"Last three output samples (stereo), oldest first; source of the extrapolation"
+000070a2,data,out_fifo,,high,"Output FIFO, 4 stereo samples"
+000070aa,data,out_fifo_wr,,high,"FIFO write index, 0-3"
+000070ab,data,out_fifo_rd,,high,"FIFO read index, 0-3"
+000070ac,data,keylock_min,,high,Samples before a splice point is searched
+000070ad,data,keylock_fade_start,,high,Count at which the cross-fade starts: 70AF - 2^70B0 = 43076
+000070ae,data,keylock_max,,high,"Samples after which a splice is forced, 1.5 x keylock_min"
+000070af,data,keylock_seg_end,,high,Count at which the cross-fade ends (44100)
+000070b0,data,keylock_fade_log2,,high,Log2 of the cross-fade length (10)
+000070b1,data,keylock_count,,high,Sample count in the segment; jumps to 43076 when a splice starts
+000070b2,data,keylock_fading,,high,1 while read_ptr_next is active
+000070b3,data,read_dir,,high,Speed at the start of the current segment; its sign is the reading direction
+000070b4,data,read_dir_next,,high,The same for the segment being faded in
+000070d7,data,job_start_ticks,,high,16 words: timer ticks since the last packet interrupt when each housekeeping slot last ran (debug)
+00007109,data,job_table,,high,"16 function pointers run in turn: seek, pads, fraction, key lock limits, input filter, effect commits"
+00007119,data,speed_sign,,high,"Sign of the speed in the last pass, 1 or FFFF; a change starts a key lock splice"
+0000711a,data,link_rx_bufs,,high,"Receive buffers in reading order: 3FC0, 3FE0"
+0000711c,data,link_tx_lock,,high,Guards link_post_free_blocks against re-entry
+0000711d,data,link_tx_msg,,high,Status frame payload; only the first word (free blocks) is used
+0000712d,data,old_tx_bufs,,high,"3F60, 3F70: used by link_to_dac_isr_unused only"
+0000712f,data,old_link_bufs,,high,"3FA0, 3F80: used by link_to_dac_isr_unused only"
+00007131,data,old_link_index,,high,Word index of link_to_dac_isr_unused
+00007132,data,job_pad_index,,high,Pad served by the next job_pad_commands call
+00007133,data,fx_input_filter_active,,high,Filter set now in use (0-3); changes to input_filter_wanted only when fx_input_filter_step has reached 0
+00007134,data,fx_input_filter_step,,high,Position 0-19 on the ramp between flat (0) and the full filter set (19)
+00007135,data,link_rx_dma_dst,,high,"Next DMA destination for each receive half: 3FE0, 3FC0"
+00007137,data,audio_tx_bufs,,high,"Transmit half buffers: 3F70, 3F60"
+00007139,data,audio_tx_ptr,,high,Next 32-bit word to send
+0000713a,data,splice_pos_now,,high,"Mono value (L/4 + R/4) at the play position, current sample"
+0000713b,data,splice_read_now,,high,The same at the read pointer
+0000713c,data,splice_pos_prev,,high,Previous value at the play position
+0000713d,data,splice_read_prev,,high,Previous value at the read pointer
+0000713e,data,splice_pos_slope,,high,Last non-zero slope at the play position
+0000713f,data,bios_timer_id,,medium,Timer number given to the clock manager
+000071c0,data,fx_out_gain_unused,,high,Slewed towards mbx_unused_fb by the control pass; the effect code never reads it
+000071c1,data,fx_mod_rate,,high,Copy of mbx_mod_rate used by the modulator
+000071c2,data,fx_mod_in_gain,,high,"Q15 gain applied first in the dynamic effect stage, slewed towards mbx_mod_in_gain"
+000071c3,data,fx_mod_depth,,high,"Q15 modulation depth, slewed towards mbx_mod_depth"
+000071c4,data,fx_mod_dry,,high,"7fff - fx_mod_depth, renewed in every control tick. Not set by fx_dynamic_init"
+000071c5,data,fx_wah_coef_l,,high,"3 words b0, c1, c2 (Q14) of the TT WAH filter for the first word of the pair: y = b0 x + c1 y1 + c2 y2"
+000071c8,data,fx_wah_coef_r,,high,Same three words for the second word of the pair; always loaded with the same values
+000071cb,data,fx_out_gain_l,,high,"Q15 output gain of the first word of the pair, slewed towards mbx_out_gain_left"
+000071cc,data,fx_out_gain_r,,high,"Q15 output gain of the second word of the pair, slewed towards mbx_out_gain_right"
+000071cd,data,fx_wah_state_l,,high,"2 words: last two outputs y1, y2 of the TT WAH filter, first channel"
+000071cf,data,fx_wah_state_r,,high,"2 words: last two outputs y1, y2 of the TT WAH filter, second channel"
+000071d2,data,fx_mod_phase,,high,"32-bit modulator phase, high word first. fx_mod_rate << 13 is subtracted per sample; wraps freely. Starts at 1"
+000071d4,data,fx_mod_triangle,,high,Upper half of |fx_mod_phase|: the triangle wave 0-7fff that modulates the gain
+000071d6,data,bios_heap_table,,medium,"One heap segment: base 7990, 0x400 words, data space"
+000071f2,data,old_audio_tx_ptr,,high,Transmit pointer of audio_tx_isr_old_unused
+000071fb,data,fx_input_filter_state,,high,"2 words, one filter state per channel, cleared when the filter set changes"
+000071fd,data,fx_input_filter_coef_l,,high,"3 words b0, b1, a in use for the first channel, copied from fx_input_filter_ramps"
+00007200,data,fx_input_filter_coef_r,,high,"3 words b0, b1, a in use for the second channel; always the same as for the first"
+00007203,data,fx_input_filter_dc_state_unused,,high,"(b1 + a b0) / (1 - a) of the loaded set: the state for a constant input. Computed once at start-up, never read"
+00007204,data,fx_input_filter_ramps,,high,"240 words = 4 sets x 20 steps x 3 coefficients, built at start-up: linear blend from flat (step 0) to the set (step 19). Index 3 x (20 x set + step)"
+000072f4,data,dma_cfg_audio_unused,,high,"Two DMA set-ups (3F60, 3F70 to DXR20, 32-bit, port 0 transmit event) for DMA-driven audio output. Not used: the interrupt handler feeds the port"
+00007300,data,dma_cfg_link_tx,,high,"Channel 5: priority 1, DMMCR 5141 (auto-buffer), DMSFC 6000 (port 1 transmit event), source 3F80, destination DXR11, 17 words. The next six words are the unused variant for 3FA0"
+0000730c,data,dma_cfg_link_rx,,high,"Channel 4: priority 1, DMMCR 4045, DMSFC 5000 (port 1 receive event), source DRR11, destination 3FC0, 17 words. The next six words are the unused variant for 3FE0"
+00007318,data,dma_cfg_global,,high,"Six 13-word global DMA set-ups, all zero"
+00007366,data,mcbsp_cfg_audio,,high,"Port 0 registers: 2000 0000 00A0 80A0 00A0 80A0 1F03 103F 0000 0000 0E0F: two 32-bit words per frame, bit clock = external clock / 4, 64 bits per frame, master"
+00007375,data,mcbsp_cfg_link,,high,"Port 1 registers: 2000 0000 1040 0040 1040 0040 7F0E 310F 0000 0000 0F03: 17 words of 16 bits per frame, bit clock = CPU clock / 15, master in both directions"
+00007384,data,dma3_handle,,high,"Handle of DMA channel 3 (opened, not used)"
+00007385,data,dma4_handle,,high,Handle of DMA channel 4: packet receive
+00007386,data,dma5_handle,,high,Handle of DMA channel 5: packet send
+00007387,data,mcbsp0_handle,,high,Handle of serial port 0: audio output
+00007388,data,mcbsp1_handle,,high,Handle of serial port 1: packet link
+00007389,data,rts_atexit_count,,high,Number of registered exit functions
+0000738a,data,rts_atexit_table,,high,32 exit function pointers
+000073ac,data,fx_sim_coef_l,,high,"9 words, VINYL SIM type coefficients of the first channel: 2 x c0, c1, c2 (2nd-order section), b0, b1, a (shelf 1), b0, b1, a (shelf 2)"
+000073b5,data,fx_sim_coef_r,,high,"9 words, same for the second channel, always loaded with the same values"
+000073be,data,fx_sim_state_l,,high,"4 words: two states of the 2nd-order section, state of shelf 1, state of shelf 2 (each at half the output scale)"
+000073c2,data,fx_sim_state_r,,high,"4 words, same for the second channel"
+000073c6,data,fx_sim_aux_l,,high,"4 words: copy of c2 (0 = 2nd-order section bypassed), |c0|, scratch copy of the input sample, constant 1 that is added to negative states so that they are cut towards zero"
+000073ca,data,fx_sim_aux_r,,high,"4 words, same for the second channel"
+000073ce,data,fx_riaa_coef_l,,high,"10 words: three sections of b0, b1 (Q12), a (Q15), then the gain (Q11), first channel. Start value 1000 0 0 three times, 0800 = flat"
+000073d8,data,fx_riaa_coef_r,,high,"10 words, same for the second channel, always loaded with the same values"
+000073e2,data,fx_riaa_state_l,,high,"3 words, one state per section, first channel (at one eighth of the output scale)"
+000073e5,data,fx_riaa_state_r,,high,"3 words, one state per section, second channel"
+000073e8,data,interp_bank,,high,"Interpolation parameter bank in use, 0 or 1"
+000073e9,data,interp_gain,,high,"Filter gain per bank, 0x1000 x r"
+000073eb,data,interp_taps,,high,"2 x 6 tap offsets in 1/2048 sample: 2r, r, 0, r, 2r, 3r"
+000073f7,data,bios_putc_ptr,,medium,"Write pointer of the trace character buffer; 73F8 start, 73F9 end"
+000073fa,data,rts_lock_hook,,high,Runtime lock function
+000073fb,data,rts_unlock_hook,,high,Runtime unlock function
+00007400,data,bios_state,,medium,"DSP/BIOS kernel page (DP = E8, kept in 7F): idle list, log, clock hooks, software interrupt queues, tick counter, heap"
+0000745c,data,csl_state,,medium,Chip support library state (pointer in 7B)
+00007540,data,bios_log_system_buf,,medium,64-word log buffer
+00007580,data,bios_trace_chars,,medium,512-word character trace buffer
+00007780,data,dsp_stack,,high,"256-word stack, filled with BEEF at start-up"
+00007880,data,rtdx_buffers,,medium,"272 words for RTDX, state from 7984"
+00007990,data,bios_heap,,medium,1024-word heap; nothing allocates from it
+00007f80,data,dsp_vectors,,high,"Vector table, 32 x 4 words (PMST 7Fxx). In use: 0 reset 4A88, 15 RTDX 457C, 19 timer 4054, 21 audio transmit 61AF, 28 DMA4 60C0, 29 DMA5 4DCE; all others loop on themselves"
+00007f84,func,vec_01_nmi_unused,,high,"Interrupt vector 1: branches to itself, so a stray interrupt would hang the DSP"
+00007f88,func,vec_02_sint17_unused,,high,"Interrupt vector 2: branches to itself, so a stray interrupt would hang the DSP"
+00007f8c,func,vec_03_sint18_unused,,high,"Interrupt vector 3: branches to itself, so a stray interrupt would hang the DSP"
+00007f90,func,vec_04_sint19_unused,,high,"Interrupt vector 4: branches to itself, so a stray interrupt would hang the DSP"
+00007f94,func,vec_05_sint20_unused,,high,"Interrupt vector 5: branches to itself, so a stray interrupt would hang the DSP"
+00007f98,func,vec_06_sint21_unused,,high,"Interrupt vector 6: branches to itself, so a stray interrupt would hang the DSP"
+00007f9c,func,vec_07_sint22_unused,,high,"Interrupt vector 7: branches to itself, so a stray interrupt would hang the DSP"
+00007fa0,func,vec_08_sint23_unused,,high,"Interrupt vector 8: branches to itself, so a stray interrupt would hang the DSP"
+00007fa4,func,vec_09_sint24_unused,,high,"Interrupt vector 9: branches to itself, so a stray interrupt would hang the DSP"
+00007fa8,func,vec_10_sint25_unused,,high,"Interrupt vector 10: branches to itself, so a stray interrupt would hang the DSP"
+00007fac,func,vec_11_sint26_unused,,high,"Interrupt vector 11: branches to itself, so a stray interrupt would hang the DSP"
+00007fb0,func,vec_12_sint27_unused,,high,"Interrupt vector 12: branches to itself, so a stray interrupt would hang the DSP"
+00007fb4,func,vec_13_sint28_unused,,high,"Interrupt vector 13: branches to itself, so a stray interrupt would hang the DSP"
+00007fb8,func,vec_14_sint29_unused,,high,"Interrupt vector 14: branches to itself, so a stray interrupt would hang the DSP"
+00007fc0,func,vec_16_int0_unused,,high,"Interrupt vector 16: branches to itself, so a stray interrupt would hang the DSP"
+00007fc4,func,vec_17_int1_unused,,high,"Interrupt vector 17: branches to itself, so a stray interrupt would hang the DSP"
+00007fc8,func,vec_18_int2_unused,,high,"Interrupt vector 18: branches to itself, so a stray interrupt would hang the DSP"
+00007fd0,func,vec_20_brint0_unused,,high,"Interrupt vector 20: branches to itself, so a stray interrupt would hang the DSP"
+00007fd8,func,vec_22_irq6_unused,,high,"Interrupt vector 22: branches to itself, so a stray interrupt would hang the DSP"
+00007fdc,func,vec_23_irq7_unused,,high,"Interrupt vector 23: branches to itself, so a stray interrupt would hang the DSP"
+00007fe0,func,vec_24_int3_unused,,high,"Interrupt vector 24: branches to itself, so a stray interrupt would hang the DSP"
+00007fe4,func,vec_25_hpint_unused,,high,"Interrupt vector 25: branches to itself, so a stray interrupt would hang the DSP"
+00007fe8,func,vec_26_irq10_unused,,high,"Interrupt vector 26: branches to itself, so a stray interrupt would hang the DSP"
+00007fec,func,vec_27_irq11_unused,,high,"Interrupt vector 27: branches to itself, so a stray interrupt would hang the DSP"
+00007ff8,func,vec_30_reserved30_unused,,high,"Interrupt vector 30: branches to itself, so a stray interrupt would hang the DSP"
+00007ffc,func,vec_31_reserved31_unused,,high,"Interrupt vector 31: branches to itself, so a stray interrupt would hang the DSP"
+00008000,data,xfer_buf,,high,"On-chip buffer shared with the SDRAM transfer engine. 8 stereo samples for varispeed; for key lock [0-1] = sample at the play position or new segment, [2-3] = sample at the read pointer; also the sample being recorded"
+00008014,data,xfer_buf_pads,,high,"4 stereo samples, one per pad"

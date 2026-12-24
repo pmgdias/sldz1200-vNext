@@ -1,0 +1,3 @@
+address,name,width,comment
+06900000,LCD_DATA,16,LCD controller data (C/D low)
+06900004,LCD_COMMAND,16,LCD controller command (C/D high)

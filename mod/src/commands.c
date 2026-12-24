@@ -1,0 +1,231 @@
+/* What SC asks about the card, and what happens when a card comes and goes. */
+#include "vnext.h"
+
+#define SD_BIT 0x01000000
+#define MOUNT 1
+
+static u32 arg(const u8 *m, int i) { m += 1 + 4 * i; return m[0] | m[1] << 8 | m[2] << 16 | (u32)m[3] << 24; }
+
+static u32 track_length(u32 track)
+{
+    u32 r;
+    if (track >= vn.tracks)
+        return 0;
+    lock();
+    r = vn.active && track_examine(&tracks[track], main_get_ticks_2ms() + 100) ? tracks[track].length : 0;     /* 200 ms; 0: SC asks again */
+    unlock();
+    return r;
+}
+
+/* commands 00-03, 05, 07, 09, 0B-0D, 11. Runs in task 1 */
+u32 vn_media_cmd_dispatch(const u8 *msg)
+{
+    u32 a = arg(msg, 0), b = arg(msg, 1), c = arg(msg, 2), album = a >> 12 & 0xFFF, track = a & 0xFFF, word = a & 0x1FFFFFF;
+
+    if (!(a & SD_BIT) || !vn.active)
+        return orig_media_cmd_dispatch(msg);
+    switch (msg[0]) {
+    case 0x05:                                          /* send audio: b = first sector, c = number of sectors */
+    case 0x0D:                                          /* prepare a track */
+        if (media_cur_sd_track != word) {
+            cd_deselect();
+            media_cur_disc_track = 0xFFFFFFFF;
+            media_cur_sd_track = word;
+        }
+        if (msg[0] == 0x05)
+            sdplay_request(track, b, c & 0xFFFF);
+        return 0;
+    case 0x07:
+        return 1;
+    case 0x09:
+        return album == 0 ? vn.tracks : 0;
+    case 0x0B:
+        return album == 0 ? track_length(track) : 0;
+    case 0x0C:
+        return (u32)vn.tracks << 22 | (vn.seconds & 0x3FFFFF);
+    }
+    return orig_media_cmd_dispatch(msg);                /* 00 status, 01 select, 02 stop, 03 type: as for SD-Audio */
+}
+
+/* commands 08 and 0A: titles */
+u32 vn_media_cmd_title(const u8 *msg)
+{
+    static u8 reply[0x25];
+    u32 a = arg(msg, 0), i;
+    const char *text = 0;
+
+    if (!(a & SD_BIT) || !vn.active)
+        return orig_media_cmd_title(msg);
+    if (msg[0] == 0x08)
+        text = "SD CARD";
+    else if ((a >> 12 & 0xFFF) == 0 && (a & 0xFFF) < vn.tracks)
+        text = tracks[a & 0xFFF].title;
+    for (i = 0; i < 5; i++)
+        reply[i] = msg[i];
+    for (i = 0; i < 32; i++)
+        reply[5 + i] = !text ? 0xFF : *text ? *text++ : 0;
+    link_send_packet(reply, sizeof reply);
+    return 0;
+}
+
+/* SC takes this number as the identity of the card (cue points are stored under it) and its low 22 bits as the total playing time in seconds. It has to be
+   the same every time. Examining a file takes 10 to 20 ms, and nothing else is served meanwhile, not even the disc. So only the first files are examined. The time
+   of the others, and of files that would have to be read completely, is calculated from their size with the average bit rate of the examined ones. */
+#define EXAMINED 40
+static u32 total_seconds(void)
+{
+    unsigned long long known = 0, length = 0, rest = 0;
+    u32 i;
+    for (i = 0; i < vn.tracks; i++)
+        if (i >= EXAMINED || card_errors >= MAX_ERRORS || !track_examine(&tracks[i], 0))
+            rest += tracks[i].size;
+        else if (tracks[i].length != BAD_TRACK) {
+            known += tracks[i].size;
+            length += tracks[i].length;
+        }
+    return (length + (known ? rest * length / known : rest / 320)) / 75;                    /* 320 bytes in 1/75 s = 192 kbps */
+}
+
+/* What the original function does when an SD-Audio card is gone. It is repeated here because the original looks at the card switch again and would start whatever
+   card is in the slot by then; with SDHC that never ends. */
+static int forget_card(void)
+{
+    u32 i;
+    sda_track_count = sda_total_seconds = 0;
+    for (i = 0; i < 999; i++)
+        sda_track_table[i] = 0xFFFF;
+    sda_reader_stop();
+    sda_reset_all();
+    sda_reader_start();
+    for (i = 0; i < 50 && !sda_reader_running; i++)     /* the original does not wait. If the task is started once more before it runs, it can never be ended again */
+        dly_tsk(1);
+    return 0;
+}
+
+static u8 sd_audio;                                     /* the original code has mounted this card */
+static int card_error, file_error;                      /* results of the last attempt, 0 = good */
+
+static int start_card(int again)
+{
+    card_error = again ? card_start() : 0;
+    file_error = card_error ? 0 : library_mount();
+    return card_error || file_error;
+}
+
+/* A card that cannot be read is offered as one track with ten seconds of silence; its title says what is wrong. The original only shows NO SD AUDIO TRACK. */
+static int show_error(void)
+{
+    static const char format[] = "NOT FAT32: FORMAT CARD ON A PC", files[] = "FILE SYSTEM ERROR";
+    lock();
+    memset(&tracks[0], 0, sizeof tracks[0]);
+    if (card_error)
+        card_describe(tracks[0].title, card_error);
+    else if (file_error == NO_FILE_SYSTEM)
+        memcpy(tracks[0].title, format, sizeof format);
+    else
+        memcpy(tracks[0].title, files, sizeof files);
+    tracks[0].length = 750;
+    vn.tracks = vn.message = 1;
+    vn.seconds = 10;
+    vn.active = 1;
+    unlock();
+    return 0;
+}
+
+/* One attempt to mount the card in the slot. 0 = ready to play, -1 = nothing to play on it, 1 = it stopped answering on the way: worth another attempt */
+static int mount(void)
+{
+    u32 again, t = main_get_ticks_2ms();
+    int r, asked = 0;                                   /* asked = the original code has had its chance */
+
+    /* The original start-up never ends with an SDHC card, so look first what kind of card this is. */
+    lock();
+    card_errors = 0;
+    r = start_card(!card_ready() || !card_is_high_capacity() || sdp_changed);           /* an SDHC card stays ready, because nobody else uses it */
+    again = !card_error || main_get_ticks_2ms() - t < 500;                              /* no second attempt if the card had its time and did not get ready */
+    if (card_is_standard() && (r || library_has_sd_audio())) {  /* SD-Audio, or a small card that only the original code may be able to read */
+        unlock();
+        if (orig_sda_mount_and_index() == 0) {          /* playable tracks found: leave everything to the original code */
+            sd_audio = 1;
+            return 0;
+        }
+        asked = 1;
+        lock();
+        r = start_card(1);
+    }
+    if (r == 0) {
+        dec_index_clear();                              /* entries of the previous card would have the same track numbers */
+        cdmp3_track_word = 0xFFFFFFFF;
+        play_forget();
+        vn.tracks = library_scan();
+        vn.seconds = total_seconds();
+        t = main_get_ticks_2ms();
+        while (vn.tracks && !track_examine(&tracks[0], main_get_ticks_2ms() + 20) && main_get_ticks_2ms() - t < 5000) {
+            unlock();                                   /* SC's display stands still from "card ready" until it knows the length of the first track */
+            dly_tsk(1);
+            lock();
+        }
+        vn.active = vn.tracks != 0 && card_ready();     /* the card may have been pulled out or changed in the meantime */
+    }
+    r = vn.active ? 0 : again && (card_errors || !card_ready()) ? 1 : -1;
+    unlock();
+    if (r < 0 && !asked && card_is_standard() && orig_sda_mount_and_index() == 0) {     /* nothing found: do what the original does with such a card */
+        sd_audio = 1;
+        r = 0;
+    }
+    return r;
+}
+
+/* Called by sda_manager_poll (task 2) when a card is to be mounted, was removed, or is to be released for the unit's own files. */
+int vn_sda_mount_and_index(void)
+{
+    u32 had_sd_audio = sd_audio;
+    int r;
+
+    lock();
+    vn.active = vn.message = 0;
+    unlock();
+    sd_audio = 0;
+    if (sda_request != MOUNT || !sdp_card_switch()) {   /* the card has been released or is gone */
+        if (!had_sd_audio)
+            return 0;                                   /* nothing of it is known to the original code */
+        if (sdp_changed || !sdp_card_switch())          /* changed: another card is in the slot now, perhaps SDHC */
+            return forget_card();
+        return orig_sda_mount_and_index();              /* released: the original starts the card once more */
+    }
+    r = mount();
+    if (r > 0) {
+        dly_tsk(200);                                   /* the original also makes two attempts */
+        if (sdp_card_switch())
+            r = mount();
+    }
+    if (r && (card_error || file_error) && sdp_card_switch())
+        r = show_error();
+    return r ? -1 : 0;
+}
+
+/* Block device of the FFS file system (sample pads, panel data). It only knows FAT12 and FAT16, and its start-up waits 5 seconds for an SDHC card in vain:
+   report an error at once. As a side effect the unit cannot format such a card by mistake.
+   Tasks 1 and 2 both come here; the lock keeps them, and the new driver, from using the controller at the same time. */
+u32 vn_sdp_block_request(const u16 *req)
+{
+    enum { START = 0, READ = 3, WRITE = 4 };
+    static u8 refused;                                  /* the card in the slot is SDHC or SDXC */
+    u32 r = 0xFD;
+    if (req[0] == WRITE && sdp_changed)
+        return 4;                                       /* Not the card the data are meant for. The original fails here, because the new card has not been started;
+                                                           as the new code may have started it, the data would get there. */
+    lock();
+    if (sdp_changed)
+        refused = 0;
+    if (!refused && (req[0] == START || (req[0] == READ && sdp_changed))) {
+        card_start();
+        refused = card_is_high_capacity();
+        if (refused)
+            sdp_ack_media_change(1);
+    }
+    if (!refused && sdp_card_switch())                  /* cards that did not start go to the original, too: it also knows MultiMediaCards */
+        r = orig_sdp_block_request(req);
+    unlock();
+    return r;
+}

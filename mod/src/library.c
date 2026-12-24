@@ -1,0 +1,174 @@
+/* Finds the MP3 files of a card and puts them into one list: folder by folder, names in alphabetical order.
+   SC treats the card like SD-Audio, that is as one album, so there is no album level. */
+#include "vnext.h"
+#include "disk.h"
+
+#define MAX_FOLDERS 1000                /* folders waiting to be read */
+#define MAX_SEEN 2000                   /* folders in all */
+
+struct track tracks[MAX_TRACKS];
+FATFS card_fs;
+
+struct folder { char name[32]; u32 cluster; };
+static struct folder folders[MAX_FOLDERS];              /* used as a stack: the next folder to read is the last entry */
+static u32 seen[MAX_SEEN];                              /* folders found so far: on a damaged card a folder can contain itself */
+
+static char lower(char c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
+
+static int compare(const char *a, const char *b)
+{
+    int i;
+    for (i = 0; i < 32; i++) {
+        int d = (u8)lower(a[i]) - (u8)lower(b[i]);
+        if (d || !a[i])
+            return d;
+    }
+    return 0;
+}
+
+/* SC's font has no accented letters: write the plain letter, and _ for everything unknown */
+static char plain(u32 c)
+{
+    static const char latin[] = "AAAAAAACEEEEIIIIDNOOOOOxOUUUUYTsaaaaaaaceeeeiiiidnooooo/ouuuuyty";     /* U+00C0 to U+00FF */
+    if (c >= 0x20 && c < 0x7F)
+        return c;
+    if (c >= 0xC0 && c <= 0xFF)
+        return latin[c - 0xC0];
+    if (c == 0x2018 || c == 0x2019 || c == 0xB4)
+        return '\'';
+    if (c == 0x2013 || c == 0x2014)
+        return '-';
+    return '_';
+}
+
+static void copy_name(char *to, const TCHAR *from, u32 length)
+{
+    u32 i, n = 0;
+    for (i = 0; i < length && n < 32; i++)
+        if (from[i] < 0x300 || from[i] > 0x36F)         /* accents written as separate characters (macOS) are dropped */
+            to[n++] = plain(from[i]);
+    while (n < 32)
+        to[n++] = 0;
+}
+
+static int ends_with_mp3(const TCHAR *s, u32 n)
+{
+    return n > 4 && s[n - 4] == '.' && (s[n - 3] | 32) == 'm' && (s[n - 2] | 32) == 'p' && s[n - 1] == '3';
+}
+
+/* Sorts the entries from first on by name; entries are size bytes long and start with a 32-byte name. Equal names keep their order.
+   Only the numbers are moved while sorting (Shell sort), because the entries lie in slow memory; then every entry is moved once. */
+static void sort(char *base, u32 size, u32 first, u32 count, int down)
+{
+    static u16 order[MAX_TRACKS > MAX_FOLDERS ? MAX_TRACKS : MAX_FOLDERS];
+    static u32 held[sizeof(struct track) / 4];
+    u32 n = count - first, gap, i, j, k;
+
+    base += first * size;
+    for (i = 0; i < n; i++)
+        order[i] = i;
+    for (gap = 301; gap; gap /= 3)
+        for (i = gap; i < n; i++) {
+            u32 e = order[i];
+            for (j = i; j >= gap; j -= gap) {
+                u32 f = order[j - gap];
+                int d = compare(base + f * size, base + e * size);
+                if (d == 0)
+                    d = f - e;
+                if (down ? d > 0 : d < 0)
+                    break;
+                order[j] = f;
+            }
+            order[j] = e;
+        }
+    for (i = 0; i < n; i++) {                           /* order[i] = entry that belongs to place i */
+        if (order[i] == i)
+            continue;
+        memcpy(held, base + i * size, size);
+        for (j = i; (k = order[j]) != i; j = k) {
+            memcpy(base + j * size, base + k * size, size);
+            order[j] = j;
+        }
+        memcpy(base + j * size, held, size);
+        order[j] = j;
+    }
+}
+
+static int is_folder(const TCHAR *name, const char *own)
+{
+    while (*own && (*name == (u8)*own || *name == (u8)lower(*own)))
+        name++, own++;
+    return *own == 0 && *name == 0;
+}
+
+static int skipped(const FILINFO *f)
+{
+    if ((f->fattrib & (AM_HID | AM_SYS)) || f->fname[0] == '.')     /* also the "._name.mp3" files of macOS */
+        return 1;
+    return (f->fattrib & AM_DIR) && (is_folder(f->fname, "SD_AUDIO") || is_folder(f->fname, "PRIVATE"));    /* SD-Audio, the unit's own files */
+}
+
+int library_mount(void)
+{
+    static const TCHAR root[] = {0};
+    memset(&card_fs, 0, sizeof card_fs);
+    return f_mount(&card_fs, root, 1);
+}
+
+int library_has_sd_audio(void)
+{
+    static const TCHAR name[] = {'/','S','D','_','A','U','D','I','O','/','S','D','_','A','U','D','I','O','.','P','L','M',0};
+    static FILINFO f;
+    return f_stat(name, &f) == FR_OK;
+}
+
+static int is_new(u32 cluster, u32 *count)
+{
+    u32 i;
+    for (i = 0; i < *count; i++)
+        if (seen[i] == cluster)
+            return 0;
+    if (i == MAX_SEEN)
+        return 0;
+    seen[(*count)++] = cluster;
+    return 1;
+}
+
+int library_scan(void)
+{
+    static DIR dir;
+    static FILINFO f;
+    u32 n = 0, depth = 1, count = 0, i;
+    DWORD cluster;
+
+    folders[0].cluster = 0;                             /* 0 = root folder */
+    is_new(0, &count);
+    if (card_fs.fs_type == FS_FAT32)
+        is_new(card_fs.dirbase, &count);
+    while (depth && n < MAX_TRACKS && card_errors < MAX_ERRORS) {
+        u32 first_track = n, first_folder;
+        if (disk_open_folder(&dir, &card_fs, folders[--depth].cluster) != FR_OK)
+            continue;
+        first_folder = depth;
+        while (disk_next(&dir, &f, &cluster) == FR_OK && f.fname[0]) {
+            for (i = 0; f.fname[i]; i++)
+                ;
+            if (skipped(&f))
+                continue;
+            if (f.fattrib & AM_DIR) {
+                if (depth < MAX_FOLDERS && is_new(cluster, &count)) {
+                    copy_name(folders[depth].name, f.fname, i);
+                    folders[depth++].cluster = cluster;
+                }
+            } else if (n < MAX_TRACKS && ends_with_mp3(f.fname, i) && f.fsize >= 1024 && cluster) {
+                memset(&tracks[n], 0, sizeof tracks[n]);
+                copy_name(tracks[n].title, f.fname, i - 4);
+                tracks[n].cluster = cluster;
+                tracks[n++].size = f.fsize;
+            }
+        }
+        sort((char *)tracks, sizeof tracks[0], first_track, n, 0);
+        sort((char *)folders, sizeof folders[0], first_folder, depth, 1);       /* last one on the stack comes first */
+    }
+    return n;
+}

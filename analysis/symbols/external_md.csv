@@ -1,0 +1,36 @@
+address,name,width,comment
+05100000,SDH_CMD,16,command
+05100004,SDH_PORTSEL,16,card port select
+05100008,SDH_ARG0,16,"argument, low half"
+0510000c,SDH_ARG1,16,"argument, high half"
+05100010,SDH_STOP,16,stop / auto CMD12
+05100014,SDH_BLKCNT,16,block count
+05100018,SDH_RSP0,16,
+0510001c,SDH_RSP1,16,
+05100020,SDH_RSP2,16,
+05100024,SDH_RSP3,16,
+05100028,SDH_RSP4,16,
+0510002c,SDH_RSP5,16,
+05100030,SDH_RSP6,16,
+05100034,SDH_RSP7,16,
+05100038,SDH_INFO1,16,"response end, access end, card insert/remove, write protect"
+0510003c,SDH_INFO2,16,"errors, buffer ready flags, busy"
+05100040,SDH_INFO1_MASK,16,
+05100044,SDH_INFO2_MASK,16,
+05100048,SDH_CLKCTL,16,SD clock divider and enable
+0510004c,SDH_SIZE,16,block length
+05100050,SDH_OPTION,16,bus width and timeouts
+05100058,SDH_ERRSTS1,16,
+0510005c,SDH_ERRSTS2,16,
+05100060,SDH_BUF0,16,data port
+051001b0,SDH_EXTMODE,16,DMA / extended mode
+051001c0,SDH_SOFTRST,16,"soft reset, 0 = reset"
+06900010,ATA_DATA,16,ATAPI data
+06900012,ATA_ERROR,16,error (read) / features (write)
+06900014,ATA_IREASON,16,interrupt reason / sector count
+06900016,ATA_LBAL,16,sector number
+06900018,ATA_BYTECNTL,16,"byte count, low"
+0690001a,ATA_BYTECNTH,16,"byte count, high"
+0690001c,ATA_DEVICE,16,device select
+0690001e,ATA_STATUS,16,status (read) / command (write)
+0690002c,ATA_ALTSTATUS,16,alternate status / device control

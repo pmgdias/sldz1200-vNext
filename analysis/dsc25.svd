@@ -1,0 +1,287 @@
+<?xml version="1.0" encoding="utf-8"?>
+<device schemaVersion="1.3" xmlns:xs="http://www.w3.org/2001/XMLSchema-instance">
+  <name>TMS320DSC25</name><version>0.1</version>
+  <description>TI TMS320DSC25 ARM-side peripherals, reconstructed (see docs)</description>
+  <addressUnitBits>8</addressUnitBits><width>32</width><size>16</size><peripherals>
+    <peripheral><name>TIMER0</name><baseAddress>0x00030000</baseAddress><addressBlock><offset>0x0</offset><size>0x80</size><usage>registers</usage></addressBlock><registers>
+      <register><name>MODE</name><description>0 stop, 1 one-shot, 2 free-run</description><addressOffset>0x0</addressOffset><size>16</size></register>
+      <register><name>CLKSEL</name><description>clock select</description><addressOffset>0x2</addressOffset><size>16</size></register>
+      <register><name>PRESCALE</name><description>prescaler - 1</description><addressOffset>0x4</addressOffset><size>16</size></register>
+      <register><name>DIVIDE</name><description>divisor - 1</description><addressOffset>0x6</addressOffset><size>16</size></register>
+      <register><name>TRIGGER</name><description>start / software trigger</description><addressOffset>0x8</addressOffset><size>16</size></register>
+      <register><name>COUNT</name><description>current count</description><addressOffset>0xa</addressOffset><size>16</size></register>
+    </registers></peripheral>
+    <peripheral><name>TIMER1</name><baseAddress>0x00030080</baseAddress><addressBlock><offset>0x0</offset><size>0x80</size><usage>registers</usage></addressBlock><registers>
+      <register><name>MODE</name><description>0 stop, 1 one-shot, 2 free-run</description><addressOffset>0x0</addressOffset><size>16</size></register>
+      <register><name>CLKSEL</name><description>clock select</description><addressOffset>0x2</addressOffset><size>16</size></register>
+      <register><name>PRESCALE</name><description>prescaler - 1</description><addressOffset>0x4</addressOffset><size>16</size></register>
+      <register><name>DIVIDE</name><description>divisor - 1</description><addressOffset>0x6</addressOffset><size>16</size></register>
+      <register><name>TRIGGER</name><description>start / software trigger</description><addressOffset>0x8</addressOffset><size>16</size></register>
+      <register><name>COUNT</name><description>current count</description><addressOffset>0xa</addressOffset><size>16</size></register>
+    </registers></peripheral>
+    <peripheral><name>TIMER2</name><baseAddress>0x00030100</baseAddress><addressBlock><offset>0x0</offset><size>0x80</size><usage>registers</usage></addressBlock><registers>
+      <register><name>MODE</name><description>0 stop, 1 one-shot, 2 free-run</description><addressOffset>0x0</addressOffset><size>16</size></register>
+      <register><name>CLKSEL</name><description>clock select</description><addressOffset>0x2</addressOffset><size>16</size></register>
+      <register><name>PRESCALE</name><description>prescaler - 1</description><addressOffset>0x4</addressOffset><size>16</size></register>
+      <register><name>DIVIDE</name><description>divisor - 1</description><addressOffset>0x6</addressOffset><size>16</size></register>
+      <register><name>TRIGGER</name><description>start / software trigger</description><addressOffset>0x8</addressOffset><size>16</size></register>
+      <register><name>COUNT</name><description>current count</description><addressOffset>0xa</addressOffset><size>16</size></register>
+    </registers></peripheral>
+    <peripheral><name>TIMER3</name><baseAddress>0x00030180</baseAddress><addressBlock><offset>0x0</offset><size>0x80</size><usage>registers</usage></addressBlock><registers>
+      <register><name>MODE</name><description>0 stop, 1 one-shot, 2 free-run</description><addressOffset>0x0</addressOffset><size>16</size></register>
+      <register><name>CLKSEL</name><description>clock select</description><addressOffset>0x2</addressOffset><size>16</size></register>
+      <register><name>PRESCALE</name><description>prescaler - 1</description><addressOffset>0x4</addressOffset><size>16</size></register>
+      <register><name>DIVIDE</name><description>divisor - 1</description><addressOffset>0x6</addressOffset><size>16</size></register>
+      <register><name>TRIGGER</name><description>start / software trigger</description><addressOffset>0x8</addressOffset><size>16</size></register>
+      <register><name>COUNT</name><description>current count</description><addressOffset>0xa</addressOffset><size>16</size></register>
+    </registers></peripheral>
+    <peripheral><name>SERIAL0</name><baseAddress>0x00030200</baseAddress><addressBlock><offset>0x0</offset><size>0x80</size><usage>registers</usage></addressBlock><registers>
+      <register><name>TXDATA</name><description>transmit data</description><addressOffset>0x0</addressOffset><size>16</size></register>
+      <register><name>RXDATA</name><description>receive data</description><addressOffset>0x2</addressOffset><size>16</size></register>
+      <register><name>ENABLE</name><description>transfer enable / start</description><addressOffset>0x4</addressOffset><size>16</size></register>
+      <register><name>MODE</name><description>clock, polarity and bit order</description><addressOffset>0x6</addressOffset><size>16</size></register>
+      <register><name>DMATRIG</name><description>DMA trigger</description><addressOffset>0x8</addressOffset><size>16</size></register>
+    </registers></peripheral>
+    <peripheral><name>SERIAL1</name><baseAddress>0x00030280</baseAddress><addressBlock><offset>0x0</offset><size>0x80</size><usage>registers</usage></addressBlock><registers>
+      <register><name>TXDATA</name><description>transmit data</description><addressOffset>0x0</addressOffset><size>16</size></register>
+      <register><name>RXDATA</name><description>receive data</description><addressOffset>0x2</addressOffset><size>16</size></register>
+      <register><name>ENABLE</name><description>transfer enable / start</description><addressOffset>0x4</addressOffset><size>16</size></register>
+      <register><name>MODE</name><description>clock, polarity and bit order</description><addressOffset>0x6</addressOffset><size>16</size></register>
+      <register><name>DMATRIG</name><description>DMA trigger</description><addressOffset>0x8</addressOffset><size>16</size></register>
+    </registers></peripheral>
+    <peripheral><name>UART0</name><baseAddress>0x00030300</baseAddress><addressBlock><offset>0x0</offset><size>0x80</size><usage>registers</usage></addressBlock><registers>
+      <register><name>DTRR</name><description>data: write transmits, read receives (upper bits carry receive status)</description><addressOffset>0x0</addressOffset><size>16</size></register>
+      <register><name>BRSR</name><description>baud divisor = clock / (16 x baud) - 1</description><addressOffset>0x2</addressOffset><size>16</size></register>
+      <register><name>MSR</name><description>mode and interrupt enables</description><addressOffset>0x4</addressOffset><size>16</size></register>
+      <register><name>RFCR</name><description>receive FIFO control</description><addressOffset>0x6</addressOffset><size>16</size></register>
+      <register><name>TFCR</name><description>transmit FIFO control</description><addressOffset>0x8</addressOffset><size>16</size></register>
+      <register><name>LCR</name><description>line control</description><addressOffset>0xa</addressOffset><size>16</size></register>
+      <register><name>SR</name><description>status: bit 2 receive data ready, bit 10 transmitter ready</description><addressOffset>0xc</addressOffset><size>16</size></register>
+    </registers></peripheral>
+    <peripheral><name>UART1</name><baseAddress>0x00030380</baseAddress><addressBlock><offset>0x0</offset><size>0x80</size><usage>registers</usage></addressBlock><registers>
+      <register><name>DTRR</name><description>data: write transmits, read receives (upper bits carry receive status)</description><addressOffset>0x0</addressOffset><size>16</size></register>
+      <register><name>BRSR</name><description>baud divisor = clock / (16 x baud) - 1</description><addressOffset>0x2</addressOffset><size>16</size></register>
+      <register><name>MSR</name><description>mode and interrupt enables</description><addressOffset>0x4</addressOffset><size>16</size></register>
+      <register><name>RFCR</name><description>receive FIFO control</description><addressOffset>0x6</addressOffset><size>16</size></register>
+      <register><name>TFCR</name><description>transmit FIFO control</description><addressOffset>0x8</addressOffset><size>16</size></register>
+      <register><name>LCR</name><description>line control</description><addressOffset>0xa</addressOffset><size>16</size></register>
+      <register><name>SR</name><description>status: bit 2 receive data ready, bit 10 transmitter ready</description><addressOffset>0xc</addressOffset><size>16</size></register>
+    </registers></peripheral>
+    <peripheral><name>WDT</name><baseAddress>0x00030400</baseAddress><addressBlock><offset>0x0</offset><size>0x80</size><usage>registers</usage></addressBlock><registers>
+      <register><name>MODE</name><description>bit 0 enable, bit 2 reset the ARM on expiry</description><addressOffset>0x0</addressOffset><size>16</size></register>
+      <register><name>RESTART</name><description>write restarts the count</description><addressOffset>0x2</addressOffset><size>16</size></register>
+      <register><name>PRESCALE</name><description>WDT_PRESCALE</description><addressOffset>0x4</addressOffset><size>16</size></register>
+      <register><name>DIVIDE</name><description>WDT_DIVIDE</description><addressOffset>0x6</addressOffset><size>16</size></register>
+    </registers></peripheral>
+    <peripheral><name>INTC</name><baseAddress>0x00030500</baseAddress><addressBlock><offset>0x0</offset><size>0x80</size><usage>registers</usage></addressBlock><registers>
+      <register><name>FIQ0</name><description>FIQ status 0-15, write 1 to clear</description><addressOffset>0x0</addressOffset><size>16</size></register>
+      <register><name>FIQ1</name><description>FIQ status 16-31</description><addressOffset>0x2</addressOffset><size>16</size></register>
+      <register><name>IRQ0</name><description>IRQ status 0-15, write 1 to clear</description><addressOffset>0x4</addressOffset><size>16</size></register>
+      <register><name>IRQ1</name><description>IRQ status 16-31</description><addressOffset>0x6</addressOffset><size>16</size></register>
+      <register><name>FIQENTRY0</name><description>vector of the pending FIQ, low</description><addressOffset>0x8</addressOffset><size>16</size></register>
+      <register><name>FIQENTRY1</name><description>vector of the pending FIQ, high</description><addressOffset>0xa</addressOffset><size>16</size></register>
+      <register><name>IRQENTRY0</name><description>vector of the pending IRQ, low</description><addressOffset>0xc</addressOffset><size>16</size></register>
+      <register><name>IRQENTRY1</name><description>vector of the pending IRQ, high</description><addressOffset>0xe</addressOffset><size>16</size></register>
+      <register><name>FISEL0</name><description>1 = route source 0-15 to FIQ</description><addressOffset>0x20</addressOffset><size>16</size></register>
+      <register><name>FISEL1</name><description>1 = route source 16-31 to FIQ</description><addressOffset>0x22</addressOffset><size>16</size></register>
+      <register><name>EINT0</name><description>enable sources 0-15</description><addressOffset>0x24</addressOffset><size>16</size></register>
+      <register><name>EINT1</name><description>enable sources 16-31</description><addressOffset>0x26</addressOffset><size>16</size></register>
+      <register><name>INTRAW</name><description>raw status select</description><addressOffset>0x28</addressOffset><size>16</size></register>
+      <register><name>EABASE0</name><description>vector table base, low</description><addressOffset>0x30</addressOffset><size>16</size></register>
+      <register><name>EABASE1</name><description>vector table base, high</description><addressOffset>0x32</addressOffset><size>16</size></register>
+      <register><name>PRIORITY0</name><description>priority field (inferred from DM270 layout)</description><addressOffset>0x40</addressOffset><size>16</size></register>
+      <register><name>PRIORITY6</name><description>priority field (inferred from DM270 layout)</description><addressOffset>0x4c</addressOffset><size>16</size></register>
+    </registers></peripheral>
+    <peripheral><name>GIO</name><baseAddress>0x00030580</baseAddress><addressBlock><offset>0x0</offset><size>0x80</size><usage>registers</usage></addressBlock><registers>
+      <register><name>DIR0</name><description>GIO0-15 direction, 1 = input</description><addressOffset>0x0</addressOffset><size>16</size></register>
+      <register><name>DIR1</name><description>GIO16-31 direction, 1 = input</description><addressOffset>0x2</addressOffset><size>16</size></register>
+      <register><name>INV0</name><description>GIO0-15 inversion</description><addressOffset>0x4</addressOffset><size>16</size></register>
+      <register><name>INV1</name><description>GIO16-31 inversion</description><addressOffset>0x6</addressOffset><size>16</size></register>
+      <register><name>SET0</name><description>write 1 sets GIO0-15; read gives pin levels</description><addressOffset>0x8</addressOffset><size>16</size></register>
+      <register><name>SET1</name><description>write 1 sets GIO16-31; read gives pin levels</description><addressOffset>0xa</addressOffset><size>16</size></register>
+      <register><name>CLR0</name><description>write 1 clears GIO0-15</description><addressOffset>0xc</addressOffset><size>16</size></register>
+      <register><name>CLR1</name><description>write 1 clears GIO16-31</description><addressOffset>0xe</addressOffset><size>16</size></register>
+      <register><name>IRQEN</name><description>external interrupt enable for GIO0-7</description><addressOffset>0x10</addressOffset><size>16</size></register>
+      <register><name>FSEL</name><description>pin function select for GIO8 upwards: bit n belongs to GIO(8+n)</description><addressOffset>0x12</addressOffset><size>16</size></register>
+      <register><name>FSEL1</name><description>second half of the pin function select; bit 1 puts the LCD contrast PWM on GIO23</description><addressOffset>0x14</addressOffset><size>16</size></register>
+    </registers></peripheral>
+    <peripheral><name>DSPC</name><baseAddress>0x00030600</baseAddress><addressBlock><offset>0x0</offset><size>0x80</size><usage>registers</usage></addressBlock><registers>
+      <register><name>HPIBCTL</name><description>DSP control: bit 8 reset (0 = held in reset), bit 7 INT0 (0 = asserted)</description><addressOffset>0x0</addressOffset><size>16</size></register>
+      <register><name>HPIBSTAT</name><description>bit 0 HINT from the DSP</description><addressOffset>0x2</addressOffset><size>16</size></register>
+    </registers></peripheral>
+    <peripheral><name>OSD</name><baseAddress>0x00030680</baseAddress><addressBlock><offset>0x0</offset><size>0x80</size><usage>registers</usage></addressBlock><registers>
+      <register><name>MODE</name><description>OSD_MODE</description><addressOffset>0x0</addressOffset><size>16</size></register>
+      <register><name>VIDWINMD</name><description>OSD_VIDWINMD</description><addressOffset>0x2</addressOffset><size>16</size></register>
+      <register><name>BMP0MD</name><description>OSD_BMP0MD</description><addressOffset>0x4</addressOffset><size>16</size></register>
+      <register><name>BMP1MD</name><description>OSD_BMP1MD</description><addressOffset>0x6</addressOffset><size>16</size></register>
+      <register><name>CUR0MD</name><description>OSD_CUR0MD</description><addressOffset>0x8</addressOffset><size>16</size></register>
+      <register><name>CUR1MD</name><description>OSD_CUR1MD</description><addressOffset>0xa</addressOffset><size>16</size></register>
+      <register><name>VID0OFST</name><description>OSD_VID0OFST</description><addressOffset>0xc</addressOffset><size>16</size></register>
+      <register><name>VID1OFST</name><description>OSD_VID1OFST</description><addressOffset>0xe</addressOffset><size>16</size></register>
+      <register><name>BMP0OFST</name><description>OSD_BMP0OFST</description><addressOffset>0x10</addressOffset><size>16</size></register>
+      <register><name>BMP1OFST</name><description>OSD_BMP1OFST</description><addressOffset>0x12</addressOffset><size>16</size></register>
+      <register><name>VIDADRH</name><description>OSD_VIDADRH</description><addressOffset>0x14</addressOffset><size>16</size></register>
+      <register><name>VID0ADRL</name><description>OSD_VID0ADRL</description><addressOffset>0x16</addressOffset><size>16</size></register>
+      <register><name>VID1ADRL</name><description>OSD_VID1ADRL</description><addressOffset>0x18</addressOffset><size>16</size></register>
+      <register><name>BMPADRH</name><description>OSD_BMPADRH</description><addressOffset>0x1a</addressOffset><size>16</size></register>
+      <register><name>BMP0ADRL</name><description>OSD_BMP0ADRL</description><addressOffset>0x1c</addressOffset><size>16</size></register>
+      <register><name>BMP1ADRL</name><description>OSD_BMP1ADRL</description><addressOffset>0x1e</addressOffset><size>16</size></register>
+      <register><name>BASEX</name><description>OSD_BASEX</description><addressOffset>0x20</addressOffset><size>16</size></register>
+      <register><name>BASEY</name><description>OSD_BASEY</description><addressOffset>0x22</addressOffset><size>16</size></register>
+      <register><name>VID0X</name><description>OSD_VID0X</description><addressOffset>0x24</addressOffset><size>16</size></register>
+      <register><name>VID0Y</name><description>OSD_VID0Y</description><addressOffset>0x26</addressOffset><size>16</size></register>
+      <register><name>VID0W</name><description>OSD_VID0W</description><addressOffset>0x28</addressOffset><size>16</size></register>
+      <register><name>VID0H</name><description>OSD_VID0H</description><addressOffset>0x2a</addressOffset><size>16</size></register>
+      <register><name>VID1X</name><description>OSD_VID1X</description><addressOffset>0x2c</addressOffset><size>16</size></register>
+      <register><name>VID1Y</name><description>OSD_VID1Y</description><addressOffset>0x2e</addressOffset><size>16</size></register>
+      <register><name>VID1W</name><description>OSD_VID1W</description><addressOffset>0x30</addressOffset><size>16</size></register>
+      <register><name>VID1H</name><description>OSD_VID1H</description><addressOffset>0x32</addressOffset><size>16</size></register>
+      <register><name>BMP0X</name><description>OSD_BMP0X</description><addressOffset>0x34</addressOffset><size>16</size></register>
+      <register><name>BMP0Y</name><description>OSD_BMP0Y</description><addressOffset>0x36</addressOffset><size>16</size></register>
+      <register><name>BMP0W</name><description>OSD_BMP0W</description><addressOffset>0x38</addressOffset><size>16</size></register>
+      <register><name>BMP0H</name><description>OSD_BMP0H</description><addressOffset>0x3a</addressOffset><size>16</size></register>
+      <register><name>BMP1X</name><description>OSD_BMP1X</description><addressOffset>0x3c</addressOffset><size>16</size></register>
+      <register><name>BMP1Y</name><description>OSD_BMP1Y</description><addressOffset>0x3e</addressOffset><size>16</size></register>
+      <register><name>BMP1W</name><description>OSD_BMP1W</description><addressOffset>0x40</addressOffset><size>16</size></register>
+      <register><name>BMP1H</name><description>OSD_BMP1H</description><addressOffset>0x42</addressOffset><size>16</size></register>
+      <register><name>CUR0X</name><description>OSD_CUR0X</description><addressOffset>0x44</addressOffset><size>16</size></register>
+      <register><name>CUR0Y</name><description>OSD_CUR0Y</description><addressOffset>0x46</addressOffset><size>16</size></register>
+      <register><name>CUR0W</name><description>OSD_CUR0W</description><addressOffset>0x48</addressOffset><size>16</size></register>
+      <register><name>CUR0H</name><description>OSD_CUR0H</description><addressOffset>0x4a</addressOffset><size>16</size></register>
+      <register><name>CUR1X</name><description>OSD_CUR1X</description><addressOffset>0x4c</addressOffset><size>16</size></register>
+      <register><name>CUR1Y</name><description>OSD_CUR1Y</description><addressOffset>0x4e</addressOffset><size>16</size></register>
+      <register><name>CLUT16_0</name><description>16-colour palette pair</description><addressOffset>0x50</addressOffset><size>16</size></register>
+      <register><name>CLUT16_1</name><description>16-colour palette pair</description><addressOffset>0x52</addressOffset><size>16</size></register>
+      <register><name>CLUT16_2</name><description>16-colour palette pair</description><addressOffset>0x54</addressOffset><size>16</size></register>
+      <register><name>CLUT16_3</name><description>16-colour palette pair</description><addressOffset>0x56</addressOffset><size>16</size></register>
+      <register><name>CLUT16_4</name><description>16-colour palette pair</description><addressOffset>0x58</addressOffset><size>16</size></register>
+      <register><name>CLUT16_5</name><description>16-colour palette pair</description><addressOffset>0x5a</addressOffset><size>16</size></register>
+      <register><name>CLUT16_6</name><description>16-colour palette pair</description><addressOffset>0x5c</addressOffset><size>16</size></register>
+      <register><name>CLUT16_7</name><description>16-colour palette pair</description><addressOffset>0x5e</addressOffset><size>16</size></register>
+      <register><name>CLUT16_8</name><description>16-colour palette pair</description><addressOffset>0x60</addressOffset><size>16</size></register>
+      <register><name>CLUT16_9</name><description>16-colour palette pair</description><addressOffset>0x62</addressOffset><size>16</size></register>
+      <register><name>CLUT16_10</name><description>16-colour palette pair</description><addressOffset>0x64</addressOffset><size>16</size></register>
+      <register><name>CLUT16_11</name><description>16-colour palette pair</description><addressOffset>0x66</addressOffset><size>16</size></register>
+      <register><name>CLUT16_12</name><description>16-colour palette pair</description><addressOffset>0x68</addressOffset><size>16</size></register>
+      <register><name>CLUT16_13</name><description>16-colour palette pair</description><addressOffset>0x6a</addressOffset><size>16</size></register>
+      <register><name>CLUT16_14</name><description>16-colour palette pair</description><addressOffset>0x6c</addressOffset><size>16</size></register>
+      <register><name>CLUT16_15</name><description>16-colour palette pair</description><addressOffset>0x6e</addressOffset><size>16</size></register>
+      <register><name>PALSTATUS</name><description>OSD_PALSTATUS</description><addressOffset>0x74</addressOffset><size>16</size></register>
+      <register><name>PALDATA</name><description>OSD_PALDATA</description><addressOffset>0x76</addressOffset><size>16</size></register>
+      <register><name>PALINDEX</name><description>OSD_PALINDEX</description><addressOffset>0x78</addressOffset><size>16</size></register>
+      <register><name>ALTVIDL</name><description>OSD_ALTVIDL</description><addressOffset>0x7c</addressOffset><size>16</size></register>
+      <register><name>ALTVIDH</name><description>OSD_ALTVIDH</description><addressOffset>0x7e</addressOffset><size>16</size></register>
+    </registers></peripheral>
+    <peripheral><name>VENC</name><baseAddress>0x00030800</baseAddress><addressBlock><offset>0x0</offset><size>0x80</size><usage>registers</usage></addressBlock><registers>
+      <register><name>MODE</name><description>video encoder mode</description><addressOffset>0x0</addressOffset><size>16</size></register>
+      <register><name>DLCD</name><description>digital LCD control (name from DM270/DM320)</description><addressOffset>0x2</addressOffset><size>16</size></register>
+      <register><name>2C</name><description>VENC_2C</description><addressOffset>0x2c</addressOffset><size>16</size></register>
+      <register><name>2E</name><description>VENC_2E</description><addressOffset>0x2e</addressOffset><size>16</size></register>
+    </registers></peripheral>
+    <peripheral><name>CLKC</name><baseAddress>0x00030880</baseAddress><addressBlock><offset>0x0</offset><size>0x80</size><usage>registers</usage></addressBlock><registers>
+      <register><name>PLL0</name><description>27 MHz x M / N: M = bits 8:4, N = bits 1:0 (0 means 4), bit 15 = locked. ARM and peripherals: 54 MHz on both processors</description><addressOffset>0x0</addressOffset><size>16</size></register>
+      <register><name>PLL1</name><description>27 MHz x M / N: M = bits 8:4, N = bits 1:0 (0 means 4), bit 15 = locked. DSP: 94.5 MHz (assignment from mediOS)</description><addressOffset>0x2</addressOffset><size>16</size></register>
+      <register><name>PLL2</name><description>27 MHz x M / N: M = bits 8:4, N = bits 1:0 (0 means 4), bit 15 = locked. SDRAM: 81 MHz (assignment from mediOS)</description><addressOffset>0x4</addressOffset><size>16</size></register>
+      <register><name>06</name><description>CLKC_06</description><addressOffset>0x6</addressOffset><size>16</size></register>
+      <register><name>DIV</name><description>clock dividers: bits 1:0 ARM, 5:4 DSP, 9:8 SDRAM</description><addressOffset>0x8</addressOffset><size>16</size></register>
+      <register><name>0A</name><description>CLKC_0A</description><addressOffset>0xa</addressOffset><size>16</size></register>
+      <register><name>BYPASS</name><description>PLL bypass bits</description><addressOffset>0xe</addressOffset><size>16</size></register>
+      <register><name>12</name><description>CLKC_12</description><addressOffset>0x12</addressOffset><size>16</size></register>
+      <register><name>MOD0</name><description>module clock enables</description><addressOffset>0x14</addressOffset><size>16</size></register>
+      <register><name>MOD1</name><description>module clock enables</description><addressOffset>0x16</addressOffset><size>16</size></register>
+      <register><name>18</name><description>CLKC_18</description><addressOffset>0x18</addressOffset><size>16</size></register>
+      <register><name>1A</name><description>CLKC_1A</description><addressOffset>0x1a</addressOffset><size>16</size></register>
+      <register><name>1C</name><description>CLKC_1C</description><addressOffset>0x1c</addressOffset><size>16</size></register>
+    </registers></peripheral>
+    <peripheral><name>BUSC</name><baseAddress>0x00030900</baseAddress><addressBlock><offset>0x0</offset><size>0x80</size><usage>registers</usage></addressBlock><registers>
+      <register><name>ECR</name><description>BUSC_ECR</description><addressOffset>0x0</addressOffset><size>16</size></register>
+      <register><name>EBYTER</name><description>BUSC_EBYTER</description><addressOffset>0x2</addressOffset><size>16</size></register>
+      <register><name>EBITR</name><description>BUSC_EBITR</description><addressOffset>0x4</addressOffset><size>16</size></register>
+      <register><name>REVR</name><description>chip revision</description><addressOffset>0x6</addressOffset><size>16</size></register>
+      <register><name>SDRST</name><description>SDRAM base, 1 MB units (name from the DSC24 manual)</description><addressOffset>0x20</addressOffset><size>16</size></register>
+      <register><name>EMST0</name><description>CS0 base, 1 MB units (name from the DSC24 manual)</description><addressOffset>0x22</addressOffset><size>16</size></register>
+      <register><name>EMST1</name><description>CS1 base (name from the DSC24 manual)</description><addressOffset>0x24</addressOffset><size>16</size></register>
+      <register><name>EMST2</name><description>CS2 base (name from the DSC24 manual)</description><addressOffset>0x26</addressOffset><size>16</size></register>
+      <register><name>EMST3</name><description>CS3 base (name from the DSC24 manual)</description><addressOffset>0x28</addressOffset><size>16</size></register>
+      <register><name>EMST4</name><description>CS4 base (name from the DSC24 manual)</description><addressOffset>0x2a</addressOffset><size>16</size></register>
+      <register><name>SDRSZ</name><description>SDRAM size, 256 KB units (name from the DSC24 manual)</description><addressOffset>0x40</addressOffset><size>16</size></register>
+      <register><name>EMSZ0</name><description>CS0 size, 256 KB units (name from the DSC24 manual)</description><addressOffset>0x42</addressOffset><size>16</size></register>
+      <register><name>EMSZ1</name><description> (name from the DSC24 manual)</description><addressOffset>0x44</addressOffset><size>16</size></register>
+      <register><name>EMSZ2</name><description> (name from the DSC24 manual)</description><addressOffset>0x46</addressOffset><size>16</size></register>
+      <register><name>EMSZ3</name><description>CS3 size, 256 KB units (name from the DSC24 manual)</description><addressOffset>0x48</addressOffset><size>16</size></register>
+      <register><name>EMSZ4</name><description> (name from the DSC24 manual)</description><addressOffset>0x4a</addressOffset><size>16</size></register>
+    </registers></peripheral>
+    <peripheral><name>SDRAMC</name><baseAddress>0x00030980</baseAddress><addressBlock><offset>0x0</offset><size>0x80</size><usage>registers</usage></addressBlock><registers>
+      <register><name>BUFD0L</name><description>32-byte burst buffer</description><addressOffset>0x0</addressOffset><size>16</size></register>
+      <register><name>BUFD0H</name><description>32-byte burst buffer</description><addressOffset>0x2</addressOffset><size>16</size></register>
+      <register><name>BUFD1L</name><description>32-byte burst buffer</description><addressOffset>0x4</addressOffset><size>16</size></register>
+      <register><name>BUFD1H</name><description>32-byte burst buffer</description><addressOffset>0x6</addressOffset><size>16</size></register>
+      <register><name>BUFD2L</name><description>32-byte burst buffer</description><addressOffset>0x8</addressOffset><size>16</size></register>
+      <register><name>BUFD2H</name><description>32-byte burst buffer</description><addressOffset>0xa</addressOffset><size>16</size></register>
+      <register><name>BUFD3L</name><description>32-byte burst buffer</description><addressOffset>0xc</addressOffset><size>16</size></register>
+      <register><name>BUFD3H</name><description>32-byte burst buffer</description><addressOffset>0xe</addressOffset><size>16</size></register>
+      <register><name>BUFD4L</name><description>32-byte burst buffer</description><addressOffset>0x10</addressOffset><size>16</size></register>
+      <register><name>BUFD4H</name><description>32-byte burst buffer</description><addressOffset>0x12</addressOffset><size>16</size></register>
+      <register><name>BUFD5L</name><description>32-byte burst buffer</description><addressOffset>0x14</addressOffset><size>16</size></register>
+      <register><name>BUFD5H</name><description>32-byte burst buffer</description><addressOffset>0x16</addressOffset><size>16</size></register>
+      <register><name>BUFD6L</name><description>32-byte burst buffer</description><addressOffset>0x18</addressOffset><size>16</size></register>
+      <register><name>BUFD6H</name><description>32-byte burst buffer</description><addressOffset>0x1a</addressOffset><size>16</size></register>
+      <register><name>BUFD7L</name><description>32-byte burst buffer</description><addressOffset>0x1c</addressOffset><size>16</size></register>
+      <register><name>BUFD7H</name><description>32-byte burst buffer</description><addressOffset>0x1e</addressOffset><size>16</size></register>
+      <register><name>BUFAD1</name><description>burst address, high</description><addressOffset>0x20</addressOffset><size>16</size></register>
+      <register><name>BUFAD2</name><description>burst address, low (32-byte units)</description><addressOffset>0x22</addressOffset><size>16</size></register>
+      <register><name>BUFCTL</name><description>burst command: bit 1 write (busy while set), bit 3 initialises the address</description><addressOffset>0x24</addressOffset><size>16</size></register>
+      <register><name>SDMODE</name><description>SDRAM mode / initialisation</description><addressOffset>0x26</addressOffset><size>16</size></register>
+      <register><name>REFCTL</name><description>refresh control</description><addressOffset>0x28</addressOffset><size>16</size></register>
+      <register><name>PRIORITY1</name><description>arbiter priority</description><addressOffset>0x2a</addressOffset><size>16</size></register>
+      <register><name>38</name><description>SDRAMC_38</description><addressOffset>0x38</addressOffset><size>16</size></register>
+      <register><name>3C</name><description>SDRAMC_3C</description><addressOffset>0x3c</addressOffset><size>16</size></register>
+    </registers></peripheral>
+    <peripheral><name>EMIF</name><baseAddress>0x00030a00</baseAddress><addressBlock><offset>0x0</offset><size>0x80</size><usage>registers</usage></addressBlock><registers>
+      <register><name>CS0CTRL1</name><description>CS0 timing (flash)</description><addressOffset>0x0</addressOffset><size>16</size></register>
+      <register><name>CS0CTRL2</name><description>CS0 timing (flash)</description><addressOffset>0x2</addressOffset><size>16</size></register>
+      <register><name>CS3CTRL1</name><description>CS3 timing</description><addressOffset>0xe</addressOffset><size>16</size></register>
+      <register><name>CS3CTRL2</name><description>CS3 timing</description><addressOffset>0x10</addressOffset><size>16</size></register>
+      <register><name>CS4CTRL1</name><description>CS4 timing</description><addressOffset>0x12</addressOffset><size>16</size></register>
+      <register><name>CS4CTRL2</name><description>CS4 timing</description><addressOffset>0x14</addressOffset><size>16</size></register>
+      <register><name>DMA_SRCH</name><description>DMA source, high (bit 28 = fixed address)</description><addressOffset>0x38</addressOffset><size>16</size></register>
+      <register><name>DMA_SRCL</name><description>DMA source, low</description><addressOffset>0x3a</addressOffset><size>16</size></register>
+      <register><name>DMA_DSTH</name><description>DMA destination, high</description><addressOffset>0x3c</addressOffset><size>16</size></register>
+      <register><name>DMA_DSTL</name><description>DMA destination, low</description><addressOffset>0x3e</addressOffset><size>16</size></register>
+      <register><name>DMA_SIZE</name><description>DMA byte count</description><addressOffset>0x40</addressOffset><size>16</size></register>
+      <register><name>DMA_DEVSEL</name><description>DMA device select: 5 = SDRAM</description><addressOffset>0x42</addressOffset><size>16</size></register>
+      <register><name>DMA_CTL</name><description>bit 0 start / busy</description><addressOffset>0x44</addressOffset><size>16</size></register>
+    </registers></peripheral>
+    <peripheral><name>MMCSD</name><baseAddress>0x00030a80</baseAddress><addressBlock><offset>0x0</offset><size>0x80</size><usage>registers</usage></addressBlock><registers>
+      <register><name>CTL</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x0</addressOffset><size>16</size></register>
+      <register><name>CLKCTL</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x2</addressOffset><size>16</size></register>
+      <register><name>STATUS0</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x4</addressOffset><size>16</size></register>
+      <register><name>STATUS1</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x6</addressOffset><size>16</size></register>
+      <register><name>INTEN</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x8</addressOffset><size>16</size></register>
+      <register><name>TIMEOUT_RSP</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0xa</addressOffset><size>16</size></register>
+      <register><name>TIMEOUT_READ</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0xc</addressOffset><size>16</size></register>
+      <register><name>BLKLEN</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0xe</addressOffset><size>16</size></register>
+      <register><name>NBLK</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x10</addressOffset><size>16</size></register>
+      <register><name>NBLK_CNT</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x12</addressOffset><size>16</size></register>
+      <register><name>RXDATA</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x14</addressOffset><size>16</size></register>
+      <register><name>TXDATA</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x16</addressOffset><size>16</size></register>
+      <register><name>CMD</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x18</addressOffset><size>16</size></register>
+      <register><name>ARGL</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x1a</addressOffset><size>16</size></register>
+      <register><name>ARGH</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x1c</addressOffset><size>16</size></register>
+      <register><name>RSP0</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x1e</addressOffset><size>16</size></register>
+      <register><name>RSP1</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x20</addressOffset><size>16</size></register>
+      <register><name>RSP2</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x22</addressOffset><size>16</size></register>
+      <register><name>RSP3</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x24</addressOffset><size>16</size></register>
+      <register><name>RSP4</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x26</addressOffset><size>16</size></register>
+      <register><name>RSP5</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x28</addressOffset><size>16</size></register>
+      <register><name>RSP6</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x2a</addressOffset><size>16</size></register>
+      <register><name>RSP7</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x2c</addressOffset><size>16</size></register>
+      <register><name>SPIDATA</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x2e</addressOffset><size>16</size></register>
+      <register><name>DMATRIG</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x3c</addressOffset><size>16</size></register>
+      <register><name>DMAMODE</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x3e</addressOffset><size>16</size></register>
+      <register><name>DMA_ADRL</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x40</addressOffset><size>16</size></register>
+      <register><name>DMA_ADRH</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x42</addressOffset><size>16</size></register>
+      <register><name>DMASTAT0</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x44</addressOffset><size>16</size></register>
+      <register><name>DMASTAT1</name><description>on-chip MMC/SD controller (DM320 register order, base inferred)</description><addressOffset>0x46</addressOffset><size>16</size></register>
+    </registers></peripheral>
+  </peripherals></device>

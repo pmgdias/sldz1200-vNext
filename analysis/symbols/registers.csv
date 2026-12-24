@@ -1,0 +1,244 @@
+address,name,width,comment
+00030000,TIMER0_MODE,16,"0 stop, 1 one-shot, 2 free-run"
+00030002,TIMER0_CLKSEL,16,clock select
+00030004,TIMER0_PRESCALE,16,prescaler - 1
+00030006,TIMER0_DIVIDE,16,divisor - 1
+00030008,TIMER0_TRIGGER,16,start / software trigger
+0003000a,TIMER0_COUNT,16,current count
+00030080,TIMER1_MODE,16,"0 stop, 1 one-shot, 2 free-run"
+00030082,TIMER1_CLKSEL,16,clock select
+00030084,TIMER1_PRESCALE,16,prescaler - 1
+00030086,TIMER1_DIVIDE,16,divisor - 1
+00030088,TIMER1_TRIGGER,16,start / software trigger
+0003008a,TIMER1_COUNT,16,current count
+00030100,TIMER2_MODE,16,"0 stop, 1 one-shot, 2 free-run"
+00030102,TIMER2_CLKSEL,16,clock select
+00030104,TIMER2_PRESCALE,16,prescaler - 1
+00030106,TIMER2_DIVIDE,16,divisor - 1
+00030108,TIMER2_TRIGGER,16,start / software trigger
+0003010a,TIMER2_COUNT,16,current count
+00030180,TIMER3_MODE,16,"0 stop, 1 one-shot, 2 free-run"
+00030182,TIMER3_CLKSEL,16,clock select
+00030184,TIMER3_PRESCALE,16,prescaler - 1
+00030186,TIMER3_DIVIDE,16,divisor - 1
+00030188,TIMER3_TRIGGER,16,start / software trigger
+0003018a,TIMER3_COUNT,16,current count
+00030200,SERIAL0_TXDATA,16,transmit data
+00030202,SERIAL0_RXDATA,16,receive data
+00030204,SERIAL0_ENABLE,16,transfer enable / start
+00030206,SERIAL0_MODE,16,"clock, polarity and bit order"
+00030208,SERIAL0_DMATRIG,16,DMA trigger
+00030280,SERIAL1_TXDATA,16,transmit data
+00030282,SERIAL1_RXDATA,16,receive data
+00030284,SERIAL1_ENABLE,16,transfer enable / start
+00030286,SERIAL1_MODE,16,"clock, polarity and bit order"
+00030288,SERIAL1_DMATRIG,16,DMA trigger
+00030300,UART0_DTRR,16,"data: write transmits, read receives (upper bits carry receive status)"
+00030302,UART0_BRSR,16,baud divisor = clock / (16 x baud) - 1
+00030304,UART0_MSR,16,mode and interrupt enables
+00030306,UART0_RFCR,16,receive FIFO control
+00030308,UART0_TFCR,16,transmit FIFO control
+0003030a,UART0_LCR,16,line control
+0003030c,UART0_SR,16,"status: bit 2 receive data ready, bit 10 transmitter ready"
+00030380,UART1_DTRR,16,"data: write transmits, read receives (upper bits carry receive status)"
+00030382,UART1_BRSR,16,baud divisor = clock / (16 x baud) - 1
+00030384,UART1_MSR,16,mode and interrupt enables
+00030386,UART1_RFCR,16,receive FIFO control
+00030388,UART1_TFCR,16,transmit FIFO control
+0003038a,UART1_LCR,16,line control
+0003038c,UART1_SR,16,"status: bit 2 receive data ready, bit 10 transmitter ready"
+00030400,WDT_MODE,16,"bit 0 enable, bit 2 reset the ARM on expiry"
+00030402,WDT_RESTART,16,write restarts the count
+00030404,WDT_PRESCALE,16,
+00030406,WDT_DIVIDE,16,
+00030500,INTC_FIQ0,16,"FIQ status 0-15, write 1 to clear"
+00030502,INTC_FIQ1,16,FIQ status 16-31
+00030504,INTC_IRQ0,16,"IRQ status 0-15, write 1 to clear"
+00030506,INTC_IRQ1,16,IRQ status 16-31
+00030508,INTC_FIQENTRY0,16,"vector of the pending FIQ, low"
+0003050a,INTC_FIQENTRY1,16,"vector of the pending FIQ, high"
+0003050c,INTC_IRQENTRY0,16,"vector of the pending IRQ, low"
+0003050e,INTC_IRQENTRY1,16,"vector of the pending IRQ, high"
+00030520,INTC_FISEL0,16,1 = route source 0-15 to FIQ
+00030522,INTC_FISEL1,16,1 = route source 16-31 to FIQ
+00030524,INTC_EINT0,16,enable sources 0-15
+00030526,INTC_EINT1,16,enable sources 16-31
+00030528,INTC_INTRAW,16,raw status select
+00030530,INTC_EABASE0,16,"vector table base, low"
+00030532,INTC_EABASE1,16,"vector table base, high"
+00030540,INTC_PRIORITY0,16,priority field (inferred from DM270 layout)
+0003054c,INTC_PRIORITY6,16,priority field (inferred from DM270 layout)
+00030580,GIO_DIR0,16,"GIO0-15 direction, 1 = input"
+00030582,GIO_DIR1,16,"GIO16-31 direction, 1 = input"
+00030584,GIO_INV0,16,GIO0-15 inversion
+00030586,GIO_INV1,16,GIO16-31 inversion
+00030588,GIO_SET0,16,write 1 sets GIO0-15; read gives pin levels
+0003058a,GIO_SET1,16,write 1 sets GIO16-31; read gives pin levels
+0003058c,GIO_CLR0,16,write 1 clears GIO0-15
+0003058e,GIO_CLR1,16,write 1 clears GIO16-31
+00030590,GIO_IRQEN,16,external interrupt enable for GIO0-7
+00030592,GIO_FSEL,16,pin function select for GIO8 upwards: bit n belongs to GIO(8+n)
+00030594,GIO_FSEL1,16,second half of the pin function select; bit 1 puts the LCD contrast PWM on GIO23
+00030600,DSPC_HPIBCTL,16,"DSP control: bit 8 reset (0 = held in reset), bit 7 INT0 (0 = asserted)"
+00030602,DSPC_HPIBSTAT,16,bit 0 HINT from the DSP
+00030680,OSD_MODE,16,
+00030682,OSD_VIDWINMD,16,
+00030684,OSD_BMP0MD,16,
+00030686,OSD_BMP1MD,16,
+00030688,OSD_CUR0MD,16,
+0003068a,OSD_CUR1MD,16,
+0003068c,OSD_VID0OFST,16,
+0003068e,OSD_VID1OFST,16,
+00030690,OSD_BMP0OFST,16,
+00030692,OSD_BMP1OFST,16,
+00030694,OSD_VIDADRH,16,
+00030696,OSD_VID0ADRL,16,
+00030698,OSD_VID1ADRL,16,
+0003069a,OSD_BMPADRH,16,
+0003069c,OSD_BMP0ADRL,16,
+0003069e,OSD_BMP1ADRL,16,
+000306a0,OSD_BASEX,16,
+000306a2,OSD_BASEY,16,
+000306a4,OSD_VID0X,16,
+000306a6,OSD_VID0Y,16,
+000306a8,OSD_VID0W,16,
+000306aa,OSD_VID0H,16,
+000306ac,OSD_VID1X,16,
+000306ae,OSD_VID1Y,16,
+000306b0,OSD_VID1W,16,
+000306b2,OSD_VID1H,16,
+000306b4,OSD_BMP0X,16,
+000306b6,OSD_BMP0Y,16,
+000306b8,OSD_BMP0W,16,
+000306ba,OSD_BMP0H,16,
+000306bc,OSD_BMP1X,16,
+000306be,OSD_BMP1Y,16,
+000306c0,OSD_BMP1W,16,
+000306c2,OSD_BMP1H,16,
+000306c4,OSD_CUR0X,16,
+000306c6,OSD_CUR0Y,16,
+000306c8,OSD_CUR0W,16,
+000306ca,OSD_CUR0H,16,
+000306cc,OSD_CUR1X,16,
+000306ce,OSD_CUR1Y,16,
+000306d0,OSD_CLUT16_0,16,16-colour palette pair
+000306d2,OSD_CLUT16_1,16,16-colour palette pair
+000306d4,OSD_CLUT16_2,16,16-colour palette pair
+000306d6,OSD_CLUT16_3,16,16-colour palette pair
+000306d8,OSD_CLUT16_4,16,16-colour palette pair
+000306da,OSD_CLUT16_5,16,16-colour palette pair
+000306dc,OSD_CLUT16_6,16,16-colour palette pair
+000306de,OSD_CLUT16_7,16,16-colour palette pair
+000306e0,OSD_CLUT16_8,16,16-colour palette pair
+000306e2,OSD_CLUT16_9,16,16-colour palette pair
+000306e4,OSD_CLUT16_10,16,16-colour palette pair
+000306e6,OSD_CLUT16_11,16,16-colour palette pair
+000306e8,OSD_CLUT16_12,16,16-colour palette pair
+000306ea,OSD_CLUT16_13,16,16-colour palette pair
+000306ec,OSD_CLUT16_14,16,16-colour palette pair
+000306ee,OSD_CLUT16_15,16,16-colour palette pair
+000306f4,OSD_PALSTATUS,16,
+000306f6,OSD_PALDATA,16,
+000306f8,OSD_PALINDEX,16,
+000306fc,OSD_ALTVIDL,16,
+000306fe,OSD_ALTVIDH,16,
+00030800,VENC_MODE,16,video encoder mode
+00030802,VENC_DLCD,16,digital LCD control (name from DM270/DM320)
+0003082c,VENC_2C,16,
+0003082e,VENC_2E,16,
+00030880,CLKC_PLL0,16,"27 MHz x M / N: M = bits 8:4, N = bits 1:0 (0 means 4), bit 15 = locked. ARM and peripherals: 54 MHz on both processors"
+00030882,CLKC_PLL1,16,"27 MHz x M / N: M = bits 8:4, N = bits 1:0 (0 means 4), bit 15 = locked. DSP: 94.5 MHz (assignment from mediOS)"
+00030884,CLKC_PLL2,16,"27 MHz x M / N: M = bits 8:4, N = bits 1:0 (0 means 4), bit 15 = locked. SDRAM: 81 MHz (assignment from mediOS)"
+00030886,CLKC_06,16,
+00030888,CLKC_DIV,16,"clock dividers: bits 1:0 ARM, 5:4 DSP, 9:8 SDRAM"
+0003088a,CLKC_0A,16,
+0003088e,CLKC_BYPASS,16,PLL bypass bits
+00030892,CLKC_12,16,
+00030894,CLKC_MOD0,16,module clock enables
+00030896,CLKC_MOD1,16,module clock enables
+00030898,CLKC_18,16,
+0003089a,CLKC_1A,16,
+0003089c,CLKC_1C,16,
+00030900,BUSC_ECR,16,
+00030902,BUSC_EBYTER,16,
+00030904,BUSC_EBITR,16,
+00030906,BUSC_REVR,16,chip revision
+00030920,BUSC_SDRST,16,"SDRAM base, 1 MB units (name from the DSC24 manual)"
+00030922,BUSC_EMST0,16,"CS0 base, 1 MB units (name from the DSC24 manual)"
+00030924,BUSC_EMST1,16,CS1 base (name from the DSC24 manual)
+00030926,BUSC_EMST2,16,CS2 base (name from the DSC24 manual)
+00030928,BUSC_EMST3,16,CS3 base (name from the DSC24 manual)
+0003092a,BUSC_EMST4,16,CS4 base (name from the DSC24 manual)
+00030940,BUSC_SDRSZ,16,"SDRAM size, 256 KB units (name from the DSC24 manual)"
+00030942,BUSC_EMSZ0,16,"CS0 size, 256 KB units (name from the DSC24 manual)"
+00030944,BUSC_EMSZ1,16, (name from the DSC24 manual)
+00030946,BUSC_EMSZ2,16, (name from the DSC24 manual)
+00030948,BUSC_EMSZ3,16,"CS3 size, 256 KB units (name from the DSC24 manual)"
+0003094a,BUSC_EMSZ4,16, (name from the DSC24 manual)
+00030980,SDRAMC_BUFD0L,16,32-byte burst buffer
+00030982,SDRAMC_BUFD0H,16,32-byte burst buffer
+00030984,SDRAMC_BUFD1L,16,32-byte burst buffer
+00030986,SDRAMC_BUFD1H,16,32-byte burst buffer
+00030988,SDRAMC_BUFD2L,16,32-byte burst buffer
+0003098a,SDRAMC_BUFD2H,16,32-byte burst buffer
+0003098c,SDRAMC_BUFD3L,16,32-byte burst buffer
+0003098e,SDRAMC_BUFD3H,16,32-byte burst buffer
+00030990,SDRAMC_BUFD4L,16,32-byte burst buffer
+00030992,SDRAMC_BUFD4H,16,32-byte burst buffer
+00030994,SDRAMC_BUFD5L,16,32-byte burst buffer
+00030996,SDRAMC_BUFD5H,16,32-byte burst buffer
+00030998,SDRAMC_BUFD6L,16,32-byte burst buffer
+0003099a,SDRAMC_BUFD6H,16,32-byte burst buffer
+0003099c,SDRAMC_BUFD7L,16,32-byte burst buffer
+0003099e,SDRAMC_BUFD7H,16,32-byte burst buffer
+000309a0,SDRAMC_BUFAD1,16,"burst address, high"
+000309a2,SDRAMC_BUFAD2,16,"burst address, low (32-byte units)"
+000309a4,SDRAMC_BUFCTL,16,"burst command: bit 1 write (busy while set), bit 3 initialises the address"
+000309a6,SDRAMC_SDMODE,16,SDRAM mode / initialisation
+000309a8,SDRAMC_REFCTL,16,refresh control
+000309aa,SDRAMC_PRIORITY1,16,arbiter priority
+000309b8,SDRAMC_38,16,
+000309bc,SDRAMC_3C,16,
+00030a00,EMIF_CS0CTRL1,16,CS0 timing (flash)
+00030a02,EMIF_CS0CTRL2,16,CS0 timing (flash)
+00030a0e,EMIF_CS3CTRL1,16,CS3 timing
+00030a10,EMIF_CS3CTRL2,16,CS3 timing
+00030a12,EMIF_CS4CTRL1,16,CS4 timing
+00030a14,EMIF_CS4CTRL2,16,CS4 timing
+00030a38,EMIF_DMA_SRCH,16,"DMA source, high (bit 28 = fixed address)"
+00030a3a,EMIF_DMA_SRCL,16,"DMA source, low"
+00030a3c,EMIF_DMA_DSTH,16,"DMA destination, high"
+00030a3e,EMIF_DMA_DSTL,16,"DMA destination, low"
+00030a40,EMIF_DMA_SIZE,16,DMA byte count
+00030a42,EMIF_DMA_DEVSEL,16,DMA device select: 5 = SDRAM
+00030a44,EMIF_DMA_CTL,16,bit 0 start / busy
+00030a80,MMCSD_CTL,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030a82,MMCSD_CLKCTL,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030a84,MMCSD_STATUS0,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030a86,MMCSD_STATUS1,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030a88,MMCSD_INTEN,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030a8a,MMCSD_TIMEOUT_RSP,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030a8c,MMCSD_TIMEOUT_READ,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030a8e,MMCSD_BLKLEN,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030a90,MMCSD_NBLK,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030a92,MMCSD_NBLK_CNT,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030a94,MMCSD_RXDATA,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030a96,MMCSD_TXDATA,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030a98,MMCSD_CMD,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030a9a,MMCSD_ARGL,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030a9c,MMCSD_ARGH,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030a9e,MMCSD_RSP0,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030aa0,MMCSD_RSP1,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030aa2,MMCSD_RSP2,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030aa4,MMCSD_RSP3,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030aa6,MMCSD_RSP4,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030aa8,MMCSD_RSP5,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030aaa,MMCSD_RSP6,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030aac,MMCSD_RSP7,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030aae,MMCSD_SPIDATA,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030abc,MMCSD_DMATRIG,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030abe,MMCSD_DMAMODE,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030ac0,MMCSD_DMA_ADRL,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030ac2,MMCSD_DMA_ADRH,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030ac4,MMCSD_DMASTAT0,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"
+00030ac6,MMCSD_DMASTAT1,16,"on-chip MMC/SD controller (DM320 register order, base inferred)"

@@ -1,0 +1,6 @@
+# Panasonic's firmware files and everything made from them stay out of the repository
+/firmware/
+*.img
+*.DAT
+*.SLD
+__pycache__/

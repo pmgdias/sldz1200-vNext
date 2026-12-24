@@ -1,0 +1,30 @@
+# Modified MD firmware
+
+New code for the MD processor of the SL-DZ1200: MP3 up to 320 kbps, ordinary MP3 files from the SD card, and cards larger than 2 GB.
+**It runs on a real turntable since 24 December 2026.** What was seen there, what it does, how it works, its limits and the order in which to try it are described in
+[Changing the firmware](../docs/modifying.md). How to get back to the original: [Going back](../docs/rollback.md).
+
+```sh
+python build.py --gcc /path/to/bin/arm-none-eabi-       # makes out/DZ12MD.DAT and out/DZ12SC.DAT from the original files in ../firmware
+python test/run_all.py                                  # needs ffmpeg and the Python packages unicorn and numpy
+```
+
+| File | Contents |
+|---|---|
+| `hooks.py` | every place that is changed in the original program, with the expected contents |
+| `build.py` | compiles, links, applies the changes, checks the result |
+| `src/boot.S` | copies the new code from flash to SDRAM at start-up |
+| `src/sdcard.c` | starts SD, SDHC and SDXC cards and reads sectors. Contains no write command |
+| `src/disk.c`, `src/fatfs/` | FatFs R0.16 by ChaN, compiled read-only ([licence](src/fatfs/LICENSE.txt)); the tables for East Asian code pages were removed |
+| `src/library.c` | finds the MP3 files, sorts them and makes the names displayable |
+| `src/mp3file.c` | tags, length, position of every frame |
+| `src/player.c` | file functions for the original MP3 player, audio requests |
+| `src/commands.c` | answers to SC; decides what kind of card is in the slot |
+| `src/fw.h`, `src/fw.ld` | functions and variables of the original program that are used, with their addresses |
+| `test/mdsim.py` | runs the complete MD program in an ARM emulator, with models of the SD controller, the card, an empty CD drive and the audio link |
+| `test/sdmodel.py`, `test/fatimage.py` | the SD controller with different kinds of cards; FAT volumes of any size |
+| `test/strictmodel.py` | a second, stricter model of the controller, with a switch for everything that only the real chip can tell |
+| `test/test_*.py` | the tests |
+| `drafts/` | [not part of the firmware](drafts/README.md): unfinished code for saving sample pads to large cards |
+
+The firmware files belong to Panasonic and are not part of this repository. `out/` contains them after a build and is ignored by git.

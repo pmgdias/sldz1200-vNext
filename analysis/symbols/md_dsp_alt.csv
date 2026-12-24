@@ -1,0 +1,313 @@
+address,kind,name,prototype,confidence,comment
+00000080,data,mbx_ring_start,,high,"ARM 40100/40102, ARM to DSP, 2 words. Start of the main play ring and wrap target; SDRAM word offset = (ARM address - 0x900000) / 2, high word first. Default 0. Not written by md_app; kept from the SC engine (sc_app 0090b260)."
+00000082,data,mbx_ring_seg1_start,,medium,"ARM 40104/40106. Start of ring segment 1 (sc_app 0090b23c). Initialised, never read by this program."
+00000084,data,mbx_ring_seg2_start,,medium,ARM 40108/4010a. Start of ring segment 2 (sc_app 0090b218). Never read.
+00000086,data,mbx_ring_seg3_start,,medium,ARM 4010c/4010e. Start of ring segment 3 (sc_app 0090b1f4). Never read.
+00000088,data,mbx_ring_last_seg_start,,high,ARM 40110/40112. Start of the last ring segment; ring end = this + [8a] (sc_app 0090b1d0). Default 0.
+0000008a,data,mbx_ring_seg_length,,high,ARM 40114/40116. Length of a ring segment in words (sc_app 0090b1b4). Default 0x20a00.
+0000008c,data,mbx_cue0_start,,high,"ARM 40118/4011a. Cue buffer 0, played from its start by command bit [b4].0. sc_app setter 0090b190 still exists but has no caller."
+0000008e,data,mbx_cue1_start,,high,"ARM 4011c/4011e. Cue buffer 1, command bit 1 (sc_app 0090b16c, no caller)."
+00000090,data,mbx_cue2_start,,high,"ARM 40120/40122. Cue buffer 2, command bit 2 (sc_app 0090b148, no caller)."
+00000092,data,mbx_cue3_start,,high,"ARM 40124/40126. Cue buffer 3, command bit 3 (sc_app 0090b124, no caller)."
+00000094,data,mbx_cue_length,,high,ARM 40128/4012a. Common length of the cue buffers in words; after it playback goes on at [80]. Default 0x20000.
+00000096,data,mbx_extra_start,,high,"ARM 4012c/4012e. Start of an extra buffer, command bit [b4].8 (sc_app 0090b064, no caller)."
+00000098,data,mbx_extra_length,,high,"ARM 40130/40132. Length of the extra buffer (sc_app 0090b048, no caller)."
+0000009a,data,mbx_pad1_start,,high,"ARM 40134/40136. Start of sample pad 1; SDRAM word offset = (ARM address - 0x900000) / 2, high word first."
+0000009c,data,mbx_pad1_length,,high,"ARM 40138/4013a. Length of pad 1 in words; for recording the maximum length on start, then rewritten by the DSP with the recorded length."
+0000009e,data,mbx_pad2_start,,high,"ARM 4013c/4013e. Start of sample pad 2; SDRAM word offset = (ARM address - 0x900000) / 2, high word first."
+000000a0,data,mbx_pad2_length,,high,"ARM 40140/40142. Length of pad 2 in words; for recording the maximum length on start, then rewritten by the DSP with the recorded length."
+000000a2,data,mbx_pad3_start,,high,"ARM 40144/40146. Start of sample pad 3; SDRAM word offset = (ARM address - 0x900000) / 2, high word first."
+000000a4,data,mbx_pad3_length,,high,"ARM 40148/4014a. Length of pad 3 in words; for recording the maximum length on start, then rewritten by the DSP with the recorded length."
+000000a6,data,mbx_pad4_start,,high,"ARM 4014c/4014e. Start of sample pad 4; SDRAM word offset = (ARM address - 0x900000) / 2, high word first."
+000000a8,data,mbx_pad4_length,,high,"ARM 40150/40152. Length of pad 4 in words; for recording the maximum length on start, then rewritten by the DSP with the recorded length."
+000000aa,data,mbx_locate_pos,,high,"ARM 40154/40156. Position to jump to in the main ring, taken with command bit [b4].9."
+000000ac,data,mbx_key_lock,,high,ARM 40158. 0: speed changes the pitch. Not 0: pitch kept (two read heads with cross-fade).
+000000ad,data,mbx_speed_target,,high,"ARM 4015a. Target speed, signed Q11: 0x0800 = normal, negative = reverse. Default 0x0800."
+000000ae,data,mbx_volume_target,,high,"ARM 4015c. Target of the main volume, Q15. Default 0x7fff."
+000000af,data,mbx_pad_volume_target,,high,"ARM 4015e..40164, 4 words. Pad volume targets, Q11 (0x0800 = 1.0). Default 0x7fff, i.e. 16 times."
+000000b3,data,mbx_volume_step,,high,"ARM 40166. Volume ramp per sample; pads use a sixteenth of it, at least 1. Default 0x10."
+000000b4,data,mbx_transport_cmd,,high,"ARM 40168. Bits 0..4 start cue buffer 0..4, bit 8 start the extra buffer, bit 9 locate to [aa], bit 10 pause. The DSP clears bits 0..9 when it takes them (every 8 samples). Default 0x7c00 = paused; on MD nothing clears bit 10."
+000000b5,data,mbx_play_pos,,high,"ARM 4016a/4016c, DSP to ARM. Current play position in the ring, high word first."
+000000b7,data,mbx_volume_now,,high,"ARM 4016e, DSP to ARM. Current main volume, Q15."
+000000b8,data,mbx_pad_volume_now,,high,"ARM 40170..40176, 4 words, DSP to ARM. Current pad volumes."
+000000bc,data,mbx_pad_cmd,,high,"ARM 40178. For pad n: bit n trigger (cleared by the DSP), bit 4+n play, bit 8+n record, bit 12+n loop. Trigger without play starts recording. The DSP clears the play bit at the end of a one-shot pad and the record bit when the memory is full."
+000000bd,data,mbx_unused_bd,,medium,"ARM 4017a. Cleared at start, never read here (a ramp step in sc_dsp_fx)."
+000000be,data,mbx_speed_step,,high,ARM 4017c. Largest speed change per 8 samples. Default 8. The decoder programs use this word for something else.
+000000bf,data,mbx_speed_now,,high,"ARM 4017e, DSP to ARM. Current speed, signed Q11."
+000000c3,data,mbx_filter1,,high,"ARM 40186..4018a, 3 words b0, a1, a2 of filter section 1. Loaded into both channels while bit 15 of b0 is 0; the DSP then sets bit 15."
+000000c7,data,mbx_filter2,,high,"ARM 4018e..40192. Filter section 2, same handshake."
+000000cb,data,mbx_filter3,,high,"ARM 40196..4019a. Filter section 3, same handshake."
+000000cf,data,mbx_filter4_unused,,medium,"ARM 4019e..401a4. Set to 0x3fff, 0, 0, 0 at start, never read: a fourth section that does not exist."
+000000d3,data,mbx_keylock_max_dist,,high,ARM 401a6. Key lock: head distance in words at which head B takes over. Default 0x0800 (1024 samples).
+000000d4,data,mbx_keylock_fade_dist,,high,ARM 401a8. Key lock: head distance at which the cross-fade starts. Default 0x07e0 (1008 samples).
+000000d5,data,mbx_bpm,,high,"ARM 401aa, DSP to ARM. Tempo in BPM (integer), updated every 10 s. sc_app 0090a5b8 reads it but has no caller; sc_dsp_fx uses the word for flags."
+000000d8,data,mbx_cue4_start,,high,"ARM 401b0/401b2. Cue buffer 4, command bit [b4].4 (sc_app 0090b0b4, no caller)."
+000000da,data,mbx_record_spill_start,,high,"ARM 401b4/401b6. Second record buffer, used when the pad memory is full."
+000000dc,data,mbx_record_spill_length,,high,"ARM 401b8/401ba. Size of the second record buffer on entry, recorded length afterwards."
+00000100,data,mbx_link_tx_base,,high,ARM 40200/40202. SDRAM word offset of the transmit block ring. Set to 0 at start; only used by the unreferenced link_tx_send_block_part.
+00000102,data,mbx_link_tx_headers,,high,ARM 40204. DSP address of the transmit header table (0120). Unused in this program.
+00000103,data,mbx_link_tx_blocks,,high,"ARM 40206. Blocks in the transmit ring, 0xe1 = 225 (3 s of CD audio). Unused in this program."
+00000104,data,mbx_link_tx_read_index,,high,ARM 40208. Transmit ring read index (DSP). Unused in this program.
+00000105,data,mbx_link_tx_write_index,,high,ARM 4020a. Transmit ring write index (ARM). Unused in this program.
+00000106,data,mbx_link_rx_base,,high,"ARM 4020c, DSP to ARM. DSP address of the receive data ring, 04c4 (ARM 40988)."
+00000107,data,mbx_link_rx_headers,,high,"ARM 4020e, DSP to ARM. DSP address of the receive header ring, 04a4 (ARM 40948)."
+00000108,data,mbx_link_rx_blocks,,high,"ARM 40210, DSP to ARM. Number of blocks in the receive ring: 8 (7 usable)."
+00000109,data,mbx_link_rx_read_index,,high,"ARM 40212, ARM to DSP. Read index, advanced by md_app 00931958 after a block has been copied."
+0000010a,data,mbx_link_rx_write_index,,high,"ARM 40214, DSP to ARM. Write index, advanced by link_rx_store_data. Ring empty when equal to [109]."
+0000011f,data,mbx_link_rx_errors,,high,"ARM 4023e, DSP to ARM. Packets with an unexpected tag. md_app never reads it."
+00000120,data,link_tx_header_table,,high,"225 x 4 words, cleared at start, unused in this program."
+000004a4,data,link_rx_header_ring,,high,"8 x 4 words. For pad saving: words 0-1 = block number (from 1) x 0x5a5a, words 2-3 = words in the block or -119 for abort, high word first."
+000004c4,data,link_rx_data_ring,,high,"8 blocks of 1176 words (0x498), up to 2983. One block = 588 stereo 16-bit samples = one CD sector; pad saving uses only the first 1024 words."
+00003f60,data,audio_out_buf_a,,high,"Audio output buffer A: 4 words 0, right, 0, left (two 32-bit slots)."
+00003f70,data,audio_out_buf_b,,high,Audio output buffer B.
+00003f80,data,link_tx_packet_a,,high,Transmit packet A: tag + 16 words. Tag 0xffff = empty.
+00003fa0,data,link_tx_packet_b,,high,Transmit packet B.
+00003fc0,data,link_rx_packet_a,,high,Receive packet A: tag + 16 words. Tag 0xffff = idle or already read.
+00003fe0,data,link_rx_packet_b,,high,Receive packet B.
+00004002,data,rtdx_trap_handler,,medium,Code inside a section listed as data: RTDX monitor entry for software interrupt 15 (vector 15).
+0000405f,data,rtdx_monitor_service,,medium,"Code inside a section listed as data: RTDX monitor poll, works only with a JTAG emulator attached."
+000040d2,data,rtdx_monitor_send,,medium,Code inside a section listed as data: starts sending an RTDX message.
+000040f8,data,rtdx_monitor_init,,medium,"Code inside a section listed as data: constructor, registers the flush routine 40e8 with atexit."
+00004111,func,RTDX_dataPump,,medium,Idle function 1: calls the RTDX monitor service at 405f with an aligned stack. The idle loop never runs here. Same code as sc_dsp_fx 4000.
+00004120,func,bios_stub_4120,,low,RET only; last call of BIOS_init (an empty initialisation hook).
+00004121,func,lnk_channel_open,,medium,"Returns A when the RTDX channel word *A is 0x1010 (enabled), otherwise 0."
+0000412a,func,lnk_top_bit,,high,Returns a word with only the most significant set bit of A.
+00004133,func,lnk_channel_entry,,medium,Turns a one-bit channel mask into the address of its 5-word descriptor in the table at 72cc; hangs with interrupts off if out of range.
+00004146,func,LNK_dataPump,,medium,"Idle function 2: moves frames between the two host pipes (6b19, 6b34) and RTDX."
+000042e1,func,lnk_transfer_done,,medium,RTDX completion callback: sets the channel bit in 7351.
+000042f8,func,CLK_F_getshtime,,low,"High-resolution time from TIM and the tick count at 7d, with a correction for a pending timer interrupt. Never called. Same code as sc_dsp_fx 400f."
+00004305,func,CLK_F_gethtime,,high,"High-resolution time: ticks x (PRD + 1) + elapsed timer counts, corrected for a pending timer interrupt. Pointer at 7306. Same code as sc_dsp_fx 401c."
+00004319,func,CLK_F_getltime,,high,Returns the 32-bit tick count at 7c/7d.
+0000431c,func,bios_call_gethtime,,medium,"Calls the time function through 7306 with interrupts off, preserving CPL and INTM. Same code as sc_dsp_fx 4033."
+0000433d,func,CLK_F_isr,,high,Timer interrupt (vector 19): increments the tick count 7c/7d and logs event 6 if tracing is on. The interrupt is never enabled here. Same code as sc_dsp_fx 4054.
+00004371,func,HWI_F_dispatch,,high,"DSP/BIOS interrupt dispatcher (pointer 7308): saves registers, switches stack, runs the function list in AR2, then pending SWIs. Unused."
+00004482,func,CLK_F_start,,medium,"TIMER0: TCR=0x0021, PRD=0xc34f (100,000 CPU cycles per tick, i.e. 1 ms at 100 MHz), starts it and enables TINT. Not reached. Same code as sc_dsp_fx 4199."
+00004499,func,FXN_F_run,,high,Calls every function in the zero-terminated table at AR2. Same code as sc_dsp_fx 41b0.
+000044a4,func,FXN_F_nop,,high,RET only; default function pointer (7339).
+000044a5,func,FXN_F_zero,,low,Returns 0. Never called.
+000044a7,func,bios_user_init_stub,,low,RET only; first call of _c_int00 (empty user initialisation hook).
+000044a8,func,CLK_F_init,,medium,"Opens TIMER0 through CSL_init; handle in 6c3b, CSL tables in 72ca/72cb. Same code as sc_dsp_fx 41bf."
+000044bc,func,bios_version,,medium,"Returns 0x460, compared by BIOS_init."
+000044bf,func,IDL_F_init,,medium,Runs IDL_F_calibrate through 7301 and clears the idle statistics object. Same code as sc_dsp_fx 41d6.
+000044cf,code,IDL_F_loop,,high,Entry inside f_44bf: endless idle loop over the function table 7300 = 6b0e. Not reached in this program.
+000044d7,func,IDL_cpuLoad,,medium,Idle function 4: adds the idle time to the CPU-load statistics object.
+000044ec,func,IDL_F_calibrate,,medium,Times one pass of the idle functions with TIM and stores the result in 7309.
+00004521,func,LOG_F_event,,high,"Writes a 4-word record (sequence, id T, two arguments) into the LOG object at AR2, wrapping by mask. Interrupt safe. Same code as sc_dsp_fx 41ee."
+00004547,func,PIP_F_get_frame,,medium,"Takes the next frame of a pipe (reader or writer half at AR2), calls the notify function when frames run out."
+0000455d,func,PIP_F_copy_frame,,low,"Copies a partly used frame to the new frame address, used by PIP_F_put_frame."
+00004578,func,PIP_F_put_frame,,medium,"Hands a frame of A words to the other side of the pipe, updates statistics when traced, calls its notify function."
+000045a5,func,PIP_F_startup,,medium,"Calls the writer notify function of every pipe (6b19, 27 words each). Only from BIOS_start."
+000045be,func,PRD_F_tick,,medium,Clock function (table 6b00): increments the 32-bit periodic tick at 7330 and posts the PRD software interrupt when due. Same code as sc_dsp_fx 4214.
+000045f2,func,RTA_F_getlog,,medium,Host command: copies 4-word LOG records and resets them to the 0xffff pattern at 733c.
+00004608,func,RTA_F_getsts,,medium,Host command: copies 6-word statistics objects and resets them to the pattern at 7341.
+00004620,func,RTA_F_rdmem,,medium,Host command: copies A words from AR2 to AR3.
+0000462c,func,RTA_F_wrmem,,medium,Host command: stores A at AR2.
+0000462e,func,rta_copy_and_reset,,high,"Copies A words from AR2 to AR3 while overwriting the source with the pattern at AR4, interrupts off."
+00004645,func,RTA_dispatcher,,medium,Idle function 3: executes one host command frame from pipe 6b19 and returns the answer through pipe 6b34.
+0000468e,func,bios_clear_bits,,high,*AR2 &= ~A.
+00004692,func,bios_set_bits,,high,*AR2 |= A; notify function of the two host pipes (sets 734e.0 and 734f.1).
+00004696,func,STS_F_delta16,,low,Replaces the 16-bit previous value at AR2-1 by A and adds the difference to the statistics object. Never called. Same code as sc_dsp_fx 4248.
+0000469e,func,STS_F_delta,,medium,Replaces the 32-bit previous value by A and falls into STS_F_add with the difference.
+000046a4,func,STS_F_add,,high,"Statistics object at AR2: count + 1 (saturating), total + A, maximum = max(maximum, A)."
+000046b7,func,STS_F_reset,,high,"Count = 0, total = 0, maximum = 0x80000000. Same code as sc_dsp_fx 4269."
+000046bd,func,SWI_F_enable,,medium,Decrements the scheduler lock 730e and runs SWI_F_exec if a higher priority software interrupt is waiting. Same code as sc_dsp_fx 426f.
+000046d7,func,SWI_F_post,,medium,Queues the software interrupt object at AR2 by priority and runs it at once if allowed. Same code as sc_dsp_fx 4289.
+0000472a,code,SWI_F_exec,,medium,Entry inside f_46d7 (pointer 730f): switches to the system stack and runs waiting software interrupts with SWI_F_run.
+000047f2,func,SWI_F_run,,medium,"Takes the highest priority ready object from the queues at 7310, runs its function, updates priority masks 730a/730b. Same code as sc_dsp_fx 43a4."
+0000483e,func,SWI_enable,,medium,Loads DP with the BIOS page and calls SWI_F_enable. Only from BIOS_start. Same code as sc_dsp_fx 43f0.
+00004843,func,swi_log_post,,medium,Logs event 2 (software interrupt posted). Same code as sc_dsp_fx 43f5.
+0000484e,func,swi_log_begin,,medium,Logs event 3 (software interrupt started). Same code as sc_dsp_fx 4400.
+00004858,func,swi_log_end,,medium,Logs event 4 (software interrupt finished). Same code as sc_dsp_fx 440a.
+00004867,func,swi_sts_start,,medium,Stores the start time of a software interrupt in its statistics object. Same code as sc_dsp_fx 4419.
+00004880,func,swi_sts_stop,,medium,Adds the run time of a software interrupt to its statistics object. Same code as sc_dsp_fx 4432.
+00004893,func,MEM_init,,high,"Builds the free list of every heap segment in the table at 6cbc (one segment: 7a10, 1024 words). Same code as sc_dsp_fx 4445."
+000048fe,func,mem_get_free_list,,medium,Returns the free-list pointer 7358. Same code as sc_dsp_fx 44b0.
+00004908,func,mem_set_free_list,,medium,Sets the free-list pointer 7358. Same code as sc_dsp_fx 44ba.
+00004910,func,mem_get_segment_table,,medium,Returns the segment table pointer 7357 (6cbc). Same code as sc_dsp_fx 44c2.
+0000491a,func,mem_get_segment_count,,medium,Returns the number of heap segments 7356 (1). Same code as sc_dsp_fx 44cc.
+00004924,func,mem_call_lock_hook,,low,Jumps through 7359 (default bios_c_nop). Never called. Same code as sc_dsp_fx 44d6.
+0000492c,func,mem_call_unlock_hook,,low,Jumps through 735a (default bios_c_nop). Never called. Same code as sc_dsp_fx 44de.
+00004934,func,mem_set_lock_hook,,low,Sets 7359. Never called. Same code as sc_dsp_fx 44e6.
+0000493c,func,mem_set_unlock_hook,,low,Sets 735a. Never called. Same code as sc_dsp_fx 44ee.
+00004944,func,UTL_doAbort,,high,"SYS_abort handler (table 6b64): logs ""SYS abort called with message '%s'"" (74db) and halts in UTL_halt. Same code as sc_dsp_fx 44f6."
+00004954,func,UTL_doError,,high,"SYS_error handler: logs ""SYS_error called: error id = 0x%x"" (74fe). Same code as sc_dsp_fx 4506."
+00004963,func,UTL_doPutc,,high,SYS_putchar handler: stores a character in the 512-word trace buffer 754a..7749. Same code as sc_dsp_fx 4515.
+0000497d,func,UTL_halt,,high,Disables interrupts and loops for ever. Same code as sc_dsp_fx 452f.
+00004982,func,bios_c_nop,,high,RET only; default pipe notify function and default memory lock hooks.
+00004983,func,HWI_disable,,high,Sets INTM and returns the previous ST1 in A. Same code as sc_dsp_fx 4535.
+00004989,func,HWI_enable,,high,Clears INTM. Never called.
+0000498c,func,HWI_restore,,high,Clears INTM when bit 11 of A (saved ST1) is 0. Never called. Same code as sc_dsp_fx 453e.
+00004993,func,LOG_F_message,,medium,"C wrapper around LOG_F_event: log object in A, two arguments and the event id on the stack. Same code as sc_dsp_fx 4545."
+0000499a,func,bios_call_fxn_record,,high,"Calls the function described by {function, arg0, arg1, is_c} at AR4; for C functions it aligns the stack and sets CPL. Same code as sc_dsp_fx 454c."
+000049c8,func,bpm_analyse,,high,"Tempo estimate. Returns 0 until 1000 envelope values (10.05 s) are stored. Finds beats (rise of at least half a decaying maximum, 4 or more values apart), folds the gaps into 40..80 values, picks the fullest of 4 histogram bins, averages the matching gaps, returns 6000 / average (about 75..150 BPM). Silence gives 1 (0/0 in L_DIV)."
+00004b27,func,bpm_collect_peak,,high,"Keeps the peak of |6ce7| and stores it in the envelope every 443 calls (99.5 values/s at 44.1 kHz), up to 1000 values."
+00004b56,func,eng_main_interpolate,,high,"Main signal, normal mode: linear interpolation of the two stereo samples at 8000..8003, out = s0 + (s1 - s0) x frac / 2048, then x volume [b7] / 32768, into 6bd9/6bda."
+00004b83,func,eng_main_crossfade,,high,"Main signal, key-lock mode: out = headB + (headA - headB) x gain 6baf / 16384 (samples at 8000/8002), then x volume [b7] / 32768."
+00004bb8,func,bpm_feed_sample,,high,L/2 + R/2 of the final output through bpm_highpass into bpm_collect_peak; called once per sample.
+00004bc6,func,bpm_highpass,,high,"Second-order high-pass on 6ce7: w = 0.4131 x + 0.2228 w1 - 0.1035 w2 (coefficients at 6cea, Q15), y = (w - 2 w1 + w2) / 2. -3 dB near 10.9 kHz and -42 dB at 1 kHz for a 44.1 kHz rate."
+00004bdd,func,eng_filter_3_sections,,high,"Three cascaded two-pole sections per channel on 6bd9/6bda: y = 2 (b0 x + a1 y1 + a2 y2) with coefficients at 6bbb (Q14 scale, 0x3fff = 1.0) and states at 6bcd. Defaults (0x3fff, 0, 0) pass the signal through."
+00004c26,func,link_tx_dma_isr,,high,"DMA channel 5 interrupt (vector 29): one 17-word packet has been sent. Swaps the two transmit buffers, re-arms DMA 5 from table 6cd8, marks the sent buffer empty (tag 0xffff) and queues a new status packet (link_tx_send_credit)."
+00004cb6,func,link_rx_dma_isr,,high,"DMA channel 4 interrupt (vector 28): one 17-word packet has arrived. Swaps the two receive buffers, re-arms DMA 4 from table 6cda (about 105 cycles after entry; a word lasts 240), then link_rx_handle_packet; counts packets in 6bab."
+00004d3f,func,audio_out_isr,,high,"McBSP0 transmit interrupt (vector 21), two per stereo sample. Writes one 32-bit slot (0, sample) to DXR20/DXR10; first slot = right, second = left. After the second slot swaps buffers and calls eng_process_sample; if that is still running (6ba9=0) the old sample is repeated."
+00004d7d,func,CSL_cfgInit,,medium,"Peripheral set-up generated from lab10.cdb: opens DMA 3, 4, 5 and McBSP 0, 1, programs DMA 4 (DRR11 to 3fc0, 17 words), DMA 5 (3f80 to DXR11, 17 words) and both serial ports from the structures at 7279 and 7288. DMA 3 is opened but never used."
+00004eb8,func,arm_pulse_hint,,high,"Interrupt pulse to the ARM: writes 1 eight times and then 0 to I/O port 0xffff (register CCAI, bit HINT in TI's DSC24 manual). md_app has no handler for it and never reads HPIBSTAT; it polls the ring indices. Same code as sc_dsp_fx 4f68."
+00004ec5,func,ibdma_init,,high,"I/O port 9 (IMG_MODE) = 0 and port 8 (BUF_CTRL) = 0: no shift or byte swap, image buffer A at 8000 owned by the DSP."
+00004ece,func,ibdma_wait,,high,"Busy-waits until bit 1 (request) of I/O port 7 clears, i.e. the SDRAM / image-buffer DMA has finished. Same code as sc_dsp_fx 4f75."
+00004ee0,func,eng_ramp_volume,,high,"Moves *arg1 towards A by [b3] per call, clamped to 0..0x7fff, landing exactly on the target. Used for the main volume [b7]."
+00004f1a,func,pad_ramp_volume,,high,"Same ramp with a step of [b3] / 16, at least 1. Used for the pad volumes [b8..bb]."
+00004f5e,func,bpm_poll,,high,"Body of the main loop: runs bpm_analyse; a positive result is written to mailbox [d5], a negative one writes 0, zero leaves it unchanged."
+00004f76,func,dsp_main,,high,"main(): XF=1, writes every default mailbox value, clears the buffers, IMR = 0x3020 (DMA 4, DMA 5, McBSP0 transmit), starts McBSP1 (clock master of the link) and then McBSP0, and loops for ever in bpm_poll. It never returns, so BIOS_start and the idle loop are never reached."
+0000522a,func,link_rx_ring_has_room,,high,UNUSED. Returns 1 when ([10a] + 1) mod [108] differs from [109].
+00005246,func,link_tx_ring_has_data,,high,UNUSED. Returns 1 when the transmit ring indices [104] and [105] differ.
+00005257,func,link_rx_read_packet,,high,"Reads the packet buffer just filled (table 6bdb): *A = tag, copies up to arg2 (at most 16) words to arg1, then marks the buffer empty (0xffff). Returns the word count, or 0 when the tag is 0xffff (idle packet)."
+00005283,func,link_loop_read_packet,,medium,UNUSED. link_rx_read_packet on a software buffer at 6b80 instead of the serial port (loop-back test).
+000052ae,func,link_rx_read_packet_gated,,high,link_rx_read_packet behind a start-up gate: until a packet that begins 0xffff 0xffff has been seen in buffer 3fc0 (6bad=0) everything received is ignored.
+000052d3,func,link_rx_read_packet_direct,,high,UNUSED. link_rx_read_packet without the start-up gate.
+000052e1,func,link_tx_write_packet,,high,"Puts tag A and up to 16 words from arg1 into the free transmit buffer (table 6bdd). Returns the word count, or 0 when that buffer is still waiting to be sent."
+00005307,func,link_loop_write_packet,,medium,UNUSED. link_tx_write_packet on the software buffer at 6b80 (loop-back test).
+0000532b,func,link_tx_write_status,,high,Wrapper around link_tx_write_packet used for the status (credit) packet.
+00005339,func,link_tx_write_data,,high,"Same wrapper, used only by the unreferenced link_tx_send_block_part."
+00005347,func,link_tx_send_block_part,,high,"UNUSED here. Transmit side of the link: 16 words of block [104] from the SDRAM ring at [100]/[101] to the image buffer at 8010, queued with tag 2 + offset/16; after 1176 words [104] advances modulo [103]. The MP3 and AAC programs do this job."
+000053b7,func,link_rx_store_data,,high,"Copies the packet payload to block [10a] of the data ring at offset 6ba5. After 1176 words: write index + 1 modulo [108], ARM pulse, back to waiting for a header. DEFECT: a header packet inside a block is written to the header slot of the unfinished block, which is then published, and the block that follows keeps a stale header (seen in simulation)."
+0000543e,func,link_tx_send_credit,,high,"Flow control: free blocks = ([108] + [109] - [10a] - 1) mod [108], stored in 6ba8 and sent to the other DSP as a status packet (tag 1, first word = free blocks, 0..7). Guarded against re-entry by 6bdf."
+0000546c,func,link_rx_handle_packet,,high,Receive state machine. 6ba3=1: wait for a header packet (tag 1) and copy its 4 words to the header ring; other tags count as errors in mailbox [11f]; does nothing while 6ba8 (free blocks) is 0. 6ba3=0: link_rx_store_data. Every 21st packet repeats the ARM pulse while the ring is not empty.
+000054c9,code,link_play_packet_isr,,medium,"UNUSED, not split by the disassembler (listed inside f_546c). Interrupt routine that plays the 16 payload words of a link packet buffer (3fa0/3f80) as 8 stereo samples on the audio port. Same routine exists unused at sc_dsp_fx 5552."
+0000557a,func,eng_process_sample,,high,"Per-sample playback engine (early version of the SC engine): commands and speed slew every 8th sample, SDRAM reads, pitch or key-lock, volume, filter, four pads, pad recording, tempo feed. On MD the pause bit [b4].10 set by dsp_main stays set, so it outputs silence and makes no SDRAM transfers (simulated)."
+00005b20,func,eng_keylock_gain,,high,Key lock: distance between play position and read head A (ring wrap handled when over 88200 words). Below [d4] returns 0x4000 (head A); from [d4] to [d3] starts head B at the play position and returns a linear fade; at [d3] or more makes head A = head B and returns 0.
+00005bb0,func,pad_mix_sample,,high,"Adds pad A (0..3) to the mix: pad sample x volume [b8+n] / 2048 (Q11, 0x0800 = 1.0). DEFECTS: negative pad samples become +0x7fff (POPM AH leaves the guard bits 0 before SAT) and left/right are swapped (simulated). The later sc_dsp_fx 6452 has neither fault."
+00005bd5,func,RTDX_init,,medium,"Constructor (table 6316): empties the RTDX message queue, buffer 7900..7a00 from the pointers 7a02/7a03."
+00005bef,func,rtdx_msg_alloc,,medium,Allocates A words in the RTDX queue. Returns 0 when it is full.
+00005c3d,func,rtdx_msg_sent,,medium,Completion routine: frees the message just sent and starts the next one through 40d2.
+00005c85,func,rtdx_write_msg,,medium,Queues a message for the host and starts it if the channel is idle. Returns 1 when accepted.
+00005ce3,func,rtdx_request_read,,medium,Builds a 6-word read request and sends it with rtdx_write_msg.
+00005d02,func,rtdx_mask_imr,,high,IMR &= A with interrupts off; returns the old IMR.
+00005d14,func,rtdx_restore_imr,,high,IMR = A.
+00005d17,func,csl_stub_5d17,,low,RET only.
+00005d18,func,csl_null_isr,,low,Empty C function; its address is stored as the default handler in the CSL data block (735c + 20).
+00005d1b,func,CSL_init_modules,,medium,"Points 7b at the CSL data block 735c and clears the allocation masks of DMA, McBSP and timer. Same code as sc_dsp_fx 65ea."
+00005d44,func,CSL_init,,medium,"CSL start-up called by DSP/BIOS: interrupt event tables, default clock value 0x7520 (30000), opens a timer if asked. CSL VERSION 1.10 string at 7520. Same code as sc_dsp_fx 6613."
+00005dc9,func,DMA_globalConfig,,high,"Writes the global DMA registers selected by mask A (FREE bit, DMSRCP, DMDSTP, DMIDX0/1, DMFRI0/1, DMGSA, DMGDA, DMGCR, DMGFR, 28, 29). Same code as sc_dsp_fx 6698."
+00005e7f,func,DMA_open,,high,"DMA_open(channel or -1, flags): allocates a channel and resets it if flag 1 is set. Returns the 7-word handle object. Same code as sc_dsp_fx 674e."
+00005ef6,func,DMA_reset,,high,"Clears the five registers of a DMA channel, sets its priority bit, clears IFR and IMR for it; -1 resets all six channels. Same code as sc_dsp_fx 67c5."
+00005f6c,func,IRQ_enable,,high,Enables interrupt event A (vector number): sets bit A-16 of IMR. Same code as sc_dsp_fx 683b.
+00005f8e,func,IRQ_globalDisable,,high,Sets INTM and returns the old INTM bit. Same code as sc_dsp_fx 685d.
+00005f9c,func,IRQ_globalRestore,,high,Sets INTM to A (0 or 1). Same code as sc_dsp_fx 686b.
+00005fae,func,MCBSP_open,,high,"MCBSP_open(port or -1, flags): allocates a serial port and resets it if flag 1 is set. Returns the 9-word handle object. Same code as sc_dsp_fx 687d."
+00006014,func,MCBSP_reset,,high,Writes reset values to all sub-registers of a serial port and disables its two interrupts; -1 resets every port. Same code as sc_dsp_fx 68e3.
+000060c9,func,TIMER_configArgs,,high,Stops the timer and writes PRD = arg2 and TCR = arg1 with the stop bit set. Same code as sc_dsp_fx 6998.
+000060f5,func,TIMER_open,,high,"TIMER_open(device or -1, flags). Same code as sc_dsp_fx 69c4."
+00006162,func,TIMER_reset,,high,Stops a timer and restores TCR and PRD defaults; -1 for all. Same code as sc_dsp_fx 6a31.
+000061a4,func,TIMER_start,,high,Clears the stop bit (TCR bit 4). Same code as sc_dsp_fx 6a73.
+000061b0,func,exit,,high,"C exit(): runs the atexit list (729d, count 729c), the clean-up pointers 72bd/72be and abort. Same code as sc_dsp_fx 6a7f."
+000061df,func,atexit,,high,C atexit(): up to 32 functions; the RTDX monitor registers 40e8.
+00006201,func,abort,,high,Endless loop.
+00006204,func,I_DIV,,high,"TI run-time I$$DIV: signed 16-bit divide, A / stack argument."
+00006221,code,I_MOD,,high,TI run-time I$$MOD: second entry inside f_6204. Not called.
+0000623b,func,L_DIV,,high,"TI run-time signed 32-bit divide. Equal magnitudes return 1 without a zero check, so 0 / 0 = 1. Same code as sc_dsp_fx 6ad3."
+00006264,code,L_MOD,,high,TI run-time signed 32-bit modulus: entry inside f_623b. Not called.
+0000628c,code,UL_DIV,,high,TI run-time unsigned 32-bit divide: entry inside f_623b. Not called.
+000062a8,code,UL_MOD,,high,TI run-time unsigned 32-bit modulus: entry inside f_623b. Not called.
+000062c0,func,ul_divide_core,,high,"Shift-and-subtract core of the 32-bit divide and modulus: quotient in A, remainder in B. Same code as sc_dsp_fx 6b58."
+000062e0,func,L_MPY,,high,TI run-time 32 x 32 to 32-bit multiply. Same code as sc_dsp_fx 6b78.
+000062f4,func,memcpy,,high,"memcpy(dst in A, src, words). Same code as sc_dsp_fx 6b8c."
+00006303,func,U_DIV,,high,TI run-time unsigned 16-bit divide. Not called. Same code as sc_dsp_fx 6b9b.
+00006308,func,U_MOD,,high,TI run-time unsigned 16-bit modulus; used for the ring indices. Same code as sc_dsp_fx 6ba0.
+0000630f,func,rts_lock_stub,,high,"RET only; default run-time lock and unlock function (72c8, 72c9)."
+00006310,func,_register_lock,,high,Sets the run-time lock function pointer 72c8. Never called.
+00006313,func,_register_unlock,,high,Sets the run-time unlock function pointer 72c9. Never called.
+00006316,data,constructor_table,,high,"Zero-terminated list run by _c_int00: 5bd5, 40f8."
+0000631a,data,cinit_table,,high,TI .cinit records for the initialised variables.
+00006703,func,BIOS_init,,medium,"PMST=0x7fe0, SWWSR=0x1208, BSCR=0x8806, CLKMD writes, version check against 0x460 (hangs if different), trace mask 7e = 0xdbef, stack filled with 0xbeef, LOG buffers with 0xffff, MEM_init, IDL_F_init, CLK_F_init, CSL_cfgInit."
+00006764,func,BIOS_start,,medium,"CLK_F_start, PIP start-up, interrupts on, SWI_enable. Not reached in this program."
+00006782,func,_c_int00,,high,"Reset entry (vector 0, 7f80): stack 778c..788b, copies .cinit from 631a, BIOS_init, runs the constructor table at 6316 (RTDX_init, RTDX monitor 40f8), main, then BIOS_start and the idle loop (never reached because main does not return). Same code as sc_dsp_fx 4a88."
+000067e7,data,bios_fill_table,,high,"Triples count, address, value: stack 778c with 0xbeef, LOG buffers 7480 and 7440 with 0xffff."
+00006b80,data,link_loop_packet,,medium,17-word software packet buffer of the unused loop-back functions.
+00006ba0,data,audio_out_buf_index,,high,Which audio output buffer is being filled (0 or 1).
+00006ba1,data,link_tx_buf_index,,high,Which transmit packet buffer the CPU may fill.
+00006ba2,data,link_rx_buf_index,,high,Which receive packet buffer was filled last.
+00006ba3,data,link_rx_wait_header,,high,1: next packet must be a header. 0: receiving block data.
+00006ba4,data,link_tx_block_done,,medium,Set by the unused transmit function after a block.
+00006ba5,data,link_rx_block_offset,,high,Words of the current block received so far (0..0x498).
+00006ba6,data,link_tx_block_offset,,high,Same for the unused transmit function.
+00006ba8,data,link_rx_free_blocks,,high,Free blocks last advertised to the sender; no header is accepted while 0.
+00006ba9,data,eng_idle,,high,1: eng_process_sample has finished. 0: still running.
+00006baa,data,audio_out_slots_left,,high,Slots (2 per sample) left in the current output buffer.
+00006bab,data,link_rx_packet_count,,high,Counts received packets; never read.
+00006bac,data,link_rx_notify_timer,,high,Packets since the last ARM pulse.
+00006bad,data,link_rx_idle_seen,,high,"Start-up gate, set when a packet 0xffff 0xffff has been seen in 3fc0."
+00006bae,data,eng_phase,,high,"Sample counter modulo 8: phase 0 commands, phase 1 speed slew."
+00006baf,data,eng_head_gain,,high,"Key-lock cross-fade gain, Q14: 0x4000 = head A, 0 = head B."
+00006bb0,data,eng_head_a_pos,,high,"Long. Second sample for the interpolation, or read head A in key-lock mode."
+00006bb2,data,eng_wrap_start,,high,Long. Position to continue at after the end of the current buffer ([80]).
+00006bb4,data,eng_play_pos,,high,"Long. Play position, SDRAM word offset (2 words per stereo sample)."
+00006bb6,data,eng_buf_end,,high,Long. End of the current buffer.
+00006bb8,data,eng_head_b_pos,,high,Long. Read head B in key-lock mode.
+00006bba,data,eng_play_frac,,high,"Fraction of the play position, 11 bits."
+00006bbb,data,eng_filter_coefs,,high,"18 words: 3 sections x (b0, a1, a2), left then right."
+00006bcd,data,eng_filter_states,,high,"12 words: y1, y2 of each section, left then right."
+00006bd9,data,eng_mix_left,,high,"Working sample, left."
+00006bda,data,eng_mix_right,,high,"Working sample, right."
+00006bdb,data,link_rx_packet_table,,high,"3fc0, 3fe0: buffer to read, by 6ba2."
+00006bdd,data,link_tx_packet_table,,high,"3f80, 3fa0: buffer to fill, by 6ba1."
+00006bdf,data,link_credit_busy,,high,Re-entry guard of link_tx_send_credit.
+00006be0,data,link_credit_payload,,high,Payload of the status packet: free block count.
+00006bf0,data,link_rx_busy,,high,Re-entry guard of link_rx_handle_packet.
+00006bf1,data,link_rx_header_tmp,,high,4-word header before it is copied to the header ring.
+00006bfa,data,eng_out_buf_table,,high,"3f60, 3f70: output buffer to fill, by 6ba0."
+00006bfc,data,ibdma_saved_buf_ctrl,,high,BUF_CTRL value to restore after an SDRAM transfer.
+00006bfd,data,eng_cmd,,high,Copy of [b4] taken at phase 0.
+00006bfe,data,pad_cmd,,high,Copy of [bc] taken at phase 0.
+00006bff,data,eng_paused,,high,"Bit 10 of the command word: fade out, then stop reading."
+00006c00,data,eng_cue_flags,,medium,"5 words: cue start bits of the last command. Written, not read."
+00006c05,data,pad_trigger,,high,4 words: trigger bit of each pad.
+00006c09,data,pad_play,,high,4 words: play bit of each pad.
+00006c0d,data,pad_record,,high,4 words: record bit of each pad.
+00006c11,data,pad_loop,,high,4 words: loop bit of each pad.
+00006c15,data,pad_record_stage,,high,0: recording into the pad memory. 1: into the second buffer [da].
+00006c16,data,pad_record_index,,high,Pad being recorded.
+00006c17,data,pad_at_end,,high,4 words: pad has reached its end and is fading out.
+00006c1c,data,pad_pos,,high,4 longs: read or write position of each pad.
+00006c24,data,pad_end,,high,4 longs: end position of each pad.
+00006c2c,data,pad_recorded_words,,high,4 longs: words recorded so far.
+00006c34,data,eng_head_distance,,high,Long. Distance between play position and head A.
+00006c3a,data,eng_fade_active,,high,1 while the key-lock cross-fade is running.
+00006c3b,data,clk_timer_handle,,medium,CSL handle of TIMER0.
+00006cd6,data,link_tx_ptr_table,,high,"3f80, 3fa0: buffer to mark empty in link_tx_dma_isr."
+00006cd8,data,link_tx_dma_table,,high,"Pointers to the DMA 5 settings 7219, 7213."
+00006cda,data,link_rx_dma_table,,high,"Pointers to the DMA 4 settings 7225, 721f."
+00006cdc,data,audio_out_ptr_table,,high,"3f70, 3f60: buffer to send, by 6ba0."
+00006cde,data,audio_out_ptr,,high,Next slot to send.
+00006ce7,data,bpm_sample,,high,Input and output of bpm_highpass.
+00006ce8,data,bpm_filter_state,,high,2 words.
+00006cea,data,bpm_filter_coefs,,high,"3 words: 0x34e1, 0x1c84, 0xf2c2."
+00006ced,data,bpm_gaps,,high,300 words: distances between beats in envelope values.
+00006e19,data,bpm_gap_count,,high,Number of distances found.
+00006e1a,data,bpm_gap_timer,,high,Envelope values since the last beat.
+00006e1b,data,bpm_envelope_count,,high,"Stored envelope values, 1000 = ready for bpm_analyse."
+00006e1d,data,bpm_envelope,,high,"1000 words, one peak per 443 samples."
+00007205,data,bpm_sample_count,,high,Samples since the last stored peak.
+00007206,data,bpm_peak,,high,Running peak.
+00007207,data,dma_cfg_audio_a,,medium,"Unused DMA settings {priority, DMMCR 0x4141, DMSFC 0x2800, 3f60, DXR20, 1}: audio output by DMA was replaced by the interrupt."
+0000720d,data,dma_cfg_audio_b,,medium,"Same for 3f70, unused."
+00007213,data,dma_cfg_link_tx_a,,high,"DMA 5: priority 1, DMMCR 0x4141, DMSFC 0x6000 (McBSP1 transmit event), 3f80 to DXR11, 17 words."
+00007219,data,dma_cfg_link_tx_b,,high,DMA 5 from 3fa0.
+0000721f,data,dma_cfg_link_rx_a,,high,"DMA 4: priority 1, DMMCR 0x4045, DMSFC 0x5000 (McBSP1 receive event), DRR11 to 3fc0, 17 words."
+00007225,data,dma_cfg_link_rx_b,,high,DMA 4 to 3fe0.
+00007279,data,mcbsp0_cfg,,high,"McBSP0 (audio), SPCR1..PCR in hex: 2000 0000 00a0 80a0 00a0 80a0 1f03 103f 0 0 0e03; two 32-bit slots per frame, bit clock CLKS / 4, frame CLKS / 256."
+00007288,data,mcbsp1_cfg,,high,"McBSP1 (link), SPCR1..PCR in hex: 2000 0000 1040 0040 1040 0040 7f0e 310f 0 0 0f03; 17 x 16-bit frames back to back, clock = DSP clock / 15, master of clock and sync."
+00007297,data,h_dma3,,high,"CSL handle of DMA channel 3 (opened, unused)."
+00007298,data,h_dma4,,high,CSL handle of DMA channel 4 (link receive).
+00007299,data,h_dma5,,high,CSL handle of DMA channel 5 (link transmit).
+0000729a,data,h_mcbsp0,,high,CSL handle of McBSP0 (audio output).
+0000729b,data,h_mcbsp1,,high,CSL handle of McBSP1 (link).
+00007300,data,bios_system_page,,medium,"DSP/BIOS variables (page number in 7f): 7300 idle table, 7306 time function, 7308 dispatcher, 730a/730b priority masks, 730e lock, 7310 ready queues, 7330 PRD tick."
+0000735c,data,csl_data,,medium,"CSL data block (pointer in 7b): +9 DMA, +16 McBSP, +17 timer allocation masks, +78 DMA, +137 McBSP, +164 timer objects."
+00007440,data,log_buffer_1,,medium,64-word buffer of the LOG object at 6b6e.
+00007480,data,log_system_buffer,,medium,64-word buffer of LOG_system (object 6b68).
+000074c6,data,cue_bit_table,,high,"1, 2, 4, 8, 0x10: command bits of the cue buffers."
+000074cb,data,pad_bit_table,,high,"16 words 1..0x8000: trigger, play, record and loop bits of the four pads."
+0000754a,data,sys_trace_buffer,,high,512-word SYS_putchar buffer.
+0000778c,data,stack,,high,"256-word stack, filled with 0xbeef at start."
+00007900,data,rtdx_buffer,,medium,RTDX message queue.
+00007a10,data,heap,,high,"1024-word heap segment, unused."
+00007f80,data,interrupt_vectors,,high,"32 vectors: 0 = _c_int00, 15 = RTDX trap, 19 = timer, 21 = McBSP0 transmit, 28 = DMA 4, 29 = DMA 5; the others loop."

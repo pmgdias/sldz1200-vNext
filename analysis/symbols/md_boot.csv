@@ -1,0 +1,258 @@
+address,kind,name,prototype,confidence,comment
+00000004,func,vec_undef,void vec_undef(void),high,"Exception vector 04, undefined instruction: branch to 000056b0, which just skips the instruction"
+00000008,func,vec_swi,void vec_swi(void),high,"Exception vector 08, SWI: branch to 000056a0"
+0000000c,func,vec_pabort,void vec_pabort(void),high,"Exception vector 0C, prefetch abort: branch to 000056b4 (retries the instruction)"
+00000010,func,vec_dabort,void vec_dabort(void),high,"Exception vector 10, data abort: branch to 000056ac (retries the instruction)"
+00000014,func,vec_reserved,void vec_reserved(void),high,Exception vector 14 (reserved): endless loop
+00000018,func,vec_irq,void vec_irq(void),high,"Exception vector 18, IRQ: branch to 00005664"
+0000001c,func,vec_fiq,void vec_fiq(void),high,"Exception vector 1C, FIQ: branch to 0000569c (returns at once)"
+00000020,func,irq_slot_none,void irq_slot_none(void),high,"Base of the interrupt entry table (30530/30532 = 00000020): entry for 'no interrupt pending', endless loop. The entry for priority slot n is at 24 + 4n"
+00000024,func,irq_slot00_uart1,void irq_slot00_uart1(void),high,Priority slot 0. 0000553c puts INT13 (UART1) here; branch to the empty handler 000053b0. INT13 is never enabled
+00000028,func,irq_slot01_uart0,void irq_slot01_uart0(void),high,"Priority slot 1. 0000553c puts INT12 (UART0, link to SC) here; branch to 000053a4"
+0000002c,func,irq_slot02,void irq_slot02(void),high,"Priority slot 2 (INT2 in the default order), unused: branch to the empty handler 000056b8"
+00000030,func,irq_slot03,void irq_slot03(void),high,"Priority slot 3 (INT3 in the default order), unused: branch to the empty handler 000056b8"
+00000034,func,irq_slot04,void irq_slot04(void),high,"Priority slot 4 (INT4 in the default order), unused: branch to the empty handler 000056b8"
+00000038,func,irq_slot05,void irq_slot05(void),high,"Priority slot 5 (INT5 in the default order), unused: branch to the empty handler 000056b8"
+0000003c,func,irq_slot06,void irq_slot06(void),high,"Priority slot 6 (INT6 in the default order), unused: branch to the empty handler 000056b8"
+00000040,func,irq_slot07,void irq_slot07(void),high,"Priority slot 7 (INT7 in the default order), unused: branch to the empty handler 000056b8"
+00000044,func,irq_slot08,void irq_slot08(void),high,"Priority slot 8 (INT8 in the default order), unused: branch to the empty handler 000056b8"
+00000048,func,irq_slot09,void irq_slot09(void),high,"Priority slot 9 (INT9 in the default order), unused: branch to the empty handler 000056b8"
+0000004c,func,irq_slot10,void irq_slot10(void),high,"Priority slot 10 (INT10 in the default order), unused: branch to the empty handler 000056b8"
+00000050,func,irq_slot11,void irq_slot11(void),high,"Priority slot 11 (INT11 in the default order), unused: branch to the empty handler 000056b8"
+00000054,func,irq_slot12_timer0,void irq_slot12_timer0(void),high,Priority slot 12. 0000553c swaps INT0 (timer 0) into this slot; branch to the tick handler 000056bc
+00000058,func,irq_slot13,void irq_slot13(void),high,"Priority slot 13 (INT1 after the swap in 0000553c), unused: branch to the empty handler 000056b8"
+0000005c,func,irq_slot14,void irq_slot14(void),high,"Priority slot 14 (INT14 in the default order), unused: branch to the empty handler 000056b8"
+00000060,func,irq_slot15,void irq_slot15(void),high,"Priority slot 15 (INT15 in the default order), unused: branch to the empty handler 000056b8"
+00000064,func,irq_slot16,void irq_slot16(void),high,"Priority slot 16 (INT16 in the default order), unused: branch to the empty handler 000056b8"
+00000068,func,irq_slot17,void irq_slot17(void),high,"Priority slot 17 (INT17 in the default order), unused: branch to the empty handler 000056b8"
+0000006c,func,irq_slot18,void irq_slot18(void),high,"Priority slot 18 (INT18 in the default order), unused: branch to the empty handler 000056b8"
+00000070,func,irq_slot19,void irq_slot19(void),high,"Priority slot 19 (INT19 in the default order), unused: branch to the empty handler 000056b8"
+00000074,func,irq_slot20,void irq_slot20(void),high,"Priority slot 20 (INT20 in the default order), unused: branch to the empty handler 000056b8"
+00000078,func,irq_slot21,void irq_slot21(void),high,"Priority slot 21 (INT21 in the default order), unused: branch to the empty handler 000056b8"
+0000007c,func,irq_slot22,void irq_slot22(void),high,"Priority slot 22 (INT22 in the default order), unused: branch to the empty handler 000056b8"
+00000080,func,irq_slot23,void irq_slot23(void),high,"Priority slot 23 (INT23 in the default order), unused: branch to the empty handler 000056b8"
+00000084,func,irq_slot24,void irq_slot24(void),high,"Priority slot 24 (INT24 in the default order), unused: branch to the empty handler 000056b8"
+00000088,func,irq_slot25,void irq_slot25(void),high,"Priority slot 25 (INT25 in the default order), unused: branch to the empty handler 000056b8"
+0000008c,func,irq_slot26,void irq_slot26(void),high,"Priority slot 26 (INT26 in the default order), unused: branch to the empty handler 000056b8"
+00000090,func,irq_slot27,void irq_slot27(void),high,"Priority slot 27 (INT27 in the default order), unused: branch to the empty handler 000056b8"
+00000094,func,swi_vec0,,high,"SWI jump table, SWI 0: branch to 000002d4 (IRQ on)"
+00000098,func,swi_vec1,,high,"SWI jump table, SWI 1: branch to 000002e4 (IRQ off)"
+0000009c,func,swi_vec2,,high,"SWI jump table, SWI 2: branch to 000002f4 (FIQ on)"
+000000a0,func,swi_vec3,,high,"SWI jump table, SWI 3: branch to 00000304 (FIQ off)"
+000000a4,func,swi_vec4,,high,"SWI jump table, SWI 4: branch to 00000314 (start the application)"
+000000a8,func,swi_vec5,,high,"SWI jump table, SWI 5: branch to 00000350 (start the program in RAM)"
+000000ac,func,uart0_rx_isr,void uart0_rx_isr(void),high,"UART0 receive interrupt (INT12): acknowledges bit 12 of 30504, then empties the FIFO while SR bit 2 is set. DTRR bits 10:8 = error: the UART registers are saved at 010b74e4-010b74ec and the FIFO is reset. Bytes with DTRR bit 12 (valid) go to the ring"
+000001bc,func,boot_clear_sdram,void boot_clear_sdram(void),high,Zeroes the 8 MiB of SDRAM with 0x40000 block writes of 32 bytes (309a4 = 2). It runs after boot_auto_init and therefore also wipes the .cinit values at 010b7d08-010b814d (no effect in practice)
+000002a8,func,boot_hang_2a8,void boot_hang_2a8(void),high,Endless loop in front of the SWI dispatcher; nothing refers to it
+000002ac,func,swi_dispatch,void swi_dispatch(void),high,"Reads the SWI instruction at (return address - 4), takes its low 8 bits as the number and jumps to 94 + 4n. There is no range check; only 0-5 exist"
+000002d0,data,swi_table_address,,high,"Literal 00000094, base of the SWI jump table"
+000002d4,code,swi0_irq_on,void swi0_irq_on(void),high,"SWI 0: clears the I bit in the saved status register, the caller continues with IRQ enabled"
+000002e4,code,swi1_irq_off,void swi1_irq_off(void),high,"SWI 1: sets the I bit in the saved status register, the caller continues with IRQ masked. Used around ring buffer access and flash command sequences"
+000002f4,code,swi2_fiq_on,void swi2_fiq_on(void),high,SWI 2: clears the F bit in the saved status register. Never issued
+00000300,func,swi2_fiq_on_ret,,high,Not a function: the return instruction of swi2_fiq_on (000002f4). Merge
+00000304,func,swi3_fiq_off,void swi3_fiq_off(void),high,SWI 3: sets the F bit in the saved status register. Never issued
+00000314,func,swi4_start_application,void swi4_start_application(void),high,"SWI 4: restores the default interrupt priorities (30540 = 0100, 3054c = 0D0C) and jumps to 00110000 without looking at what is there. Never returns. The application starts in supervisor mode with IRQ and FIQ masked (CPSR D3, checked by emulation)"
+00000340,data,swi4_target,,high,Literal 00110000: entry address of the application
+00000350,func,swi5_start_ram_program,void swi5_start_ram_program(void),high,"SWI 5: jumps to 00900000 (supervisor mode, IRQ and FIQ masked). Used only for the jig program DZ12MDFL.DAT. Never returns"
+00000364,data,swi5_target,,high,Literal 00900000: entry address of the jig program
+00000368,func,sd_card_identify,int sd_card_identify(void *ctx),high,"Card start-up: clock /128, 100 ms, CMD0, CMD55 with RCA 0; no answer marks the card as MMC. Then ACMD41 (MMC: CMD1), CMD2, CMD3, clock /2. Returns 0 or a driver code 0x64-0x12D (also in ctx+10). No CMD8 and no HCS bit, so SDHC cards fail"
+00000500,func,sd_acmd41_wait_ready,int sd_acmd41_wait_ready(void *ctx),high,"ACMD41 with 00100000 (MMC: CMD1 with 00FFC000) up to 400 times, 10 ms apart, until OCR bit 31. Returns 0, 0x66 if OCR bits 23:15 are not all set, 0x64 on no answer, 0x12D if never ready (about 4.8 s)"
+0000067c,func,sd_cmd2_cmd3_get_rca,int sd_cmd2_cmd3_get_rca(void *ctx),high,"CMD2 (result ignored) and CMD3. An SD card supplies its address (stored by 00001d7c), an MMC is given slot + 1"
+0000072c,func,sd_cmd9_cmd10_read_reg,"int sd_cmd9_cmd10_read_reg(void *ctx, int cmd, ushort *out)",high,"Reads CSD (cmd 9) or CID (cmd 10) in stand-by state. Copies 16 halfwords, of which the first 8 are the response (halfword n = register bits 16n+23:16n+8). For the CSD also stores two erase-size values at MMC bit positions (010b818c, 010b8194), which nothing reads"
+00000944,func,sd_cmd16_set_block_len,"int sd_cmd16_set_block_len(void *ctx, int len)",high,CMD16 in transfer state; always called with 512
+000009b0,func,sd_acmd6_set_bus_width,"int sd_acmd6_set_bus_width(void *ctx, int width)",high,"ACMD6: 0 = 1 bit, 2 = 4 bit (then also clears OPTION bit 15). The boot loader only passes 0, so it reads the card over one data line. If CMD55 fails the function still returns 0"
+00000a6c,func,sd_acmd13_sd_status,"int sd_acmd13_sd_status(void *ctx, char *buf64)",high,"ACMD13: reads the 64-byte SD Status and copies bit 5 of byte 0x1F to card flag 0x20 (secured mode is byte 0 bit 5 in the SD specification, so probably a slip). If CMD55 fails it still returns 0"
+00000b90,func,sd_acmd51_send_scr,"int sd_acmd51_send_scr(void *ctx, char *buf8)",high,ACMD51: reads the 8-byte SCR. If CMD55 fails it still returns 0
+00000c58,func,sd_cmd13_send_status,int sd_cmd13_send_status(void *ctx),high,"CMD13; 00001ae8 stores the card state in ctx+20. After identification every command is preceded by it, so each sector read is CMD13 + CMD18"
+00000cf4,func,sd_set_card_state,"int sd_set_card_state(void *ctx, int state)",high,"Brings the card to state 3 (stand-by, CMD7 with address 0) or 4 (transfer, CMD7 with the RCA). From any other state it polls CMD13 up to 1000 times, one 2 ms tick apart, and returns 300 on time-out"
+00000ea4,func,sd_cmd17_read_single,"int sd_cmd17_read_single(void *ctx, void *buf, int lba)",high,"CMD17, one block. Not used"
+00000f74,func,sd_cmd18_read_multi,"int sd_cmd18_read_multi(void *ctx, void *buf, int lba, int count)",high,"CMD18 at byte address lba x 512 with the hardware block counter (automatic stop), data copied by the CPU. On a data error it stops the transfer and returns the code; there are no retries. The boot loader always reads one block at a time"
+000010d4,func,sd_cmd24_write_single,"int sd_cmd24_write_single(void *ctx, void *buf, int lba)",high,"CMD24, one block; 0x6F if the write-protect flag is set. Not used"
+000011cc,func,sd_cmd25_write_multi,"int sd_cmd25_write_multi(void *ctx, void *buf, int lba, int count)",high,"CMD25; 0x6F if the write-protect flag is set. Only reachable with sd_request op 4, which nothing issues: the boot loader never writes to the card"
+00001360,func,sd_erase_blocks,"int sd_erase_blocks(void *ctx, int first, int last, int untag)",high,"CMD32 first, CMD33 last, CMD34 if untag is not 0, CMD38. Not used"
+00001510,func,sd_cmd55_app_cmd,"int sd_cmd55_app_cmd(void *ctx, int rca)",high,"CMD55, up to 3 tries until the card reports APP_CMD. Returns 0, 0x67 (no answer) or 0x6C. A valid answer also turns card type MMC back into SD"
+00001648,func,sd_clock_on,void sd_clock_on(void),high,Sets bit 8 of 05100048. Not used (sd_send_cmd does it itself)
+0000165c,func,sd_clock_off,void sd_clock_off(void),high,"Clears bit 8 of 05100048, short wait, clears it again if it still reads 1"
+000016c8,func,sd_set_clock,void sd_set_clock(int divider),high,"Clock off, then writes the divider code: 0x20 (/128) for identification, 0 (/2) afterwards. The card's TRAN_SPEED is not looked at"
+000016f0,func,sd_send_cmd,int sd_send_cmd(void *ctx),high,"Sends the command in ctx (+2A code with bit 6 = ACMD, +24 argument, +28 block count): clock on, status and masks reset, block counter for CMD18/CMD25, response wait, card status check. Returns 0 or an error code; 0xD1 for a command it does not know. A missing answer to CMD7 with address 0 is accepted"
+00001900,func,sd_wait_response,"int sd_wait_response(void *ctx, int type)",high,"Polls the host status up to 32768 times, then copies 2 response halfwords to ctx (8 for type 2). Returns 0, 0xD1 (index error), 0xD0 (CRC), 0x67 (end bit error or no answer)"
+00001ae8,func,sd_check_r1,int sd_check_r1(void *ctx),high,"Splits the card status: ctx+1E = ready bit 8, ctx+20 = state (bits 12:9), ctx+22 = error bits; APP_CMD goes to card flag 8. Error bits 31..13 become codes 0xC8..0xDA. Slip: bit 23 (CRC error) is tested with the constant 0xD0, so it ends up as 0x67"
+00001d7c,func,sd_check_r6,int sd_check_r6(void *ctx),high,"Handles the answer to CMD3 of an SD card: stores the RCA at 010b8192 and checks the three error bits (0xD4, 0xD1, 0xD0)"
+00001eb0,func,sd_get_response_type,int sd_get_response_type(int cmd),high,"Response type of a command (0 none, 1 = R1/R6, 2 = 136 bit, 3 = OCR, 5 = R5, -1 unknown) and, for data commands, the block length written to 0510004c: 512, 64 (ACMD13), 8 (ACMD51, ACMD44), 4 (ACMD22), 16 (CMD26/27). The table includes the CPRM commands ACMD43-49, which are never sent here"
+00002094,func,sd_read_data_block,"int sd_read_data_block(void *buf, int bytes)",high,"Waits for RXRDY (status 1 bit 8), up to 20000 polls one tick apart (40 s), then copies the block. Returns 0, 0x69 CRC, 0x68 end bit or time-out, 0x64 FIFO or access error"
+0000218c,func,sd_write_data_block,"int sd_write_data_block(void *buf, int bytes)",high,Same for writing with TXRQ (status 1 bit 9); time-out code 0x67. Unused path
+00002284,func,sd_wait_read_end,int sd_wait_read_end(void),high,"Waits for data end (status 0 bit 2), up to 1000 polls one tick apart (2 s). Returns 0 or 0x6A"
+000022f8,func,sd_wait_write_end,int sd_wait_write_end(void),high,"Waits for data end after a write and checks the error bits, up to 20000 ticks. Unused path"
+000023d8,func,sd_copy_fifo,"void sd_copy_fifo(void *buf, int bytes, int write)",high,Copies halfwords between the data port 05100060 and memory; write = 0 reads. An odd last byte is handled
+000024c4,func,sd_poll_card_detect,int sd_poll_card_detect(int slot),high,"Updates the card flags from host status 0: bit 5 card present -> flag bit 31, bit 7 clear -> write-protect flag 4. Returns 1 if a card is present. Not used"
+000025d8,func,fat_read_sector,"int fat_read_sector(int lba, void *buf)",high,"Reads one 512-byte sector through sd_request op 3. Returns 0 or -1. Every caller ignores the result, so a read error silently leaves the previous buffer contents in place"
+00002634,func,fat_cluster_to_lba,int fat_cluster_to_lba(int cluster),high,(cluster - 2) x sectors per cluster + first data sector
+00002668,func,fat_read_cluster,"void fat_read_cluster(int cluster, void *buf)",high,Reads a whole cluster. Not used
+000026f0,func,fat_read_bpb,int fat_read_bpb(void),high,"Takes the start of partition 1 from the MBR (offset 1C6) and reads its boot sector. Requires 512 bytes/sector, 2 FATs, at most 512 root entries, FAT size <= 0x1800 (compared in sectors, meant for the 0x1800-byte buffer) and 'FAT12   ' at offset 36 followed by a zero byte. Otherwise copies fat_volume_default and returns -1. Reserved sectors are assumed to be 1, not read"
+00002878,func,fat_load_fat,void fat_load_fat(void),high,"Reads the first FAT, starting at partition start + 1, to 00f00024"
+000028fc,func,fat_load_root_dir,void fat_load_root_dir(void),high,"Reads the root directory to 00f01824, one sector too early: the first 16 entries come from the last sector of FAT 2, and the last 16 real entries (496-511) are missed. The start of the data area is still calculated correctly"
+000029a0,func,fat_find_root_entry,int fat_find_root_entry(char *name),high,"Turns NAME.EXT into the 11-character form and searches the root directory (first match, case-sensitive, attributes not looked at). Returns the index, the number of root entries if not found, or 0xFFFF if the name has no dot"
+00002b18,func,fat_cluster_is_valid,int fat_cluster_is_valid(int cluster),high,1 for cluster numbers 2 to 0xFF6
+00002b60,func,fat_next_cluster,int fat_next_cluster(int cluster),high,"Next cluster from the 12-bit FAT in memory, -1 for an invalid cluster"
+00002c04,func,fat_mount,int fat_mount(void),high,"Starts the card (sd_request op 0) and loads boot sector, FAT and root directory. Returns 0, -1 card error, -2 not an accepted FAT12 volume"
+00002c60,func,fat_open,void * fat_open(char *name),high,"Finds a file in the root directory, fills the only file record at 00f05824 and reads its first sector. Returns the record, or 0 if the file is missing or its start cluster is invalid (empty file)"
+00002da0,func,fat_read,"int fat_read(void *buf, int bytes, void *file)",high,"Reads up to bytes, limited by the file size; returns the count, 0 at the end of the file. Only 0xFFF counts as end of chain (then 0 is returned although data was copied). Sector read errors are ignored"
+00002fac,func,fat_getc,int fat_getc(void *file),high,"Reads one byte, -1 at the end. Not used"
+000030e0,func,fat_eof,int fat_eof(void *file),high,1 if position equals size. Not used
+00003114,func,fat_close,int fat_close(void *file),high,Clears the file record
+00003140,func,sd_test_load_wav,int sd_test_load_wav(void),high,"Left-over test: loads up to 0x1AEAA0 bytes of SDADTEST.WAV (10 s of 44.1 kHz stereo, 16 bit) to 00f05a38. Not called"
+00003264,func,sd_slot_init,int sd_slot_init(int slot),high,Host reset and card identification (two tries) with a second context array at 010b8150. Returns 1 on success. Not used
+000032f4,func,sd_read_card_info,"int sd_read_card_info(void *info, void *ctx)",high,"Reads CID and CSD, sets block length 512, reads SCR and SD Status, works out capacity and geometry. Returns 1 on success; fat_mount does not look at the result"
+000035e4,func,sd_read_scr_and_status,"int sd_read_scr_and_status(void *info, void *ctx, ushort *buf)",high,"Reads the SCR (bus widths, security version 1 or 2 -> flag 0x10), forces 1-bit mode and reads SD Status: card type 0 = normal, 1 = ROM card, others are rejected with 0x6E. Returns 1 on success"
+000037b0,func,sd_calc_geometry,"int sd_calc_geometry(void *info, ushort *csd)",high,"Capacity in 512-byte sectors from a version 1 CSD, then heads, sectors per track and partition class from sd_chs_table. Returns 0 for cards of 0x400000 sectors (2 GiB) or more"
+000039fc,func,link_rx_fifo_reset,void link_rx_fifo_reset(void),high,Sets bit 15 of the UART0 receive FIFO register and waits until it reads 0
+00003a30,func,link_tx_fifo_reset,void link_tx_fifo_reset(void),high,Sets bit 15 of the UART0 transmit FIFO register and waits until it reads 0
+00003a6c,func,link_uart_init,void link_uart_init(void),high,"UART0 set-up: module clock on, FIFOs cleared, divider 54 MHz / 4.5 MHz - 1 = 11 (281250 baud with 16x sampling), MSR = AC00, receive trigger 0x300, INT12 enabled. Same settings as md_app 00931818"
+00003b1c,func,link_reset,void link_reset(void),high,"Clears ring and FIFOs with INT12 masked, then enables it again. Not used"
+00003b60,func,link_stop,void link_stop(void),high,Like link_reset but leaves INT12 disabled. Not used
+00003b94,func,link_ring_clear,void link_ring_clear(void),high,"Zeroes write index, read index and count of the receive ring"
+00003bb8,func,link_getc,int link_getc(void),high,Takes one byte from the receive ring with IRQ masked (SWI 1 / SWI 0); -1 when empty
+00003c24,func,link_rx_push,int link_rx_push(int c),high,Appends a byte to the 4096-byte receive ring; -1 when full (byte dropped)
+00003c84,func,link_recv_packet,"int link_recv_packet(char **data, ushort *len)",high,"Packet decoder, runs until the ring is empty. Returns 1 with pointer and length when a packet is complete, else 0. A byte >= 0x80 always starts a new packet. No checksum and no limit on the announced length (buffer 2056 bytes, header allows 14335)"
+00003ea4,func,link_putc,int link_putc(int c),high,"Waits until the UART0 transmit FIFO holds fewer than 32 bytes (up to 4096 polls) and writes one byte. On time-out the byte is dropped, 010b7cfc is incremented and -1 returned; the caller ignores that"
+00003f30,func,link_send_packet,"int link_send_packet(char *buf, int len)",high,"Sends up to 2048 bytes: header 80 n or 90 n_lo n_hi (n = number of 7-bit groups), then the data as 7-bit groups, least significant bits first. Example: the one-byte message 0A is 80 02 0A 00. Returns 0 or -1 if too long"
+00004188,func,sld_unpack_slide4,"uint sld_unpack_slide4(void *src, void *dst)",high,"LZSS decoder for SLIDE4: 4096-byte window starting at FEE and filled with 0, 12-bit position, 4-bit length + 3. src points at file offset 7; src[1..3] = output size, big-endian. Returns the size"
+00004414,func,sld_unpack_slide8,"uint sld_unpack_slide8(void *src, void *dst)",high,"LZSS decoder for SLIDE8: 8192-byte window starting at 1FF6, 13-bit position, 3-bit length + 3; otherwise like 00004188"
+000046a0,func,sld_unpack,"uint sld_unpack(void *src, void *dst)",high,"Checks for 'SLIDE' and calls the decoder for type byte '4' or '8'. Returns the unpacked size, 0 without the header, and an uninitialised value for any other type byte"
+00004760,func,sd_delay_20us,void sd_delay_20us(int n),high,"Waits n / 98 + 1 timer ticks of 2 ms. The argument counts steps of about 20 us minus 1 (4999 = 100 ms, 499 = 10 ms, inferred from 00005708); small values still take up to one full tick"
+000047b0,func,sd_stub_47b0,void sd_stub_47b0(void),high,Empty function called between the two 1 s waits after the SD reset
+000047b4,func,sd_request,int sd_request(void *req),high,"SD driver entry. req = {u16 op; u32 lba (+4); u16 count (+8); void *buf (+C)}. op 0 = reset host and start card, 3 = read, 4 = write, 0xC = capacity in bytes, 0xD = ready test. Returns 0 or a second set of error codes (table in the notes)"
+00004bbc,func,sd_get_capacity,uint sd_get_capacity(void),high,Capacity in bytes through sd_request op 0xC (32 bit); 1 if the media flag is set. Not used
+00004bfc,func,sd_flag_set,void sd_flag_set(int which),high,"which 1: 010b814d = 1 (media changed, next read starts the card again), 2: 010b814c = 1. Not used"
+00004c44,func,sd_flag_clear,void sd_flag_clear(int which),high,Clears the same flags; sd_request calls it with 1 after starting the card
+00004c8c,func,sd_flag_get,int sd_flag_get(int which),high,Returns the same flags as 0 or 1. Not used
+00004ce8,func,sd_unk_test_10b81e8,int sd_unk_test_10b81e8(void),low,Returns 1 if 010b81e8 equals 80000000. Nothing calls it and nothing writes that variable; probably a card-inserted test from the driver library
+00004d30,func,flash_reset,void flash_reset(void *base),high,Writes F0 (read/reset command) with IRQ masked. Only called after a complete programming run
+00004d58,func,flash_wait_toggle,void flash_wait_toggle(void *addr),high,"Reads the address twice until both values agree (DQ6 toggle test). No time limit, no DQ5 error test, no comparison with the wanted data: a sector that never finishes hangs here (emulated)"
+00004d90,func,flash_program_word,"void flash_program_word(void *base, uint offset, void *src)",high,"Programs one 16-bit word: AA at AAAA, 55 at 5554, A0 at AAAA, data (byte offsets, IRQ masked), then flash_wait_toggle. Words equal to FFFF are skipped"
+00004e3c,func,flash_erase_sector,"void flash_erase_sector(void *base, uint offset)",high,"Sector erase: AA, 55, 80, AA, 55, then 30 at the sector address (IRQ masked), then flash_wait_toggle"
+00004ee8,func,flash_identify,int flash_identify(void *base),high,"Autoselect (AA, 55, 90), reads maker at offset 0 and device at offset 2, returns the index in flash_devices or -1. No reset command follows, so an unknown chip stays in autoselect mode until power-off"
+00004fd0,func,flash_write_image,"uint flash_write_image(void *base, uint offset, void *src, uint size)",high,"Erases every sector from offset to offset + size - 1 and programs the data; no verify. offset must be the start of a sector. Sends message 06 per sector, per 16 KiB and once after each phase. Returns size, or 0 for an unknown chip or a range that does not fit"
+00005250,func,boot_hang_5250,void boot_hang_5250(int code),high,Stores its argument on the stack and loops for ever (fatal error stub). Not used
+0000525c,func,update_send_progress,"void update_send_progress(int led, int on)",high,Sends message 06 (progress). The arguments (34h or 3Ch and an on/off value) are ignored here; the same call in sc_boot (00001c00) drives a panel LED
+00005288,func,boot_main,void boot_main(void),high,"Main program: clear SDRAM, interrupts and tick, UART0, jig check, hello from SC, start or update question; then serve SC's file, load MD's file, unpack, write flash, report 07 or 08 and loop for ever. Time-out or 09 -> SWI 4. The result of update_send_sc_file is ignored"
+000053a4,code,irq_uart0,void irq_uart0(void),high,"Interrupt entry for UART0, calls uart0_rx_isr"
+000053b0,code,irq_uart1_stub,void irq_uart1_stub(void),high,Empty interrupt entry for UART1
+000053b4,func,update_send_result,void update_send_result(int ok),high,Sends message 07 (MD flash written) or 08 (failed)
+000053f4,func,jig_is_requested,int jig_is_requested(void),high,"1 if GPIO4 or GPIO5 reads low (30588 bits 5:4 not both 1), else 0"
+0000541c,func,jig_load_program,int jig_load_program(void),high,"Pulses GPIO17 (reset of the SD host MN5772: 100 ms low, then 2 s wait), mounts the card and loads all of DZ12MDFL.DAT to 00900000 without any size limit. Returns 1 if every byte was read; boot_main then issues SWI 5. On failure the normal start-up continues about 2.6 s later than usual"
+000054c0,data,jig_name_dat,,high,String DZ12MDFL.DAT
+000054dc,func,clk_get_arm_mhz,int clk_get_arm_mhz(void),high,Returns 54: the clock in MHz used for the timer prescaler and the UART divider
+000054e4,func,tick_get,uint tick_get(void),high,Returns the tick counter 010b81fc (2 ms per tick)
+000054f0,func,delay_ms,void delay_ms(uint ms),high,"Busy-waits until the tick counter is above start + ms / 2, i.e. ms rounded up to the next tick (in a polling loop delay_ms(8) takes 10 ms and delay_ms(2) takes 4 ms)"
+0000553c,func,irq_timer_init,void irq_timer_init(void),high,"Interrupt controller: acknowledge and disable all, entry table at 20, slots 0/1 = INT13/INT12 and 12/13 = INT0/INT1 (30540 = 0C0D, 3054c = 0100). Timer 0: 54 MHz / 54 / 2000 = one interrupt every 2 ms"
+00005664,code,irq_handler,void irq_handler(void),high,"IRQ entry: saves r0-r4, r12, lr, reads the entry address from 3050c/3050e and calls it through IND_CALL. No nesting"
+0000569c,code,fiq_handler_stub,void fiq_handler_stub(void),high,"FIQ entry: returns at once (subs pc,lr,#4)"
+000056a0,code,swi_handler,void swi_handler(void),high,"SWI entry: pushes the return address, calls swi_dispatch, returns with the status register restored"
+000056ac,code,dabort_handler,void dabort_handler(void),high,"Data abort: returns to the failing instruction (subs pc,lr,#8), i.e. repeats it for ever"
+000056b0,code,undef_handler,void undef_handler(void),high,"Undefined instruction: returns behind it, i.e. ignores it"
+000056b4,code,pabort_handler,void pabort_handler(void),high,"Prefetch abort: returns to the failing instruction, i.e. repeats it for ever"
+000056b8,code,irq_stub,void irq_stub(void),high,Empty handler of all unused interrupts. It does not acknowledge anything
+000056bc,code,timer0_isr,void timer0_isr(void),high,Timer 0 interrupt (INT0): acknowledges bit 0 of 30504 and increments the tick counter
+00005708,func,sd_host_power_cycle,void sd_host_power_cycle(void),high,"GPIO17 low, 100 ms, high, 1 s, written with sd_delay_20us(4999) and (49999). Not used: 0000541c and 001003f4 do the same with delay_ms"
+00005738,func,sd_host_reset,void sd_host_reset(void),high,"Soft reset of the SD host (051001c0 = 0, then 7) and register defaults: clock divider 0x20, block length 512, OPTION 80EA (1-bit bus), all interrupts masked, decryption unit masked"
+000058d4,func,memcpy,"void * memcpy(void *dst, void *src, uint n)",high,behaviour confirmed by emulation (rtsid.py)
+00005930,func,memcpy_frag_4,,high,"Not a function: jump-table case of memcpy, copies one remaining word (was caseD_4). Merge into 000058d4"
+00005940,func,memcpy_frag_8,,high,"Not a function: jump-table case of memcpy, copies two remaining words (was caseD_8). Merge into 000058d4"
+00005950,func,memcpy_frag_12,,high,"Not a function: jump-table case of memcpy, copies three remaining words, then dispatches the 1-3 byte tail (was caseD_c). Merge into 000058d4"
+00005974,func,memcpy_frag_tail2,,high,Not a function: memcpy tail for 2 remaining bytes. Merge into 000058d4
+00005980,func,memcpy_frag_tail3,,high,Not a function: memcpy tail for 3 remaining bytes (padded with a nop to its 16-byte slot). Merge into 000058d4
+00005a54,func,I_DIV,"longlong I_DIV(int num, int den)",high,"TI RTS I$DIV: remainder in r0, quotient in r1; behaviour confirmed by emulation (rtsid.py)"
+00005b44,func,U_DIV,"ulonglong U_DIV(uint num, uint den)",high,"TI RTS U$DIV: remainder in r0, quotient in r1; behaviour confirmed by emulation (rtsid.py)"
+00005c18,func,memset,"void * memset(void *dst, int c, uint n)",high,behaviour confirmed by emulation (rtsid.py)
+00005cb0,func,strncmp,"int strncmp(char *a, char *b, uint n)",high,behaviour confirmed by emulation (rtsid.py)
+00005cec,func,strcpy,"char * strcpy(char *dst, char *src)",high,behaviour confirmed by emulation (rtsid.py)
+00005d18,func,strchr,"char * strchr(char *s, int c)",high,behaviour confirmed by emulation (rtsid.py)
+00005d3c,func,strcmp,"int strcmp(char *a, char *b)",high,behaviour confirmed by emulation (rtsid.py)
+00005d60,func,IND_CALL,,high,TI RTS IND$CALL: calls the function whose address is in r4 (ARM or Thumb); used by irq_handler only
+00005d80,data,sd_fmt_strings,,high,"Strings QUICK, NORMAL, 'NO NAME    ', FAT12, FAT16, FAT32 of a card formatting function that is not linked in. No reference"
+00005dcc,data,sd_fmt_size_table,,medium,"Left-over formatting table, 11 rows of 16 bytes: {u32 sectors below, u16 sectors per cluster, u16 boundary unit, u32 partition type, u32 start of data area (last name inferred)}. Partition type 1 (FAT12) below 0x20000 sectors (64 MiB), 6 (FAT16) above. No reference"
+00005e7c,data,sd_chs_table,,high,"Not code (Ghidra made a function here): 12 rows {u32 sectors below, u16 heads, u16 sectors per track, u32 class: 3 = FAT12 size, 4 = FAT16 size}, used by sd_calc_geometry"
+00005f0c,data,sd_fmt_boot_sector,,high,"Left-over 512-byte boot sector template (EB 00 90, blank OEM name, 1 reserved sector, 2 FATs, 512 root entries, boot code all zero, 55AA). Shows the layout the FAT reader expects. No reference"
+00006000,data,sd_fmt_boot_sector_mid,,high,Not code: middle of the boot sector template at 00005f0c. Ghidra made a function here because the sector table contains the number 00006000
+0000610c,data,flash_sectors_top,,high,"35 pairs {u32 offset, u32 size} for a top-boot 2 MiB flash: 31 x 64K, 32K, 8K, 8K, 16K"
+00006224,data,flash_sectors_bottom,,high,"35 pairs {u32 offset, u32 size} for a bottom-boot 2 MiB flash: 16K, 8K, 8K, 32K, 31 x 64K"
+0000633c,data,flash_devices,,high,"3 rows of 32 bytes {u16 maker, u16 device, u16 sectors, u16 0, u32 sector table, char name[16], u32 0}: MBM29LV160T 0004/22C4, MBM29LV160B 0004/2249, MX29LV160B 00C2/2249"
+0000639c,data,fat_volume_default,,high,"Default volume record copied to 00f00000 when the boot sector is refused. Its values do not fit the record layout (older layout without the partition start); harmless, because the mount has failed"
+000063c0,data,fat_file_empty,,high,"20 zero bytes, copied over the file record by fat_open (not found) and fat_close"
+000063d4,data,update_magic_slide,,high,String SLIDE for update_unpack_md_image
+000063dc,data,sld_magic,,high,String SLIDE for sld_unpack
+00100000,func,_c_int00,,high,"Reset entry of the boot loader: supervisor mode with IRQ and FIQ masked, stacks, bus, clocks, GPIO and SDRAM, clear RAM, .cinit, copy code to internal RAM, boot_main"
+00100044,func,boot_hang_100044,void boot_hang_100044(void),high,Endless loop reached if boot_main ever returned
+0010004c,func,boot_clear_ram,void boot_clear_ram(void),high,Zeroes internal RAM 00000004-00007FFF
+00100078,func,boot_auto_init,void boot_auto_init(void),high,"TI auto-initialisation: walks the .cinit table at 00100c70 (length, address, data). Here only 6 small records for the packet decoder and the two SD flags"
+001000e8,func,boot_copy_ram_code,void boot_copy_ram_code(void),high,"Copies 0x63DE bytes from flash 00100cc0 to 00000004: vectors, code and constants"
+0010011c,func,boot_init_mode_stacks,void boot_init_mode_stacks(void),high,"512-byte stacks for undefined (top 6DF0), FIQ (6FF0), IRQ (71F0) and supervisor mode (73F0). Abort mode gets none"
+001001a0,func,boot_bus_init,void boot_bus_init(void),medium,"Writes 0020, 0010, 0010 to 30940, 30942, 30948 (bus controller, meaning unknown; md_app uses 0040, 0020, 0010)"
+001001d0,func,boot_gpio_init,void boot_gpio_init(void),high,"GPIO levels first (GPIO0 and GPIO17 low, all others high), then direction DFFE/7FFC (1 = input; outputs are GPIO 0, 13, 16, 17, 31), pin functions, then boot_sdram_init"
+001002c8,func,boot_sdram_init,void boot_sdram_init(void),high,"SDRAM start-up through 309a6: 1880, short wait, precharge (1882), two refreshes (1884), mode set (1881), normal operation (1800); refresh control 309a8 = B140"
+0010036c,func,update_wait_hello,int update_wait_hello(void),high,Waits for message 0A from SC: 500 polls 10 ms apart = 5.0 s (measured in the emulator). Echoes it and returns 1; 0 on time-out
+001003f4,func,update_check_files,int update_check_files(void),high,"Waits up to 2.0 s for 00 (update) or 09 (start application). For 00: resets the SD host, mounts the card, looks for DZ12MD.SLD, else DZ12MD.DAT, and DZ12SC.SLD, else DZ12SC.DAT, in the root directory and answers 02 (both found) or 01. Returns 1 only for 02"
+001005d8,func,update_send_sc_file,int update_send_sc_file(void),high,"Waits up to 2.0 s for 03, then answers every 04 + u32 block number with 03 + number + the next 512 file bytes. The number is only compared with the last one (same number = send again); it never seeks. Without a request for 2 s the last block is repeated, for ever. End of file: 05; file cannot be opened: 08. Returns 0 if 03 never came"
+001007f8,data,update_name_md_sld,,high,String DZ12MD.SLD
+00100804,func,update_load_md_file,int update_load_md_file(void),high,After 500 ms reads all of the MD file (name in 010b81f8) to 00900000 and counts the bytes in 010b81f0. No size limit: a file above 6 MiB overwrites the FAT buffers at 00f00000. Returns 0 only if the file cannot be opened
+001008f8,data,update_name_md_dat,,high,String DZ12MD.DAT
+00100904,data,update_name_sc_sld,,high,String DZ12SC.SLD
+00100910,data,update_name_sc_dat,,high,String DZ12SC.DAT
+0010091c,func,update_unpack_md_image,int update_unpack_md_image(void),high,If the image starts with 'SLIDE' (whatever the file extension) it is moved to 00b00000 and unpacked to 00900000; 010b81f0 becomes the unpacked size. boot_main ignores the return value
+001009e0,func,boot_clock_init,void boot_clock_init(void),high,"Chip-select timing, then the PLLs: bypass on, 30880/882/884 = 63/72/93, 2 ms by timer 3, wait for the three lock bits (up to 10000 polls), bypass off; module clocks 30894 = 7FA1, 30896 = 0010"
+00100c70,data,boot_cinit_table,,high,"TI .cinit records {u32 length, u32 address, data}, ends with length 0"
+00100cc0,data,boot_ram_image,,high,Load image (0x63DE bytes) of the code that runs at 00000004
+00900000,data,update_image,,high,"MD update file as loaded, later the unpacked image; also load and start address of DZ12MDFL.DAT"
+00910000,data,update_image_application,,high,Offset 0x10000 of the image: the first byte that is written to flash (at 00110000) for images above 64 KiB
+00b00000,data,update_packed_copy,,high,Copy of a packed image while it is unpacked to 00900000
+00f00000,data,fat_volume,,high,"Volume record (0x24 bytes), first field: OEM name, 8 characters + 0"
+00f0000c,data,fat_part_start,,high,"u32: first sector of partition 1 (from the MBR, not checked)"
+00f00010,data,fat_bytes_per_sector,,high,u16: must be 512
+00f00012,data,fat_sectors_per_cluster,,high,u16: 1 to 128 work
+00f00014,data,fat_num_fats,,high,u8: must be 2
+00f00016,data,fat_root_entries,,high,u16: at most 512
+00f00018,data,fat_sectors_per_fat,,high,u16: the buffer holds 12 sectors
+00f0001a,data,fat_num_entries,,high,u16: 12-bit entries that fit in one FAT; never read
+00f0001c,data,fat_total_sectors,,high,u32: boot sector field at offset 20; never read
+00f00020,data,fat_data_start,,high,u32: sector of cluster 2
+00f00024,data,fat_table,,high,"First FAT, 0x1800 bytes (12 sectors)"
+00f01824,data,fat_root_dir,,high,"Root directory, 512 entries of 32 bytes; entry 16 of this buffer is entry 0 on the card"
+00f05824,data,fat_file,,high,"The only file record (0x14 bytes): +0 u16 cluster, +2 u16 offset in sector, +4 buffer pointer, +8 u8 sector in cluster, +C u32 size, +10 u32 position"
+00f05838,data,fat_sector_buf,,high,"Sector buffer of the file record, 512 bytes; keeps the previous sector after a read error"
+00f05a38,data,sd_test_wav_buf,,high,"Target of the unused WAV test, 0x1AEAA0 bytes"
+010b44d8,data,sld_window,,high,"LZSS window, 8192 bytes (4096 used for SLIDE4)"
+010b64d8,data,link_rx_head,,high,"u16: write index of the receive ring (free running, masked with 0xFFF)"
+010b64da,data,link_rx_tail,,high,"u16: read index of the receive ring (free running, masked with 0xFFF)"
+010b64dc,data,link_rx_count,,high,u16: bytes waiting in the receive ring
+010b64de,data,link_rx_ring,,high,4096-byte UART0 receive ring
+010b74e0,data,link_rx_errors,,high,u32: UART0 receive errors; never read
+010b74e4,data,link_err_dtrr,,high,"u16: DTRR value of the last receive error; the registers RFCR, MSR, LCR and SR at that time follow at +2, +4, +6, +8. Never read"
+010b74f0,data,link_dec_buffer,,high,"Decoded packet, 2056 bytes"
+010b7cf8,data,link_dec_length,,high,u16: decoded bytes so far
+010b7cfa,data,link_dec_acc,,high,u16: bit accumulator of the packet decoder
+010b7cfc,data,link_tx_timeouts,,high,u32: bytes dropped by link_putc; never read
+010b7d00,data,link_enc_index,,high,u16: byte index of the packet being sent
+010b7d02,data,link_enc_groups,,high,u16: 7-bit groups sent; modulo 8 it is the number of bits left in link_enc_acc
+010b7d04,data,link_enc_acc,,high,u16: bit accumulator of the packet encoder
+010b7d06,data,link_enc_length,,high,u16: length of the packet being sent
+010b7d08,data,link_dec_header,,high,u8: header byte of the packet being decoded (80 or 90)
+010b7d09,data,link_dec_state,,high,"u8: decoder state: 0 length low, 1 length high, 0x10 data"
+010b7d0a,data,link_dec_groups,,high,u16: 7-bit groups received so far
+010b7d0c,data,link_dec_groups_total,,high,u16: 7-bit groups announced in the header
+010b8120,data,sd_ctx,,high,"Command context (0x2C bytes): +0 u16 response[8], +10 result, +18 data pointer, +1C u16 slot, +1E u16 ready, +20 u16 card state, +22 u16 error bits, +24 u32 argument, +28 u16 block count, +2A u16 command (bit 6 = ACMD)"
+010b814c,data,sd_flag_unk_2,,medium,"u8: flag 2 of sd_flag_set/clear/get; .cinit sets it to 1, the SDRAM clear resets it, nothing uses it"
+010b814d,data,sd_media_changed,,high,u8: flag 1; not 0 makes sd_request start the card again before a read and answer 0x30 to op C and D. Always 0 after the SDRAM clear
+010b8150,data,sd_slot_ctx,,high,"Second context array, only used by the unused sd_slot_init"
+010b817c,data,sd_card_info,,high,"Card record (0x20 bytes): +0 class, +4 sectors, +8 cylinders, +A heads, +B sectors per track, +10 erase size, +14 block length, +16 RCA, +19 bus widths, +1A security version, +1C flags"
+010b8180,data,sd_card_sectors,,high,u32: capacity in 512-byte sectors
+010b8190,data,sd_card_block_len,,high,"u16: block length, 512"
+010b8192,data,sd_card_rca,,high,u16: relative card address
+010b8198,data,sd_card_flags,,high,"u32: bits 1:0 type (0 SD, 1 MMC, 2 ROM, 3 other), 2 write protected, 3 APP_CMD accepted, 4 CPRM-capable, 5 see 00000a6c, 9:8 progress (1 identified, 2 registers read), 31 card present"
+010b819c,data,sd_card_cid_info,,high,"From the CID (14 bytes): +0 u16 OEM id, +2 u16 year, +4 product name (reversed), +C u8 month, +D u8 revision. Never read"
+010b81e8,data,sd_unk_10b81e8,,low,"u32: only read by 00004ce8, never written"
+010b81ec,data,update_sc_bytes_sent,,high,u32: bytes of the SC file handed to SC; never read
+010b81f0,data,update_md_size,,high,"u32: size of the MD image (after unpacking); decides what is erased: up to 0x10000 = boot loader, up to 0x1F0000 = application, above = refused"
+010b81f4,data,update_sc_name,,high,Pointer to the SC file name that was found
+010b81f8,data,update_md_name,,high,Pointer to the MD file name that was found
+010b81fc,data,tick_count,,high,"u32: timer 0 interrupts since start, 2 ms each"

@@ -1,0 +1,67 @@
+/* Plain MP3 files from the SD card for the SL-DZ1200: shared definitions of the new code. */
+#ifndef VNEXT_H
+#define VNEXT_H
+
+#include <string.h>
+#include "fw.h"
+
+#define MAX_TRACKS 999                  /* SC has tables for 999 tracks */
+#define MAX_ERRORS 4                    /* after so many read errors a card is not searched any further when it is mounted */
+#define SD_ALBUM 0x1000                 /* added to the album number: track word bit 24, "SD card" */
+#define LOCK_SEM 7                      /* kernel semaphore that the original program does not use */
+
+struct track {
+    char title[32];                     /* file name without .mp3, plain ASCII */
+    u32 cluster, size;                  /* position on the card */
+    u32 start, end;                     /* MPEG audio without tags; end = 0: file not examined yet */
+    u32 frames;                         /* MP3 frames, 0 = not known */
+    u32 count_pos;                      /* frames are being counted: file position reached so far */
+    u32 length;                         /* in 1/75 s, 0 = not known, BAD_TRACK = cannot be played */
+    u16 kbps;                           /* constant bit rate, 0 = variable */
+    u8 rate;                            /* sampling rate index: 0 = 44.1, 1 = 48, 2 = 32 kHz */
+};
+#define BAD_TRACK 1
+
+struct vn {
+    u8 active;                          /* a card with plain MP3 files is mounted */
+    u8 streaming;                       /* the MP3 player reads from the card at the moment */
+    u8 from_sd;                         /* the file functions refer to the card */
+    u8 message;                         /* there is no music; the only "track" is a message for the display */
+    u16 tracks;
+    u32 seconds;                        /* identity of the card for SC */
+};
+extern struct vn vn;
+extern struct track tracks[MAX_TRACKS];
+
+void lock(void);
+void unlock(void);
+
+/* sdcard.c */
+int card_start(void);                   /* 0 = ready */
+void card_describe(char *text, int error);  /* text for the display, for a result of card_start */
+int card_ready(void);
+int card_read(u32 sector, void *buf, u32 count);
+int card_is_high_capacity(void);        /* 1 = SDHC or SDXC, as found by the last card_start */
+int card_is_standard(void);             /* 1 = SD card up to 2 GB; both are 0 if the card did not get that far */
+u32 card_sectors(void);
+extern u32 card_errors;                 /* sectors that could not be read */
+
+/* library.c */
+int library_mount(void);                /* 0 = file system readable, else the error code of FatFs */
+#define NO_FILE_SYSTEM 13
+int library_has_sd_audio(void);
+int library_scan(void);                 /* number of MP3 files */
+
+/* mp3file.c */
+struct reader;
+int reader_open(struct reader *r, const struct track *t);
+u32 reader_read(struct reader *r, u32 pos, void *buf, u32 n);
+int track_examine(struct track *t, u32 deadline);   /* fills in start, end, length; 0 = not finished yet, go on with another call.
+                                                       With deadline 0 it never goes through a whole file */
+void play_forget(void);                 /* the card has changed */
+int play_open(struct track *t);
+u32 play_read(u32 pos, void *buf, u32 n);
+u32 play_frame_offset(u32 frame);       /* file offset of a frame, 0 = not known yet, call again, 0xFFFFFFFF = behind the end */
+int play_index_more(void);              /* one step of indexing in the background; 0 = nothing left to do */
+
+#endif

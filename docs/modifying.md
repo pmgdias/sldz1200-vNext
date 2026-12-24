@@ -1,0 +1,235 @@
+# Changing the firmware
+
+How to change the v2.3 firmware, shown with three changes that already exist as code in [`mod/`](../mod/README.md):
+
+1. MP3 up to **320 kbps** instead of 192,
+2. **ordinary MP3 files from the SD card**,
+3. **cards larger than 2 GB** (SDHC, and SDXC formatted as FAT32).
+
+> **Status: runs on a real turntable since 24 December 2026**, where the full version plays MP3 files from a 64 GB card. What was seen there is listed under [What is known from the real unit](#what-is-known-from-the-real-unit).
+> Everything else is known from simulation only. It runs the unit's real programs, not a rewrite of them. Read [Going back to the original firmware](rollback.md) before installing anything.
+
+**[run]** marks results from the simulation.
+
+## Can the firmware be compiled again?
+
+No. Panasonic's source code is not available, and decompiled code cannot be turned back into a working program of this size. What works is adding: new code is compiled separately,
+put into unused flash, and the original program is made to call it at a few places. More than 99 % of the original stays as it is.
+
+This is possible because
+
+* the updater accepts any file of the right shape, without checksum or signature ([details](firmware-update.md));
+* MD's flash has 1.5 MB free behind the original program, and its SDRAM 3.3 MB;
+* the program is copied from flash to SDRAM at start-up, so a changed instruction in the file is all it takes to redirect a function.
+
+## What exists now
+
+| | Original | Modified **[run]** |
+|---|---|---|
+| Highest MP3 bit rate, disc and card | 192 kbps | 320 kbps, constant or variable |
+| Card formats | SD-Audio only | SD-Audio as before, or plain MP3 files |
+| Card size | up to 1 GB for SD-Audio (2 GB fails because of an error), 2 GB for the unit's own files | 2 GB, 32 GB and 128 GB cards tested |
+| File systems | FAT12, FAT16 | also FAT32 |
+| Track names on the display | from SD-Audio | file names |
+| Discs up to 192 kbps, sample pads, panel data | | unchanged |
+| SD-Audio | | goes to the original code, which is not changed. Playing it was not simulated, because its copy protection was left out |
+
+Only `DZ12MD.DAT` is modified. `DZ12SC.DAT` stays original: SC asks for the number of tracks, their lengths and titles, and then for audio, and does not care what kind of file is behind them.
+
+### Limits of this version
+
+* At most 999 tracks. They appear as one list: folder by folder, alphabetically. SC has no album selection for cards.
+* Only MPEG-1 layer III (32, 44.1 and 48 kHz), like the original. 320 kbps at 32 kHz is refused, because two such frames do not fit into the decoder's memory.
+* SDXC cards are sold with exFAT and have to be formatted as FAT32 first. Windows only offers this for small cards; other tools do it for any size.
+* **Sample pads and panel data cannot be saved to or loaded from SDHC and SDXC cards.** That part of the firmware has its own FAT12/FAT16 code. It works as before with cards up to 2 GB.
+* A damaged MP3 file plays up to the damage, as in the original.
+* Of every name, the first 32 characters count: they are shown, and files are sorted by them.
+* Files the player cannot use stay in the list, and SC skips them. **[run]** These are MPEG-2 files (24 kHz and less, common for speech) and files that only have the name of an MP3.
+* A file with variable bit rate usually says in its first frame how long it is. If that is missing, the file has to be read once before it plays: about one second per 2 MB.
+* The total time of a card with more than 40 files is an estimate, calculated from the size of the files. Track times are exact.
+
+### Damaged cards
+
+A card with a damaged file system must not hang the unit. The new code reads every folder only once, follows a file only as far as its size allows and gives up at once if the card refuses an address. It was tried with several
+hundred cards with random damage. **[run]**
+
+## Building
+
+You need Python with the packages `unicorn` and `numpy`, the [Arm GNU toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads) for `arm-none-eabi` (tested: 15.2), and the two original
+files in `firmware/`.
+
+```sh
+cd mod
+python build.py --gcc /path/to/bin/arm-none-eabi-        # writes out/DZ12MD.DAT, out/DZ12SC.DAT and out/stock/
+python build.py --only-bitrate --out out-bitrate         # the smallest change: one instruction, no compiler needed
+python test/run_all.py                                   # a few minutes, needs ffmpeg
+cd ../analysis/scripts
+python simulate_update.py --md ../../mod/out/DZ12MD.DAT  # expect PASS
+```
+
+`build.py` stops if the original file is not v2.3, if a place to be changed does not contain the expected instruction, if an address in [`fw.ld`](../mod/src/fw.ld) does not agree with the
+[name table](../analysis/symbols/md_app.csv), or if the result would touch the boot loader or be refused by the updater.
+
+## How the changes work
+
+### 320 kbps
+
+A single constant: `0092f7c4` (file offset `0x66FE4`) changes from `E28EEBBB` to `E28EEA4E`. The decoder needs no change. See [MP3 playback](mp3-playback.md).
+
+### Plain MP3 files
+
+MD already contains a good MP3 player, but it only reads discs. It reaches its medium through a few small functions: open, seek, tell and read. The new code replaces them with versions that serve
+either the disc or the card. The player itself and the decoder are unchanged.
+
+```mermaid
+flowchart LR
+  SC["SC<br/>(original)"] -->|"questions, requests"| C["commands.c<br/>answers for the card"]
+  C --> P["original MP3 player"]
+  P -->|"open, seek, read"| F["player.c<br/>disc or card?"]
+  F -->|disc| D["original disc reader"]
+  F -->|card| M["mp3file.c<br/>tags, length, frame positions"]
+  M --> L["FatFs"] --> S["sdcard.c<br/>SD, SDHC, SDXC"]
+  P -->|frames| DSP["original decoder"] -->|audio| SC
+```
+
+What had to be solved beyond reading files:
+
+| Problem | Solution |
+|---|---|
+| SC needs the exact length of every track in advance; for discs it does not | calculated from the file size, or from the Xing/VBRI header, or by counting frames |
+| Tags at the start and end of files confuse the original player | the new code hides them; the player sees only MP3 frames |
+| A jump into the middle of a file makes the original player read everything before it | the position is calculated (constant bit rate) or taken from an index that is built in the background (variable) |
+| SC stops with TRACK ERROR if a track is shorter than announced | the last real frame is searched for, and a length header that does not fit the size of the file is ignored |
+| While a track plays, SC also fetches the sound at stored cue points in other tracks | the index is kept for the last 16 files, so that changing between them takes a tenth of a second |
+| The decoder can lose frames of files above 128 kbps right after power-on | the flag it reads too early is set for it ([details](mp3-playback.md#a-start-up-quirk-of-the-decoder)) |
+| After one decoder time-out the original player stays stuck until a track is opened | the next request opens the track again |
+
+### Large cards
+
+SDHC and SDXC cards differ from older ones in three ways, and the original driver knows none of them:
+
+* they must be asked with a new command (CMD8) before they start,
+* the host must say that it can handle them (bit 30 of ACMD41),
+* they count in blocks of 512 bytes instead of bytes.
+
+The new driver does this and leaves older cards as they were. It contains no write command at all. FAT32 comes from [FatFs](http://elm-chan.org/fsw/ff/), a free file-system library, compiled read-only.
+
+**The original must never start such a card**: its SD-Audio code waits for it without a time limit, and MD stops answering until the card is taken out. The new code therefore looks at every card first. It passes on only cards up to 2 GB, and only
+if they contain SD-Audio or if it cannot read them itself.
+
+The original never sends CMD8, and there is no manual for the SD controller. On a real unit the command works. If a controller should get stuck on it, the driver resets it and goes on without the command, so that small cards still start. **[run]**
+
+### Places changed in the original program
+
+All in `md_app`; the list with the expected instructions is [`hooks.py`](../mod/hooks.py).
+
+| Address | Function | Why |
+|---|---|---|
+| `00935c4c` | `main_init_system` | copies the new code to SDRAM before any other task starts |
+| `00930600`, `00930488` | link commands from SC | answers for a card with plain files |
+| `00906e9c` | mounting a card | decides: SD-Audio, plain files or nothing usable |
+| `0092d544` | audio requests for the card | prepares the track and starts the player |
+| `009265e0`, `00926308`, `009261e0`, `009263e4`, `0092636c` | file functions of the MP3 player | disc or card |
+| `00927758`, `009276ac` | track titles | same |
+| `009240b0` | "stop?" test in the decode loop | a new request for the card also has to stop the player |
+| `0092a9c4` | driver for the unit's own files | refuses SDHC cards at once instead of after 5 seconds; also prevents formatting one by mistake, and keeps two tasks from using the controller at the same time |
+| `0092b358` | contact that reports a card | ignores openings of less than 20 ms, for example from a knock. The original takes the card for removed, at the latest at the fourth one |
+| `0092f7c4` | highest bit rate | |
+
+| Memory | Range |
+|---|---|
+| New code in flash | from `00170000`, 22 KB used; the limit is `002effff` |
+| New code and variables in SDRAM | `00e00000-00f6ffff`; free up to `010fffff` |
+| Semaphore | 7 (unused by the original) |
+
+## What was tested
+
+| Test | What it shows |
+|---|---|
+| [`test_card.py`](../mod/test/test_card.py) | SD, SDHC and SDXC cards from 30 MB to 128 GB start and mount; files near the end of the card are found; order, names and lengths are right; cards with only one working data line still work, and so does a controller that gets stuck on the new command; files without length information or without usable contents do not hold up the card; rubbish behind the music, cut-off files and wrong length headers do not disturb playing |
+| [`test_files.py`](../mod/test/test_files.py) | saving, loading and formatting with SC's own commands leave exactly the same card behind as with the original program; SDHC cards are never written; if the card is exchanged between two writes, the new card is not touched |
+| [`test_damage.py`](../mod/test/test_damage.py) | cards with random damage neither hang the unit nor make it access foreign memory |
+| [`test_play.py`](../mod/test/test_play.py) | files from 96 to 320 kbps, constant and variable, mono and stereo, 32 to 48 kHz, also fragmented: the audio equals ffmpeg's, and jumps land on the exact sample. The real decoder program runs in a DSP emulator |
+| [`test_disc.py`](../mod/test/test_disc.py) | an MP3 disc up to 192 kbps gives exactly the same decoder input and audio blocks as with the original file; a 320 kbps disc plays |
+| [`test_controller.py`](../mod/test/test_controller.py) | the new card driver works with every behaviour of the SD controller with which both original drivers work; read errors are repaired and never taken for good data |
+| [`test_stress.py`](../mod/test/test_stress.py) | random commands and card changes, with tasks interrupted at arbitrary points: in the end everything works, and an SDHC card never gets to the original start-up |
+| [`test_events.py`](../mod/test/test_events.py) | quick cueing, pulling the card while playing, a loose card contact, cue points in other tracks, changing to CD and back, saving pads while a card is selected, a decoder that does not answer, SD-Audio cards and unreadable small cards going to the original code, but never an SDHC card, not even if cards are exchanged while the unit is busy |
+| [`test_both.py`](../mod/test/test_both.py) | SC's original program and the modified MD program together: SC finds the tracks, plays a whole card without a gap and skips a file that cannot be played |
+| [`simulate_update.py`](../analysis/scripts/simulate_update.py), [`rollback_test.py`](../analysis/scripts/rollback_test.py) | the file is accepted by the updater, and the original can be put back |
+
+## What is known from the real unit
+
+| Date | What was tried | Result |
+|---|---|---|
+| 24 Dec 2026 | update with a card of 128 MB, formatted in the usual way | refused: CUE PADS 1 and 2 lit, CUE PAD 3 flashing, as in the simulation |
+| 24 Dec 2026 | update to the full version with a [card image](firmware-update.md#which-cards-work) for this card | works |
+| 24 Dec 2026 | 64 GB card with ordinary MP3 files | works. So the SD controller MN5772 passes the new command CMD8 on, and FAT32 and SDXC cards work |
+
+## What only the real unit can tell
+
+| Question | Why the simulation cannot answer it | What happens if it goes badly |
+|---|---|---|
+| Is the SD clock right for every card? | The input clock of the controller is inferred (27 MHz). The new code uses the original's settings. | Read errors; the driver repeats and falls back to one data line. |
+| Is the decoder fast enough at 320 kbps? | The estimate is 55 % load on average and 63 % at most, but it assumes memory without wait states. | Dropouts at 320 kbps, first with tempo at +16 %. |
+| Does SD-Audio still play? | Its copy protection is not part of the simulation. What was checked is that such cards get to the original code. | Step 3 below shows it, before you depend on the new version. |
+| Do real cards show delays the model does not have? | Models are polite. | Short waits; SC has several seconds of audio in reserve. |
+
+## Trying it on the turntable, in small steps
+
+Each step has a purpose, and after each one you can go back with [the original files](rollback.md#going-back-step-by-step).
+
+| Step | Install | Try | It shows |
+|---|---|---|---|
+| 1 | original files | normal use | card, pads and procedure work: **the way back is proven** |
+| 2 | `--only-bitrate` | a CD-R with MP3 files of 192, 256 and 320 kbps, also with tempo +16 % | decoder speed |
+| 3 | full version | the same disc, an SD-Audio card if you have one, saving and loading sample pads | nothing old is broken |
+| 4 | same | a card up to 2 GB with a few MP3 files | reading files, titles, cueing |
+| 5 | same | an SDHC card formatted as FAT32 | the new card start-up |
+
+For step 2, put a file of 128 kbps on the disc as well. If the first file after switching on stutters, play that one for a moment and try again: then it was the decoder's
+[start-up quirk](mp3-playback.md#a-start-up-quirk-of-the-decoder), which the full version avoids, and not its speed.
+
+Keep SDHC and SDXC cards out of the unit whenever the original firmware is installed. Step 2 counts as original here.
+
+## What the display says about a card
+
+If a card cannot be read, the modified firmware offers it as a single track with ten seconds of silence, and the title says why. This is meant for the first trials: please note the text.
+
+| Text | Meaning |
+|---|---|
+| `NOT FAT32: FORMAT CARD ON A PC` | the card works, but has no FAT file system. New SDXC cards come with exFAT |
+| `FILE SYSTEM ERROR` | the file system cannot be read |
+| `CARD ERROR 2 (8:-1 V:0 H:0)` | the card did not start; example, see below |
+| `NO SD AUDIO TRACK`, as before | the card can be read, but contains neither MP3 files nor SD-Audio |
+
+The numbers of `CARD ERROR` tell where it stopped:
+
+| Part | Meaning |
+|---|---|
+| 2, 3, 4, 5 | the card did not get ready; gave no address; could not be selected; delivered no data |
+| `8:-1` | the last command that failed, and how: -1 no answer, -2 wrong answer or controller busy, -3 sector refused, -4 no data, -5 transmission error |
+| `V:` | form of CMD8 that was answered: 0 none, 1 with answer type, 2 without |
+| `H:` | 1 = SDHC or SDXC |
+
+`V:0` together with error 2 and a large card means that the controller does not pass the new command on.
+
+## Rules for further changes
+
+* Never write to flash, and never use `002f0000-002fffff` (this unit's SD-Audio keys).
+* Task 2 has a stack of 4 KB, task 1 has 8 KB, both shared with interrupts: use static buffers.
+* Task 1 waits for task 2, so task 2 must never wait for task 1.
+* An answer to SC must come within 500 ms.
+* The processor does not support word access to addresses that are not divisible by 4: it silently delivers wrong data. The simulator can look for that (`watch_memory`).
+* Only one of the three SD drivers (SD-Audio, unit's own files, new code) may own the card at a time. The hand-over goes through `sda_mount_and_index`.
+
+## Possible next steps
+
+| Idea | Effort |
+|---|---|
+| exFAT, so that SDXC cards work as sold | small: an option of FatFs. Microsoft holds patents on exFAT, so check the terms before distributing it |
+| Titles from ID3 tags instead of file names | small |
+| Skipping damaged places in a file | small to medium |
+| Ignoring an outdated panel file on a card, which [hides newer cue points](settings.md#defects-of-the-original) | small |
+| More than 999 tracks, folders as albums | medium: SC plays several albums from a card **[run]**, but has no key to change the album |
+| SD-Audio on 2 GB cards | one instruction. The original refuses these cards because of a calculation error: `0090f4e8` (file offset `0x46D08`) from `E3570002` to `E3560001`. **[run]**, but only the mounting and reading |
+| Saving sample pads and panel data to large cards | large: the original file functions must be replaced by FatFs with writing enabled, which can damage a card if it goes wrong. There is a [draft](../mod/drafts/README.md) with a list of what is missing |
