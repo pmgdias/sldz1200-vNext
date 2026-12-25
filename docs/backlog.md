@@ -26,8 +26,8 @@ Order and procedure: [Trying it on the turntable, in small steps](modifying.md#t
 | T5 | 2 | open | CD functions: audio CD and MP3 disc | they work as with the original |
 | T6 | 2 | open | Saving and loading sample pads with a card up to 2 GB | the pads come back unchanged |
 | T7 | 2 | open | An SD-Audio card, if there is one | it plays as with the original |
-| T8 | 1 | open | [Song browser](modifying.md#song-browser) of 1.1.001: open, scroll, load while playing and in pause, with the display angle in normal use | names are readable and not cut by the round frame; no dropouts while scrolling; CUE and PLAY react as usual; the chosen song starts |
-| T9 | 1 | open | [Artist and title](modifying.md#artist-and-title) of 1.1.002: songs with and without tags, a long title, remaining time, changing to CD and back | both lines and the small track number are readable and not cut by the round frame; running text is not blurred; no dropouts when the song changes |
+| T8 | 1 | open | [Song browser](modifying.md#song-browser) of 1.1.001: open, scroll, load while playing and in pause, with the display angle in normal use. The version has been running on the unit; these points are not reported | names are readable and not cut by the round frame; no dropouts while scrolling; CUE and PLAY react as usual; the chosen song starts |
+| T9 | 1 | open | [Artist and title](modifying.md#artist-and-title) of 1.1.002: songs with and without tags, a long title, remaining time, changing to CD and back. The version has been running on the unit; these points are not reported | both lines and the small track number are readable and not cut by the round frame; running text is not blurred; no dropouts when the song changes |
 
 ## Features
 

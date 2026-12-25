@@ -8,7 +8,7 @@ How to change the v2.3 firmware, shown with three changes that already exist as 
 
 The display shows [which firmware is running](#which-firmware-is-running) when the unit is switched on.
 
-> **Status: version 1.1 runs on a real turntable since 25 December 2026.** Version 1.1.002, described here, adds the [song browser](#song-browser) and [artist and title](#artist-and-title) and has only been simulated. Before them, version 1.0 read MP3 files from a 64 GB card there. What was seen is listed under [What is known from the real unit](#what-is-known-from-the-real-unit).
+> **Status: all versions from 1.0 to 1.1.003 have been running on a real turntable** (December 2026). This page describes 1.1.002. How the [song browser](#song-browser) and [artist and title](#artist-and-title) behave there has not been reported yet. What was seen is listed under [What is known from the real unit](#what-is-known-from-the-real-unit).
 > Everything else has only been simulated. The simulation runs the unit's real programs, not a rewrite of them. Read [Going back to the original firmware](rollback.md) before installing anything.
 
 **[run]** marks results from the simulation.
@@ -285,6 +285,7 @@ New code of SC lies in its flash from `002811e0` to `00283563`; its variables ar
 | 24 Dec 2026 | version 1.0, songs of 320 kbps that begin with digital silence | some start garbled. The cause is known: the decoder loses count when a frame contains much more than its music needs. [Corrected](mp3-playback.md#silence-at-320-kbps) in version 1.1, see the next rows |
 | 25 Dec 2026 | update to version 1.1 | works: `VNEXT 1.1` appears below DZ1200. So the changed SC program runs, and SC gets its answer from the new MD program. Not reported: the second line with the build code, and how the files got onto the card |
 | 25 Dec 2026 | version 1.1, songs of 320 kbps that begin with digital silence | the garbled starts are gone. So the correction works with the real decoder, and this is the full version, because only that one contains it. Not reported: tempo, long playing |
+| 25 Dec 2026 | versions 1.1.001 and 1.1.002 | the owner reports that they have been running on the turntable. So the updates to these versions worked, and their changed MD and SC programs run. Not reported: full or bit-rate version, the build codes, and how the [song browser](#song-browser) and [artist and title](#artist-and-title) look and behave |
 
 Version 1.0 has no version on the display, does not know the messages `NO MP3 FILES ON THIS CARD`, `NO FILE SYSTEM` and `READ ERROR`, does not protect the panel file of a card with a message, and does not hand a small card with read errors to the
 original driver.
