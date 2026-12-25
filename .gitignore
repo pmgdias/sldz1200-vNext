@@ -4,3 +4,5 @@
 *.DAT
 *.SLD
 __pycache__/
+# finished releases contain the firmware files; made by .claude/skills/vnext-release
+/releases/
