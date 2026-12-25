@@ -21,12 +21,12 @@ The IDs in this document (A1 to E2) are its own. The backlog also has numbers su
 
 | Feature | Stock behaviour it replaces | Since | Seen on the turntable |
 |---|---|---|---|
-| MP3 up to 320 kbps, constant or variable bit rate | up to 192 kbps | 1.0 | 320 kbps plays; long playing and tempo not reported |
+| MP3 up to 320 kbps, constant or variable bit rate | up to 192 kbps | 1.0 | 320 kbps plays, also at +16 %; long playing at +16 % not reported |
 | Ordinary MP3 files from the card | SD-Audio only | 1.0 | yes |
 | SDHC and SDXC cards, formatted as FAT32 | up to 1 GB for SD-Audio, 2 GB for the unit's own files | 1.0 | yes, 64 GB |
 | Version and card messages on the display | none; NO SD AUDIO TRACK | 1.1 | version yes, messages not reported |
-| Song browser, opened with EXECUTE | track skipping only | 1.1.001 | the version runs; the browser itself not reported |
-| Artist and title from ID3 tags or file names | large track number, title shown once | 1.1.002 | the version runs; the display itself not reported |
+| Song browser, opened with EXECUTE | track skipping only | 1.1.001 | yes, also loading while a song plays |
+| Artist and title from ID3 tags or file names | large track number, title shown once | 1.1.002 | yes, looks right |
 
 ### 2.1 Hardware reference
 
@@ -65,7 +65,7 @@ Value: high, medium, low. Effort: S, M, L. Both are estimates.
 | C2 | Play history on the card | L | S | C6 | F27 |
 | C4 | Memory for new settings | M | S | | F15 |
 | C5 | Check of the update card, check of the installed firmware | H | S to M | | F13, F14 |
-| C6 | Safe writing to the music card | H | M | a decision | F19 |
+| C6 | Safe writing to the music card | H | M | | F19 |
 | D1 | Better sound with pitch lock | H | S for a first experiment, L for a new algorithm | | F28 |
 | D2 | Key shift | L | L | new DSP code | F30 |
 | E1 | Measurement page and decoder stress test | H | S to M | | D3 |
@@ -199,7 +199,7 @@ MP3 with variable bit rate has worked since version 1.0: length headers, tags at
   - Every record exists twice, with a number and a checksum. If the power fails while writing, the older copy is still valid.
 - **Risks:** An error in the driver can damage the card, so it needs the same tests as the read path, and its first trials on the turntable should use a card with copies. While a song plays, writing and reading share the card.
 - **Difference to backlog F6:** That is saving sample pads and panel data as ordinary files on large cards, which needs a file system with full write support.
-- **Open decision:** Whether the firmware may write to the music card at all. Without it, A2 could only read cue points that were prepared on a PC.
+- **Decided on 25 December 2026:** The firmware may write to the music card, in a folder `SLDZ1200`. Still open: how the folder and its files get onto the card, from a PC or made by the unit. The first is safer, because the firmware then never changes the file system.
 
 ### Group D: Larger projects
 
@@ -261,7 +261,7 @@ A3, C3 and D3 are dropped completely, and their IDs are not used again. Of the o
 |---|---|
 | A3, more than 32 s of samples | SC's memory is full. More time for pads would shorten the cue buffers, which make cue points start at once. Loading and saving WAV files is part of E2 |
 | B4, ±100 % range | The panel's message for the tempo can only express up to 63.99 %, and at 320 kbps the decoder reaches only 1.5 of the necessary 2 times real time |
-| C1, title and artist | done in 1.1.002, simulated |
+| C1, title and artist | done in 1.1.002, seen on the turntable |
 | C3, selectable auto cue level | exists: eight steps from -36 to -78 dB in the FUNCTION menu |
 | C3, warning at the end of a song | exists: the last 30 s for card and audio CD, the last 7 s for MP3 discs |
 | C4, settings as a text file on the card | not necessary, the unit has room for them |
@@ -271,12 +271,14 @@ A3, C3 and D3 are dropped completely, and their IDs are not used again. Of the o
 
 ## 6. Suggested order
 
-1. **Tests that need no new code:** T4, T8, T9 in the backlog.
+1. **Tests that need no new code:** T4 and T9 in the backlog.
 2. **Small and independent:** B5, B4, C5, C4, C1, E1.
 3. **With numbers from the turntable:** A1; also B3 and folders in the browser (F8).
 4. **Card writing:** C6, then A2.
 5. **Larger work:** B2, B1, E2 stage 1, WAV.
 6. **Perhaps:** the rest.
+
+The priorities that count now are those in the [backlog](docs/backlog.md#features). The owner changed them on 25 December 2026.
 
 ## 7. Questions
 
@@ -289,7 +291,7 @@ A3, C3 and D3 are dropped completely, and their IDs are not used again. Of the o
 | Which keys or combinations are free for pitch bend, slip and loops? | analysis of the main screen's key handling |
 | Do headphones and line output carry the same signal? | T10 |
 | Does a WAV file from a PC load as a pad? | T11 |
-| May the firmware write to the music card? (C6) | decision of the user |
+| How do the folder `SLDZ1200` and its files get onto the card? (C6) | decision of the user |
 | What should the cue pads do when the song changes? (A2) | decision of the user |
 
 ### Answered since revision 2
@@ -298,6 +300,7 @@ A3, C3 and D3 are dropped completely, and their IDs are not used again. Of the o
 |---|---|
 | Size and division of the memory | SC 16 MB, about 95 % audio buffers; MD 8 MB, about 1.5 MB free |
 | Can the firmware write to the card? | Not to large cards; see C6 |
+| May the firmware write to the music card? (C6) | Yes, in a folder `SLDZ1200` |
 | Display | 1 bit per dot; the whole picture of 2,048 bytes is sent every time. The time this takes is not known |
 | Is the panel processor's program replaced? | No, but SC sends it a patch at every start |
 | Update path and recovery | the original boot loader; can be repeated after a failure. See [firmware update](docs/firmware-update.md#recovery) |

@@ -8,7 +8,7 @@ How to change the v2.3 firmware, shown with three changes that already exist as 
 
 The display shows [which firmware is running](#which-firmware-is-running) when the unit is switched on.
 
-> **Status: all versions from 1.0 to 1.1.003, the one described here, have been running on a real turntable** (December 2026). In 1.1.003 the [measurement page](#measurement-page) has given its first figures there; [WAV files](#wav-files) play cleanly; [beats per minute](#beats-per-minute) from the tag have only been simulated. How the [song browser](#song-browser) and [artist and title](#artist-and-title) behave there has not been reported yet. What was seen is listed under [What is known from the real unit](#what-is-known-from-the-real-unit).
+> **Status: all versions from 1.0 to 1.1.003, the one described here, have been running on a real turntable** (December 2026). In 1.1.003 the [measurement page](#measurement-page) has given its first figures there; [WAV files](#wav-files) and songs of 320 kbps at +16 % play cleanly; the [song browser](#song-browser) and [artist and title](#artist-and-title) are readable, and [beats per minute](#beats-per-minute) from the tag appear. What was seen, and which points are still open, is listed under [What is known from the real unit](#what-is-known-from-the-real-unit).
 > Everything else has only been simulated. The simulation runs the unit's real programs, not a rewrite of them. Read [Going back to the original firmware](rollback.md) before installing anything.
 
 **[run]** marks results from the simulation.
@@ -345,6 +345,12 @@ New code of SC lies in its flash from `002811e0` to `0028439f`; its variables ar
 | 25 Dec 2026 | version 1.1.003, [measurement page](#measurement-page), card test | the owner reports 1066 KB per second and 30 ms at most in order, 1064 and 32 ms scattered over the card. So the card test works, and it makes no difference where on the card the data lie. Every read of 32 KB took nearly the same time, about 30 ms. The simulation gives about 3,700 KB per second, 3.5 times as much: something in the real unit takes time that the model does not have ([possible reasons](card-speed.md#where-the-time-goes)). Not reported: which card, errors and repeated reads |
 | 25 Dec 2026 | version 1.1.003, ten minutes of 320 kbps with the [measurement page](#measurement-page) | the owner reports `SPEED 1.36 MIN 1.34`, `BUF 8.6 MIN 8.4` and no errors. So the audio of this song arrives at least 1.34 times as fast as it is needed at normal tempo; +16 % needs 1.16, which leaves 15 %. The reserve of SC never sank noticeably. The speed is lower than the 1.4 to 1.5 of the simulation: about 18 ms pass for every frame, and the decoder needed only 13.5 of them in the decoder test. Not reported: the tempo that was set, and whether anything was heard |
 | 25 Dec 2026 | version 1.1.003, a WAV file with the [measurement page](#measurement-page) | the owner reports `BUF 9.6 MIN 8.4` and `SPEED 6.0 MIN 5.78`; it sounds clean, and left and right are correct. So WAV files are played properly, and their audio arrives almost six times as fast as at normal tempo. That is just what the card delivers (1066 / 176 KB per second = 6.0), so the card sets the speed here. Not reported: tempo, playing time, errors, cue points, changes between WAV and MP3 |
+| 25 Dec 2026 | update to version 1.1.003 with its `update-card.img` | the owner reports that the image from `mod/out-1.1.003` was used. So the image made by `build.py` works on the unit for this version, too. Not reported: card, build code on the display |
+| 25 Dec 2026 | version 1.1.003, [song browser](#song-browser) | the owner confirms that it is readable and scrolls without dropouts. So the small font can be read on the round display, and fetching names from MD does not disturb the music. Not reported: loading a song, while playing and in pause; the other keys; the display angle |
+| 25 Dec 2026 | version 1.1.003, loading from the [song browser](#song-browser) | the owner reports that the browser "works perfectly, even loading while playing". So choosing a song, the question before loading and the start of the new song work on the unit. Not mentioned separately: loading in pause, the display angle |
+| 25 Dec 2026 | version 1.1.003, [artist and title](#artist-and-title) | the owner confirms that they look right on the round display. Not reported: long running texts, songs without a tag, remaining time, changing to CD and back |
+| 25 Dec 2026 | version 1.1.003, [BPM from the tag](#beats-per-minute) | the owner confirms that the value appears. So MD reads the tag on the unit, and SC shows its value. Not reported: whether it follows the tempo, and a song without a value |
+| 25 Dec 2026 | version 1.1.003, 320 kbps with tempo +16 % | the owner confirms that it plays cleanly. This agrees with the measured speed of 1.34, where 1.16 is needed. Not reported: which songs, for how long, and the figures of the measurement page |
 
 Version 1.0 has no version on the display, does not know the messages `NO MP3 FILES ON THIS CARD`, `NO FILE SYSTEM` and `READ ERROR`, does not protect the panel file of a card with a message, and does not hand a small card with read errors to the
 original driver.
@@ -354,7 +360,7 @@ original driver.
 | Question | Why the simulation cannot answer it | What happens if it goes badly |
 |---|---|---|
 | Is the SD clock right for every card? | The input clock of the controller is inferred (27 MHz). The new code uses the original's settings. | Read errors; the driver repeats and falls back to one data line. |
-| Is the decoder fast enough at 320 kbps? | The estimate is 55 % load on average and 63 % at most, but it assumes memory without wait states. Measured with one song of 320 kbps: audio arrives at least 1.34 times as fast as at normal tempo, and +16 % needs 1.16. Other songs can be heavier. | Dropouts at 320 kbps, first with tempo at +16 %. |
+| Is the decoder fast enough at 320 kbps? | The estimate is 55 % load on average and 63 % at most, but it assumes memory without wait states. Measured with one song of 320 kbps: audio arrives at least 1.34 times as fast as at normal tempo, and +16 % needs 1.16. Playing at +16 % was clean, for a time that was not reported. Other songs can be heavier. | Dropouts at 320 kbps, first with tempo at +16 %. |
 | Does SD-Audio still play? | Its copy protection is not part of the simulation. What was checked is that such cards get to the original code. | Step 3 below shows it, before you depend on the new version. |
 | Do real cards show delays the model does not have? | Models are polite. | Short waits; SC has several seconds of audio in reserve. |
 
@@ -419,7 +425,7 @@ The numbers tell where it stopped:
 
 | Idea | Effort |
 |---|---|
-| exFAT, so that SDXC cards work as sold | small: an option of FatFs. Microsoft holds patents on exFAT, so check the terms before distributing it |
+| exFAT, so that SDXC cards work as sold | medium: an option of FatFs, but the new code that opens files by their first cluster has to be changed, too. Microsoft holds patents on exFAT, so check the terms before distributing it |
 | Titles from ID3 tags in the song browser, too | medium: all tags would have to be read before sorting |
 | Skipping damaged places in a file | small to medium |
 | Ignoring an outdated panel file on a card, which [hides newer cue points](settings.md#defects-of-the-original) | small |
