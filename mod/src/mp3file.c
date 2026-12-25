@@ -27,7 +27,7 @@ int reader_open(struct reader *r, const struct track *t)
 u32 reader_read(struct reader *r, u32 pos, void *buf, u32 n)
 {
     u8 *to = buf;
-    u32 done = 0;
+    u32 done = 0, since;
     while (done < n) {
         u32 o = pos - r->window_pos, k;
         if (o >= r->window_len) {
@@ -36,12 +36,15 @@ u32 reader_read(struct reader *r, u32 pos, void *buf, u32 n)
                 break;
             r->window_pos = pos & ~511;                 /* whole sectors go straight into the window */
             r->window_len = 0;
+            since = main_get_ticks_2ms();
             if (f_lseek(&r->file, r->window_pos) != FR_OK || f_read(&r->file, r->window, r->chunk, &got) != FR_OK || got == 0) {
                 r->file.err = 0;
                 r->failed = 1;
                 break;
             }
             r->window_len = got;
+            if (r == &player && got == WINDOW)
+                measure_read(got, since);
             continue;
         }
         k = r->window_len - o;
@@ -59,8 +62,10 @@ static const u16 rates[16] = {0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192,
 static const u16 hertz[4] = {44100, 48000, 32000, 0};
 static const u16 samples[3] = {1152, 1058, 1586};       /* per frame, after the decoder's conversion to 44.1 kHz (table at 00132ca8) */
 
+u32 samples_per_frame(const struct track *t) { return samples[t->rate]; }
+
 /* length of the frame, 0 = not an MPEG-1 layer III header */
-static u32 frame_length(const u8 *h)
+u32 frame_length(const u8 *h)
 {
     u32 kbps = rates[h[2] >> 4], hz = hertz[h[2] >> 2 & 3];
     if (h[0] != 0xFF || (h[1] & 0xFE) != 0xFA || !kbps || !hz)
@@ -168,7 +173,7 @@ static u32 last_cbr_frame(struct reader *r, struct track *t, u32 good)
    already belong to the next frame (main_data_begin has 9 bits). Position in the file and playing time are not affected.
    Used for the card and for discs. data = the frame without its first byte if the frame before had an odd length; there must be a spare byte behind it. */
 #define FILLER_LIMIT 900
-u32 vn_cdmp3_dsp_feed(u32 frame, u8 *data, u32 bytes)
+static u32 feed(u32 frame, u8 *data, u32 bytes)
 {
     static u32 buffer[1444 / 4];
     u8 *to = (u8 *)buffer, h[4];
@@ -207,6 +212,15 @@ u32 vn_cdmp3_dsp_feed(u32 frame, u8 *data, u32 bytes)
     return orig_cdmp3_dsp_feed(frame, to, n);
 }
 
+u32 vn_cdmp3_dsp_feed(u32 frame, u8 *data, u32 bytes)
+{
+    u32 r;
+    measure_wait();
+    r = feed(frame, data, bytes);
+    measure_fed();
+    return r;
+}
+
 /* ---------------------------------------------------------------- examining a file */
 static struct track *examined;          /* file that the reader "examiner" has open */
 
@@ -235,6 +249,10 @@ int track_examine(struct track *t, u32 deadline)
 
     if (t->length)
         return 1;
+    if (t->wav) {
+        wav_examine(t);
+        return 1;
+    }
     if (examined != t || !t->count_pos) {
         reader_open(r, t);
         examined = t;
@@ -354,6 +372,14 @@ int play_open(struct track *t)
 }
 
 u32 play_read(u32 pos, void *buf, u32 n) { return reader_read(&player, pos, buf, n); }
+
+/* the same for a file that may not be the open one */
+u32 play_continue(struct track *t, u32 pos, void *buf, u32 n)
+{
+    if (playing != t)
+        play_open(t);
+    return play_read(pos, buf, n);
+}
 
 /* continue the index up to frame n, for as long as the time limit allows */
 static void index_up_to(u32 n, u32 deadline)

@@ -7,7 +7,7 @@ import struct
 import sys
 
 from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE
-from unicorn.arm_const import UC_ARM_REG_PC
+from unicorn.arm_const import UC_ARM_REG_PC, UC_ARM_REG_SP
 
 import test_browse
 from fatimage import Volume
@@ -78,6 +78,30 @@ FILES = [
 ]
 
 
+# TBPM or TBP in the tag, answer of MD
+BPM = [(frame(b"TBPM", b"\0" + b"128"), b"BPM:128"), (frame(b"TBPM", b"\0" + b"95"), b"BPM:095"), (frame(b"TBPM", utf16("127.95")), b"BPM:128"), (frame(b"TBPM", b"\3" + b"174,49", 4), b"BPM:174"),
+       (frame(b"TBP", b"\0" + b"140", 2), b"BPM:140"), (frame(b"TBPM", b"\0" + b"0"), b""), (frame(b"TBPM", b"\0" + b"fast"), b""), (frame(b"TBPM", b"\0" + b"12800"), b""), (b"", b""),
+       (PICTURE + frame(b"TBPM", b"\0" + b" 133 "), b"BPM:133")]
+
+
+def bpm():
+    """beats per minute from the tag, in front of and behind artist and title"""
+    ok, names = True, (frame(b"TIT2", b"\0Title"), frame(b"TPE1", b"\0Artist"))
+    files = []
+    for i, (f, _) in enumerate(BPM):
+        version = 2 if f[:4] == b"TBP\0" else 4 if f[10:11] == b"\3" else 3
+        own = (frame(b"TT2", b"\0Title", 2), frame(b"TP1", b"\0Artist", 2)) if version == 2 else names
+        files.append((f"{i:02d}", tag(*((f,) + own if i & 1 else own + (f,)), version=version), b""))
+    u = unit(files)
+    slowest = 0
+    for i, (_, want) in enumerate(BPM):
+        t = u.t
+        ok &= expect(f"tag {i}", (u.command(0x0A, SD | i, 0, 5).rstrip(b"\0"), answer(u, i, 1), answer(u, i, 0)), (want, "Artist", "Title"))
+        slowest = max(slowest, (u.t - t) / 1000)
+    print(f"         three questions take {slowest:.0f} ms at most")
+    return ok & expect("fast enough", slowest < 300, True)
+
+
 def answer(u, track, artist):
     first, second = (u.command(0x0A, SD | track, 0, c) for c in ((1, 2) if artist else (3, 4)))
     return (first + second if len(first.rstrip(b"\0")) == 32 else first).rstrip(b"\0").decode("ascii")
@@ -135,13 +159,15 @@ SONGS = [("", ""), ("Harbour Lights", "Second Floor"), ("Harbour Lights", "Late 
 
 
 class Screen(Browser):
-    def __init__(self, songs=SONGS, **k):
-        self.songs, self.parts = songs, []
+    def __init__(self, songs=SONGS, bpm=(), **k):
+        self.songs, self.parts, self.bpm = songs, [], dict(bpm)      # bpm = {track: value}
         super().__init__([t for _, t in songs], **k)
 
     def answer(self, code, a):
         if code == 0x0A and self.part:
             self.parts.append((a & 0xFFF, self.part))
+            if self.part == 5:
+                return (b"BPM:%03d" % self.bpm[a & 0xFFF] if a & 0xFFF in self.bpm else b"").ljust(32, b"\0")
             text = self.songs[a & 0xFFF][self.part > 2].encode()
             return text[0 if self.part & 1 else 32:][:32].ljust(32, b"\0")
         return super().answer(code, a)
@@ -163,7 +189,7 @@ def look():
         b, old = Screen(track=i), Screen(track=i, sc=OLD)
         b.run(500)
         b.shot(f"song{i}")
-        ok &= expect(f"song {i}: asked once for every part", b.parts, [(i, 1)] + [(i, 2)] * (len(SONGS[i][0]) >= 32) + [(i, 3)])
+        ok &= expect(f"song {i}: asked once for every part", b.parts, [(i, 1)] + [(i, 2)] * (len(SONGS[i][0]) >= 32) + [(i, 3), (i, 5)])
         old.run(500)
         b.run(1)
         ok &= expect("  CD, SD, scale and tempo as in the original", (dots(b, (0, 19)) == dots(old, (0, 19)), dots(b, (69, 105)) == dots(old, (69, 105))), (True, True))
@@ -173,10 +199,10 @@ def look():
     b = Screen(track=2)
     b.run(300)
     first, text = dots(b, (31, 44)), []
-    for _ in range(250):
+    for _ in range(400):                                       # one pass takes 30 s: 2 s of rest and 280 dots
         b.run(100)
         text.append(dots(b, (31, 44)))
-    ok &= expect("a long title runs and comes back to the beginning", (len(set(map(tuple, text))) > 100, text.count(first) > 15), (True, True))
+    ok &= expect("a long title runs and comes back to the beginning", (len(set(map(tuple, text))) > 250, text.count(first) > 25), (True, True))
     ok &= expect("  the title of the original does not appear in the scale", dots(b, (70, 78)) == dots(Screen(track=1), (70, 78)), True)
     return ok
 
@@ -207,7 +233,7 @@ def changes():
     b.run(60)
     ok &= expect("next song: the old names are gone at once", any(map(any, dots(b, (19, 44)))), False)
     b.run(600)
-    ok &= expect("  new ones asked for", b.parts, [(2, 1), (2, 3)])
+    ok &= expect("  new ones asked for", b.parts, [(2, 1), (2, 3), (2, 5)])
     seen = {bytes(p[128 * 19:128 * 44]) for _, p in b.pictures[n:]}
     ok &= expect("  shown in between: nothing but the empty rows and the new names", len(seen), 2)
     b.parts.clear()
@@ -215,7 +241,7 @@ def changes():
         b.set(5, t)
         b.run(100)
     b.run(500)
-    ok &= expect("quick changes: only the last song is asked for", b.parts, [(4, 1), (4, 3)])
+    ok &= expect("quick changes: only the last song is asked for", b.parts, [(4, 1), (4, 3), (4, 5)])
     before = dots(b, (0, 128))
     b.call(0x927A70)                                           # pad memory is moved: PLEASE WAIT, then the main screen is drawn again
     ok &= expect("PLEASE WAIT: names stay", (dots(b, (19, 43)) == before[19:43], dots(b, (43, 70)) != before[43:70]), (True, True))
@@ -254,6 +280,54 @@ def changes():
     big.run(300)
     big.shot("999")
     ok &= expect("999 songs: number inside the circle", 0 < far(big, (114, 124)) < 61, True)
+    return ok
+
+
+def beats():
+    """the value of the tag instead of the one that SC measures (property 0A), with the tempo, and only for the song it belongs to"""
+    def measured(b, v):
+        b.uc.mem_write(b.at["bpm_current"], struct.pack("<H", v))
+
+    def shown(b):
+        b.call(b.at["play_get_bpm"])                           # the detector itself stays as it is
+        return b.call(b.hook)
+
+    b, old = Screen(track=1, bpm={1: 128, 2: 170}), Screen(track=1, sc=OLD)
+    b.hook, old.hook = (struct.unpack("<I", bytes(x.uc.mem_read(0x907BE0, 4)))[0] for x in (b, old))
+    for x in (b, old):
+        measured(x, 64)
+        x.run(600)
+    ok = expect("function that gives the value: new, as in the original", (b.hook >= 0x2811E0, old.hook == b.at["play_get_bpm"]), (True, True))
+    ok &= expect("tag 128, measured 64", (shown(b), shown(old)), (128, 64))
+    for tempo, want in ((10000, 128), (11600, 148), (8400, 108)):              # the piece of play_publish_state (00906c44) that asks for it and corrects it by the tempo
+        b.set(8, tempo)
+        b.uc.reg_write(UC_ARM_REG_SP, 0x17BF000)
+        b.uc.emu_start(0x9072C0, 0x907324)
+        ok &= expect(f"  shown with tempo {tempo / 100 - 100:+.0f} %", b.get(0x0A), want)
+    b.set(8, 10000)
+    b.set(5, 2)
+    ok &= expect("next song, not asked for yet: the measured value", shown(b), 64)
+    b.run(700)
+    ok &= expect("  then its own, which the original cannot show", shown(b), 170)
+    b.set(5, 3)
+    b.run(700)
+    ok &= expect("a song without a value in the tag", shown(b), 64)
+    b.set(5, 1)
+    b.run(700)
+    b.press(EXECUTE)
+    ok &= expect("in the browser: same song, same value", (b.screen, shown(b)), (BROWSER, 128))
+    b.set(5, 2)
+    ok &= expect("  next song: measured", shown(b), 64)
+    b.set(5, 1)
+    for what, p, v, back in (("another card", 3, 0x9999, 0x1234), ("CD", 2, 0, 1)):
+        b.set(p, v)
+        ok &= expect(f"  {what}: measured", shown(b), 64)
+        b.set(p, back)
+    b.press(PREVIOUS)
+    b.run(700)
+    b.set(0x0A, 128)
+    b.run(200)
+    b.shot("bpm")
     return ok
 
 
@@ -398,7 +472,7 @@ def playing():
     return ok & (md.slowest < 400)
 
 
-PARTS = dict(tags=tags, counting=counting, look=look, remain=remain, changes=changes, silent=silent, cd=cd, surroundings=surroundings, together=together, playing=playing)
+PARTS = dict(tags=tags, bpm=bpm, beats=beats, counting=counting, look=look, remain=remain, changes=changes, silent=silent, cd=cd, surroundings=surroundings, together=together, playing=playing)
 
 if __name__ == "__main__":
     args = sys.argv[1:]

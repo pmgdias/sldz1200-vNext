@@ -90,38 +90,79 @@ u32 vn_cd_abort_requested(void)
     return sdplay_cancel;
 }
 
+/* Finished audio for SC, one block after the other, as from an audio CD: the DSP only passes it on */
+void audio_begin(void)
+{
+    cd_open_track = 0xFFFF;             /* another DSP program will be loaded: both players have to open their tracks again */
+    cdmp3_track_word = 0xFFFFFFFF;
+    dsp_switch_mode(0, 0);
+    dsp_tx_ring_set_buffer(dsp_get_sector_ring());
+}
+
+/* where the next block goes, 0 = the request is to be broken off */
+u16 *audio_slot(void)
+{
+    u32 t = main_get_ticks_2ms();
+    while (!sdplay_cancel) {
+        if (dsp_tx_ring_free_slots())
+            return dsp_tx_ring_slot();
+        if (main_get_ticks_2ms() - t > 250)
+            break;
+        dly_tsk(2);
+    }
+    return 0;
+}
+
+void audio_send(u32 track, u32 number)
+{
+    u32 header[2] = { SD_ALBUM << 12 | track | (number >= tracks[track].length ? 0x40000000 : 0), number };     /* bit 30: behind the end of the track */
+    dsp_tx_ring_put_header(header);
+    dsp_tx_ring_commit();
+}
+
 /* Ordinary silence for a card that only shows a message. The original marks its silence as faulty, and SC would never take the card as ready to play.
    But if the card had music on it a moment ago and SC does not know yet that it has become unreadable, TRACK ERROR is the right answer. */
 static void send_silence(u32 track, u32 first, u32 count)
 {
-    u32 i, header[2];
-    cd_open_track = 0xFFFF;             /* another DSP program will be loaded */
-    dsp_switch_mode(0, 0);
-    dsp_tx_ring_set_buffer(dsp_get_sector_ring());
-    for (i = 0; i < count; i++) {
-        u32 t = main_get_ticks_2ms();
-        while (dsp_tx_ring_free_slots() == 0) {
-            if (sdplay_cancel || main_get_ticks_2ms() - t > 250)
-                return;
-            dly_tsk(2);
-        }
-        header[0] = SD_ALBUM << 12 | track | (first + i >= tracks[track].length ? 0x40000000 : 0);      /* bit 30: behind the end of the track */
-        header[1] = first + i;
-        memset(dsp_tx_ring_slot(), 0, 2352);
-        dsp_tx_ring_put_header(header);
-        dsp_tx_ring_commit();
+    u16 *to;
+    audio_begin();
+    for (; count-- && (to = audio_slot()); first++) {
+        memset(to, 0, 2352);
+        audio_send(track, first);
     }
+}
+
+/* a request for a WAV file. 0 = it is none */
+static int run_wav(u32 track, u32 first, u32 count)
+{
+    struct track *t = &tracks[track];
+    u32 since = main_get_ticks_2ms();
+    if (track >= vn.tracks || !t->wav)
+        return 0;
+    lock();
+    if (vn.active)
+        track_examine(t, 0);            /* normally done before: SC asks for the length first */
+    unlock();
+    if (t->length > BAD_TRACK) {
+        wav_stream(track, first, count);
+        if (!sdplay_cancel)
+            measure_request(count, since);
+    } else
+        sdplay_send_silence(track, first, count);
+    return 1;
 }
 
 /* ---------------------------------------------------------------- requests from SC, called on every pass of task 2 */
 void vn_sdplay_run_request(void)
 {
-    u32 word;
+    u32 word, since;
     if (!vn.active) {
         orig_sdplay_run_request();
         return;
     }
     if (!sdplay_req_active) {
+        if (measure_step())
+            return;
         if (vn.from_sd && file_track) {
             lock();
             if (vn.active)
@@ -139,7 +180,12 @@ void vn_sdplay_run_request(void)
         sdplay_req_active = 0;
         return;
     }
+    if (run_wav(sdplay_req_track, sdplay_req_first, sdplay_req_count)) {
+        sdplay_req_active = 0;
+        return;
+    }
     word = SD_ALBUM << 12 | sdplay_req_track;
+    since = main_get_ticks_2ms();
     vn.streaming = 1;
     if (cdmp3_track_word != word || !file_track) {
         cd_open_track = 0xFFFF;         /* the disc player has to open its track again */
@@ -163,6 +209,8 @@ void vn_sdplay_run_request(void)
         cdmp3_stream(sdplay_req_first, sdplay_req_count);
         if (dsp_out_pending)            /* the decoder has not answered within 500 ms. The original player stays stuck then until a track is opened */
             cdmp3_track_word = 0xFFFFFFFF;
+        else if (!sdplay_cancel)
+            measure_request(sdplay_req_count, since);
     } else
         sdplay_send_silence(sdplay_req_track, sdplay_req_first, sdplay_req_count);
     vn.streaming = 0;

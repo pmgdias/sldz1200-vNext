@@ -49,18 +49,38 @@ u32 vn_media_cmd_dispatch(const u8 *msg)
     return orig_media_cmd_dispatch(msg);                /* 00 status, 01 select, 02 stop, 03 type: as for SD-Audio */
 }
 
+static void bpm_text(char *to, u32 bpm)
+{
+    static const char head[] = "BPM:";
+    if (!bpm)
+        return;
+    memcpy(to, head, 4);
+    to[4] = '0' + bpm / 100;
+    to[5] = '0' + bpm / 10 % 10;
+    to[6] = '0' + bpm % 10;
+    to[7] = 0;
+}
+
 /* Commands 08 and 0A: titles. The original SC always sends 0 as the third argument of 0A. The main screen of the modified SC (../sc/mainscreen.c) asks for
-   1, 2 = artist and 3, 4 = title, first and second 32 characters, taken from the tag. Without a tag, and for SD-Audio, it gets what there is. */
+   1, 2 = artist and 3, 4 = title, first and second 32 characters, taken from the tag. Without a tag, and for SD-Audio, it gets what there is.
+   5 = beats per minute from the tag, as the text BPM:128, or nothing. 10 to 13 (hexadecimal) = measurements, see measure.c; bits 8-31 are a position in the song. */
 u32 vn_media_cmd_title(const u8 *msg)
 {
     static u8 reply[0x25];
-    u32 a = arg(msg, 0), part = msg[0] == 0x0A ? arg(msg, 2) : 0, i;
+    u32 a = arg(msg, 0), more = msg[0] == 0x0A ? arg(msg, 2) : 0, part = more & 0xFF, i;
     static char copy[NAME_SIZE];
     const char *text = 0;
 
     if (!(a & SD_BIT) || (!vn.active && (part == 0 || part == 3)))
         return orig_media_cmd_title(msg);
-    if (!vn.active || part > 4)
+    if (part >= 0x10 && part <= 0x13 && vn.active && (a & 0xFFF) < vn.tracks) {
+        for (i = 0; i < 5; i++)
+            reply[i] = msg[i];
+        measure_answer(part, a & 0xFFF, more >> 8, reply + 5);
+        link_send_packet(reply, sizeof reply);
+        return 0;
+    }
+    if (!vn.active || part > 5)
         text = "";
     else if (msg[0] == 0x08)
         text = "SD CARD";
@@ -71,7 +91,9 @@ u32 vn_media_cmd_title(const u8 *msg)
         else if (part) {
             lock();
             copy[0] = 0;
-            if (vn.active)
+            if (vn.active && part == 5)
+                bpm_text(copy, track_bpm(&tracks[a & 0xFFF]));
+            else if (vn.active)
                 memcpy(copy, track_name(&tracks[a & 0xFFF], part < 3), sizeof copy);
             unlock();
             text = part & 1 ? copy : strlen(copy) > 32 ? copy + 32 : "";
@@ -91,16 +113,23 @@ u32 vn_media_cmd_title(const u8 *msg)
 #define EXAMINED 40
 static u32 total_seconds(void)
 {
-    unsigned long long known = 0, length = 0, rest = 0;
+    unsigned long long known = 0, length = 0, rest = 0, wav = 0;
     u32 i;
-    for (i = 0; i < vn.tracks; i++)
-        if (i >= EXAMINED || card_errors >= MAX_ERRORS || !track_examine(&tracks[i], 0))
-            rest += tracks[i].size;
-        else if (tracks[i].length != BAD_TRACK) {
-            known += tracks[i].size;
-            length += tracks[i].length;
+    for (i = 0; i < vn.tracks; i++) {
+        struct track *t = &tracks[i];
+        int examined = i < EXAMINED && card_errors < MAX_ERRORS && track_examine(t, 0);
+        if (examined && t->length == BAD_TRACK)
+            continue;
+        if (t->wav)
+            wav += examined ? t->length : t->size / 2352;
+        else if (!examined)
+            rest += t->size;
+        else {
+            known += t->size;
+            length += t->length;
         }
-    return (length + (known ? rest * length / known : rest / 320)) / 75;                    /* 320 bytes in 1/75 s = 192 kbps */
+    }
+    return (length + wav + (known ? rest * length / known : rest / 320)) / 75;              /* 320 bytes in 1/75 s = 192 kbps */
 }
 
 /* What the original function does when an SD-Audio card is gone. It is repeated here because the original looks at the card switch again and would start whatever
@@ -191,6 +220,7 @@ static int mount(void)
         cdmp3_track_word = 0xFFFFFFFF;
         play_forget();
         tags_forget();
+        measure_forget();
         vn.tracks = library_scan();
         vn.seconds = total_seconds();
         t = main_get_ticks_2ms();

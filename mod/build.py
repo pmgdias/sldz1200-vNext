@@ -27,7 +27,7 @@ import sys
 
 from hooks import ALBUM_TITLE, ENTRIES, SC, SC_FULL, WORDS
 
-VERSION = "1.1.002"                                                   # shown by the unit; raise it for every version that gets installed
+VERSION = "1.1.003"                                                   # shown by the unit; raise it for every version that gets installed
 ROOM = 16, 12                                                         # characters in the two lines on the display, see sc/version.c
 
 HERE = os.path.dirname(os.path.abspath(__file__))

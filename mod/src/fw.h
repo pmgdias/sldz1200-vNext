@@ -32,6 +32,9 @@ int sda_reset_all(void);                            /* forgets everything about 
 /* ---- MP3 player of the disc side; all of it runs in task 2 */
 u32 cdmp3_prepare(u32 album, u32 track);            /* loads the MP3 program into the DSP and opens the track through cdf_open */
 int cdmp3_stream(u32 first, u32 count);             /* decodes sectors (1/75 s) into the ring towards SC */
+u32 cdmp3_dsp_begin(void);                          /* resets the decoder; 0 = good */
+u32 dsp_out_wait_done(void);                        /* waits for the frame that is with the decoder, up to 500 ms; 0 = good */
+extern u32 cdmp3_first_frame, cdmp3_last_frame;     /* the sound of other frames is thrown away */
 u32 mp3_sector_to_frame(u32 sector, u32 *offset);
 void dec_index_put(u32 frame, u32 offset);          /* tells the player where a frame starts in the file */
 void dec_index_clear(void);
@@ -42,11 +45,11 @@ extern u32 cdmp3_data_end;                         /* 0 = the open track cannot 
 extern u8 mp3_rate_index;                           /* 0 = 44.1, 1 = 48, 2 = 32 kHz */
 extern const u16 mp3_lookback_frames[4];
 extern u16 cd_open_track;                           /* track that the disc player believes to be open */
-extern u16 dsp_out_pending;                         /* 1 = a frame is with the decoder */
+extern volatile u16 dsp_out_pending;                /* 1 = a frame is with the decoder */
 extern u8 cd_abort;                                 /* 1 = stop the running disc request */
 
 /* ---- requests for audio from SD: written by task 1, served by task 2 */
-extern u8 sdplay_req_active, sdplay_cancel;
+extern volatile u8 sdplay_req_active, sdplay_cancel;
 extern u32 sdplay_req_first;
 extern u16 sdplay_req_count, sdplay_req_track;
 void sdplay_request(u32 track, u32 first, u32 count);

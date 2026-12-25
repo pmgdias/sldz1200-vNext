@@ -11,7 +11,7 @@
 #define LOCK_SEM 7                      /* kernel semaphore that the original program does not use */
 
 struct track {
-    char title[32];                     /* file name without .mp3, plain ASCII */
+    char title[32];                     /* file name without .mp3 or .wav, plain ASCII */
     char more[64];                      /* the next characters of a long name */
     u32 cluster, size;                  /* position on the card */
     u32 start, end;                     /* MPEG audio without tags; end = 0: file not examined yet */
@@ -20,6 +20,7 @@ struct track {
     u32 length;                         /* in 1/75 s, 0 = not known, BAD_TRACK = cannot be played */
     u16 kbps;                           /* constant bit rate, 0 = variable */
     u8 rate;                            /* sampling rate index: 0 = 44.1, 1 = 48, 2 = 32 kHz */
+    u8 wav;                             /* 0 = MP3; WAV file: number of channels, 1 before it has been examined */
 };
 #define BAD_TRACK 1
 
@@ -46,12 +47,13 @@ int card_read(u32 sector, void *buf, u32 count);
 int card_is_high_capacity(void);        /* 1 = SDHC or SDXC, as found by the last card_start */
 int card_is_standard(void);             /* 1 = SD card up to 2 GB; both are 0 if the card did not get that far */
 u32 card_sectors(void);
-extern u32 card_errors;                 /* sectors that could not be read */
+extern u32 card_errors;                 /* reads that failed for good, */
+extern u32 card_retries;                /* and attempts that had to be repeated */
 
 /* library.c */
 int library_mount(void);                /* 0 = file system readable, else the error code of FatFs */
 int library_has_sd_audio(void);
-int library_scan(void);                 /* number of MP3 files */
+int library_scan(void);                 /* number of MP3 and WAV files */
 char plain(u32 c);                      /* Unicode to the characters of the display */
 
 /* mp3file.c */
@@ -64,12 +66,36 @@ int track_examine(struct track *t, u32 deadline);   /* fills in start, end, leng
 void play_forget(void);                 /* the card has changed */
 int play_open(struct track *t);
 u32 play_read(u32 pos, void *buf, u32 n);
+u32 play_continue(struct track *t, u32 pos, void *buf, u32 n);
+u32 frame_length(const u8 *header);
+u32 samples_per_frame(const struct track *t);
+u32 vn_cdmp3_dsp_feed(u32 frame, u8 *data, u32 bytes);
 u32 play_frame_offset(u32 frame);       /* file offset of a frame, 0 = not known yet, call again, 0xFFFFFFFF = behind the end */
 int play_index_more(void);              /* one step of indexing in the background; 0 = nothing left to do */
+
+/* player.c: audio that needs no decoder. Task 2 */
+void audio_begin(void);
+u16 *audio_slot(void);
+void audio_send(u32 track, u32 number);
+
+/* wav.c */
+u32 wav_chunk(struct reader *r, u32 file_size, const char *name, u32 *size);
+void wav_examine(struct track *t);
+void wav_stream(u32 track, u32 first, u32 count);
+
+/* measure.c */
+void measure_wait(void);
+void measure_fed(void);
+void measure_read(u32 bytes, u32 since);                /* since = main_get_ticks_2ms() at the beginning */
+void measure_request(u32 blocks, u32 since);
+int measure_step(void);
+void measure_forget(void);
+void measure_answer(u32 code, u32 track, u32 from, u8 *p);
 
 /* tags.c */
 #define NAME_SIZE 65                    /* of artist and title, with the 0 at the end */
 const char *track_name(const struct track *t, int artist);
+u32 track_bpm(const struct track *t);   /* 0 = not in the tag */
 void tags_forget(void);                 /* the card has changed */
 
 #endif

@@ -149,7 +149,7 @@ first track is known, the display stands still.
 
 A title that starts with the byte FF means "not known yet", and SC asks again. 00 means that there is none.
 
-The original always sends 0 as the third argument of 0A and never looks at it in MD. The modified MD answers 1 and 2 with the artist and 3 and 4 with the title, first and second 32 characters each. See [Artist and title](modifying.md#artist-and-title).
+The original always sends 0 as the third argument of 0A and never looks at it in MD. The modified MD answers 1 and 2 with the artist and 3 and 4 with the title, first and second 32 characters each, and 5 with the beats per minute as text (`BPM:128`). See [Artist and title](modifying.md#artist-and-title). `10` to `13` in the lowest byte belong to the [measurement page](modifying.md#measurement-page): figures, begin again, decoder test, card test. The other three bytes are the position in the song, and the answer is 32 bytes of numbers, listed in [`measure.c`](../mod/src/measure.c).
 
 ### Requesting audio
 

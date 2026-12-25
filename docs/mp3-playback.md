@@ -14,7 +14,7 @@ described in [Changing the firmware](modifying.md).
 | Are later frames checked? | No. A variable-bit-rate file that starts low gets past the check. **[run]** |
 | Are the buffers big enough for 320 kbps? | On the ARM side, yes. The longest 320 kbps frame is 1,441 bytes; the frame buffer holds 2,044. **[run]** |
 | Can the DSP decode 320 kbps correctly? | Yes, except at 32 kHz. The output equals that of ffmpeg. **[run]** |
-| Is it fast enough? | Probably: about 55 % of real time on average, 63 % at most. **[run]**, but not measured on the real chip |
+| Is it fast enough? | Probably: about 55 % of real time on average, 63 % at most. **[run]** A first measurement on the real chip gave [13.5 ms per frame, 20 at most](modifying.md#what-is-known-from-the-real-unit), which is 52 and 77 % at 44.1 kHz. A song of 320 kbps was delivered at 1.36 times real time, 1.34 at the lowest: enough for +16 % |
 | Can it play MP3 files from an SD card? | The original cannot: MP3 is read only from disc, and the card only plays the copy-protected SD-Audio format. **[code]** [New code](modifying.md) can. **[run]** |
 
 ## The bit-rate check
@@ -147,4 +147,5 @@ SD-Audio tracks are encrypted and tied to the card. This page is about plain MP3
 
 ## Open questions
 
-* The decoder's speed on the real chip, including the waiting time of its memory.
+* Where the time goes on the real chip. At 320 kbps about 18 ms pass per frame, and the decoder needs about 13.5 of them ([measurements](modifying.md#what-is-known-from-the-real-unit)).
+* The speed at lower bit rates.

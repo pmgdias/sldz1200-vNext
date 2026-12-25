@@ -23,7 +23,7 @@ static struct {
 } card;
 static struct { int command, code; } fault;             /* the last command that failed, for the message on the display */
 static u32 answer;
-u32 card_errors;
+u32 card_errors, card_retries;
 
 static u32 now(void) { return main_get_ticks_2ms(); }
 static int late(u32 since, u32 ms) { return now() - since > ms / 2 + 1; }
@@ -311,6 +311,7 @@ static int read_sectors(u32 sector, void *buf, u32 count)
             card.ready = 0;
             return -1;
         }
+        card_retries++;
         stop_transfer();                                /* the card must not be sending any more when it is started again */
         if (r == REFUSED)
             return -1;

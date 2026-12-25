@@ -1,6 +1,6 @@
 # Modified firmware
 
-New code for the MD processor of the SL-DZ1200: MP3 up to 320 kbps, ordinary MP3 files from the SD card, and cards larger than 2 GB. SC shows the version when the unit is switched on.
+New code for the MD processor of the SL-DZ1200: MP3 up to 320 kbps, ordinary MP3 and WAV files from the SD card, and cards larger than 2 GB. SC shows the version when the unit is switched on.
 **All versions from 1.0 to 1.1.003 have been running on a real turntable.** What was seen there, what it does, how it works, its limits and the order in which to try it are described in
 [Changing the firmware](../docs/modifying.md). How to get back to the original: [Going back](../docs/rollback.md).
 
@@ -13,13 +13,15 @@ python test/run_all.py                                  # needs ffmpeg and the P
 |---|---|
 | `hooks.py` | every place that is changed in the original program, with the expected contents |
 | `build.py` | compiles, links, applies the changes, checks the result |
-| `sc/` | the new code for SC: `version.c` shows the version on the start-up screen, `browser.c` is the song browser, `mainscreen.c` puts artist and title on the main screen, `ui.h` is shared by both |
+| `sc/` | the new code for SC: `version.c` shows the version on the start-up screen, `browser.c` is the song browser, `figures.c` is the measurement page, `mainscreen.c` puts artist, title and beats per minute on the main screen, `ui.h` is shared by all three |
 | `src/boot.S` | copies the new code from flash to SDRAM at start-up |
 | `src/sdcard.c` | starts SD, SDHC and SDXC cards and reads sectors. Contains no write command |
 | `src/disk.c`, `src/fatfs/` | FatFs R0.16 by ChaN, compiled read-only ([licence](src/fatfs/LICENSE.txt)); the tables for East Asian code pages were removed |
-| `src/library.c` | finds the MP3 files, sorts them and makes the names displayable |
+| `src/library.c` | finds the MP3 and WAV files, sorts them and makes the names displayable |
 | `src/mp3file.c` | tags, length, position of every frame |
-| `src/tags.c` | artist and title from ID3 tags or the file name |
+| `src/wav.c` | WAV files: format, length, audio |
+| `src/tags.c` | artist, title and beats per minute from ID3 tags, or the file name |
+| `src/measure.c` | figures for the measurement page, decoder test, card test |
 | `src/player.c` | file functions for the original MP3 player, audio requests |
 | `src/commands.c` | answers to SC; decides what kind of card is in the slot |
 | `src/fw.h`, `src/fw.ld` | functions and variables of the original program that are used, with their addresses |

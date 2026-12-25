@@ -9,6 +9,7 @@
 
 /* original program, addresses in fw.ld */
 int media_command(void *request);                       /* question to MD, 0 = answered */
+int play_get_bpm(void);
 u32 main_get_ticks(void);                               /* unit 2 ms */
 extern u32 media_selected;
 extern u8 ui_main_wait_shown, ui_main_bar;              /* ui_main_bar: what is drawn as the progress bar, 1 = scale from S to E */
@@ -19,7 +20,7 @@ extern const struct font lcd_font_table[16];
 #define TEXT 65
 #define HOLD 1000                                       /* 2 s: a long text stands still before it runs */
 #define STEP 50                                         /* 0.1 s, */
-#define SPEED 2                                         /* two dots */
+#define SPEED 1                                         /* one dot. The display is slow: faster text leaves a trail */
 #define SETTLE 100                                      /* 0.2 s: with a held track key MD is not asked about every song */
 enum { ARTIST, TITLE };
 enum { D_NUMBER = 1, D_ARTIST = 2, D_TITLE = 4, D_ALL = 7 };
@@ -27,7 +28,7 @@ enum { D_NUMBER = 1, D_ARTIST = 2, D_TITLE = 4, D_ALL = 7 };
 struct state {
     u8 layout;                                          /* 1 = card, new picture */
     u8 redraw;                                          /* D_... */
-    u8 part, tries;                                     /* next question to MD, 0 = none */
+    u8 part, tries;                                     /* next question to MD, 0 = none; 1, 2 artist, 3, 4 title, 5 beats per minute */
     int track;                                          /* with album; -1 = none */
     u32 due, step;                                      /* times */
     u32 hold[2];
@@ -37,7 +38,7 @@ struct state {
 };
 extern struct state lcd_bmp_file;                       /* 2110 bytes */
 #define s lcd_bmp_file
-_Static_assert(sizeof(struct state) <= 2110, "the variables do not fit into the buffer");
+_Static_assert(sizeof(struct state) <= FREE, "the variables do not fit into the buffer");
 
 static int length(const char *t) { int n = 0; while (t[n]) n++; return n; }
 static int same(const char *a, const char *b) { while (*a && *a == *b) a++, b++; return *a == *b; }
@@ -161,6 +162,26 @@ static void restart(int which)
     s.hold[which] = main_get_ticks() + HOLD;
 }
 
+/* BPM:128 */
+static void take_bpm(const char *t)
+{
+    if (t[0] != 'B' || t[1] != 'P' || t[2] != 'M' || t[3] != ':')
+        return;
+    song_bpm.medium = prop_get(P_MEDIUM_ID);
+    song_bpm.track = s.track;
+    song_bpm.value = (t[4] - '0') * 100 + (t[5] - '0') * 10 + t[6] - '0';
+}
+
+/* The original asks its beat detector here, on every pass of the main loop, and corrects the answer by the tempo. The value from the tag goes first, if it belongs to the
+   song that plays. Without the main screen nobody asks MD for the next song: then the detector is used until the main screen is open again. */
+int vn_bpm(void)
+{
+    if (song_bpm.value && prop_get(P_MEDIUM) == 1 && (u32)prop_get(P_MEDIUM_ID) == song_bpm.medium
+        && ((prop_get(P_ALBUM) & 0xFFF) << 12 | (prop_get(P_TRACK) & 0xFFF)) == song_bpm.track)
+        return song_bpm.value;
+    return play_get_bpm();
+}
+
 /* Asks MD for 32 characters. Not more than one question in a pass of the main loop, because the keys and the platter wait for it */
 static void ask(void)
 {
@@ -181,6 +202,11 @@ static void ask(void)
             return;
         answer[0] = 0;
     }
+    if (s.part == 5) {
+        s.part = 0;
+        take_bpm(answer);
+        return;
+    }
     for (i = 0; i < 32 && answer[i]; i++) {
         char c = answer[i];
         to[i] = c >= 'a' && c <= 'z' ? c - 32 : c < ' ' || c > '~' ? '_' : c;
@@ -188,8 +214,7 @@ static void ask(void)
     to[i] = 0;
     s.part += i == 32 || second ? 1 : 2;                /* the second half only if the first one is full */
     if (s.part < 5)
-        return;
-    s.part = 0;
+        return;                                         /* 5: the names are complete */
     if (same(s.text[ARTIST], s.text[TITLE]))            /* an MD program that does not know the question answers with the title every time */
         s.text[ARTIST][0] = 0;
     restart(ARTIST);
@@ -201,6 +226,7 @@ static void forget(u32 delay)
 {
     s.track = -1;
     s.part = s.tries = 0;
+    song_bpm.value = 0;
     s.due = main_get_ticks() + delay;
     s.text[ARTIST][0] = s.text[TITLE][0] = 0;
     s.redraw = D_ALL;

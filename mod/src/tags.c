@@ -1,10 +1,10 @@
-/* Artist and title of a song for the main screen of SC: from the ID3 tag, and what is missing there from the name of the file. */
+/* Artist, title and beats per minute of a song for the main screen of SC: from the ID3 tag. If artist or title are missing there, from the name of the file. */
 #include "vnext.h"
 
 #define MAX_FRAMES 200                  /* parts of a tag that are looked at */
 #define MAX_SLOW 16384                  /* a tag with "unsynchronisation" has to be read byte by byte: no further than this */
 
-static struct { const struct track *track; char artist[NAME_SIZE], title[NAME_SIZE]; } now;     /* the last song that was asked for */
+static struct { const struct track *track; char artist[NAME_SIZE], title[NAME_SIZE], bpm[NAME_SIZE]; } now;     /* the last song that was asked for */
 
 void tags_forget(void) { now.track = 0; }
 
@@ -136,19 +136,19 @@ static u32 size4(struct input *in, const u8 *f)
     return a;
 }
 
-static void read_id3v2(struct reader *r)
+static void read_id3v2(struct reader *r, u32 start)
 {
-    struct input in = { r, 10, 0, 0, 0, 0 };
+    struct input in = { r, start + 10, 0, 0, 0, 0 };
     u8 f[10];
     int version, head, i, c, count;
     u32 size, begin, whole;                             /* whole: unsynchronisation of the complete tag, the sizes do not count the extra bytes */
 
-    if (reader_read(r, 0, f, 10) < 10 || f[0] != 'I' || f[1] != 'D' || f[2] != '3' || ((f[6] | f[7] | f[8] | f[9]) & 0x80))
+    if (reader_read(r, start, f, 10) < 10 || f[0] != 'I' || f[1] != 'D' || f[2] != '3' || ((f[6] | f[7] | f[8] | f[9]) & 0x80))
         return;
     version = f[3];
     if (version < 2 || version > 4 || (version == 2 && (f[5] & 0x40)))
         return;
-    in.end = 10 + be28(f + 6);
+    in.end = in.pos + be28(f + 6);
     in.unsync = whole = version < 4 && (f[5] & 0x80);
     if (f[5] & 0x40) {                                  /* additional header */
         in.left = 4;
@@ -161,7 +161,7 @@ static void read_id3v2(struct reader *r)
             ;
     }
     head = version == 2 ? 6 : 10;
-    for (count = 0; count < MAX_FRAMES && !(now.artist[0] && now.title[0]); count++) {
+    for (count = 0; count < MAX_FRAMES && !(now.artist[0] && now.title[0] && now.bpm[0]); count++) {
         char *to = 0;
         in.left = head;
         for (i = 0; i < head; i++) {
@@ -178,6 +178,8 @@ static void read_id3v2(struct reader *r)
             to = now.artist;
         else if (version == 2 ? !memcmp(f, "TT2", 3) : !memcmp(f, "TIT2", 4))
             to = now.title;
+        else if (version == 2 ? !memcmp(f, "TBP", 3) : !memcmp(f, "TBPM", 4))
+            to = now.bpm;
         begin = in.pos;
         in.left = size;
         if (to && !to[0] && (version == 2 || !(f[9] & (version == 3 ? 0xC0 : 0x0C)))) {     /* neither compressed nor encrypted */
@@ -195,7 +197,7 @@ static void read_id3v2(struct reader *r)
             in.end = end;
         }
         if (whole) {
-            if (in.pos + in.left > MAX_SLOW)
+            if (in.pos + in.left > start + MAX_SLOW)
                 return;
             while (next(&in) >= 0)
                 ;
@@ -295,18 +297,42 @@ static void use_file_name(const struct track *t)
     }
 }
 
-/* artist or title, up to NAME_SIZE - 1 characters. The card must be locked. Reads a few KB at the first question about a song */
+/* The card must be locked. Reads a few KB at the first question about a song */
+static void look_at(const struct track *t)
+{
+    struct reader *r;
+    u32 start = 0, size;
+    if (now.track == t)
+        return;
+    r = examiner_open(t);
+    now.track = t;
+    now.artist[0] = now.title[0] = now.bpm[0] = 0;
+    if (t->wav && !(start = wav_chunk(r, t->size, "id3 ", &size)))
+        start = wav_chunk(r, t->size, "ID3 ", &size);
+    if (start || !t->wav)
+        read_id3v2(r, start);
+    if (!t->wav && (!now.artist[0] || !now.title[0]))
+        read_id3v1(r, t->size);
+    if (!now.artist[0] || !now.title[0])
+        use_file_name(t);
+}
+
+/* artist or title, up to NAME_SIZE - 1 characters */
 const char *track_name(const struct track *t, int artist)
 {
-    if (now.track != t) {
-        struct reader *r = examiner_open(t);
-        now.track = t;
-        now.artist[0] = now.title[0] = 0;
-        read_id3v2(r);
-        if (!now.artist[0] || !now.title[0])
-            read_id3v1(r, t->size);
-        if (!now.artist[0] || !now.title[0])
-            use_file_name(t);
-    }
+    look_at(t);
     return artist ? now.artist : now.title;
+}
+
+/* "128", or "127.95" from some programs. What makes no sense counts as missing. SC shows 300 at most, with the tempo */
+u32 track_bpm(const struct track *t)
+{
+    const char *s = now.bpm;
+    u32 v = 0;
+    look_at(t);
+    while (digit(*s) && v < 1000)
+        v = 10 * v + *s++ - '0';
+    if ((*s == '.' || *s == ',') && s[1] >= '5' && s[1] <= '9')
+        v++;
+    return v >= 40 && v <= 250 ? v : 0;
 }

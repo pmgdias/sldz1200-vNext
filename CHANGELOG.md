@@ -2,6 +2,15 @@
 
 Versions of the modified SL-DZ1200 firmware. The number is `VERSION` in `mod/build.py`; from 1.1 on the unit shows it when it is switched on. What has been confirmed on a real turntable is listed in [docs/modifying.md](docs/modifying.md#what-is-known-from-the-real-unit).
 
+## 1.1.003
+
+Runs on a real turntable since 25 December 2026, and the measurement page with both tests works there. WAV files play cleanly. BPM and the slower text have not been reported yet. Replace both `.DAT` files.
+
+- **WAV files** from the card: 16 bits, 44.1 kHz, stereo or mono. They are in one list with the MP3 files. On a card that already contained WAV files, the track numbers change and stored cue points are not found any more. See [WAV files](docs/modifying.md#wav-files).
+- **BPM from the ID3 tag** instead of the measured value, if there is one. See [Beats per minute](docs/modifying.md#beats-per-minute).
+- **Measurement page** for the real unit: hold EXECUTE for two seconds. It shows buffer level, speed of decoder and card, and read errors, and has a decoder test and a card test. See [Measurement page](docs/modifying.md#measurement-page).
+- Long artists and titles run at half the speed, one dot every 0.1 s, so that they leave less of a trail on the display.
+
 ## 1.1.002
 
 Has been running on a real turntable (25 December 2026). How artist and title look there is not reported yet. Replace both `.DAT` files.

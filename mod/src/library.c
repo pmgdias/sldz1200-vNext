@@ -1,4 +1,4 @@
-/* Finds the MP3 files of a card and puts them into one list: folder by folder, names in alphabetical order.
+/* Finds the MP3 and WAV files of a card and puts them into one list: folder by folder, names in alphabetical order.
    SC treats the card like SD-Audio, that is as one album, so there is no album level. */
 #include "vnext.h"
 #include "disk.h"
@@ -59,9 +59,13 @@ static void copy_name(char *to, u32 size, const TCHAR *from, u32 length)
         to[n++] = 0;
 }
 
-static int ends_with_mp3(const TCHAR *s, u32 n)
+static int ends_with(const TCHAR *s, u32 n, const char *own)
 {
-    return n > 4 && s[n - 4] == '.' && (s[n - 3] | 32) == 'm' && (s[n - 2] | 32) == 'p' && s[n - 1] == '3';
+    u32 i;
+    for (i = 0; i < 4 && n > 4; i++)
+        if (s[n - 4 + i] != (u8)own[i] && s[n - 4 + i] + 32 != (u8)own[i])
+            return 0;
+    return n > 4;
 }
 
 /* Sorts the entries from first on by name; entries are size bytes long and start with a 32-byte name. Equal names keep their order.
@@ -168,9 +172,10 @@ int library_scan(void)
                     copy_name(folders[depth].name, sizeof folders[0].name, f.fname, i);
                     folders[depth++].cluster = cluster;
                 }
-            } else if (n < MAX_TRACKS && ends_with_mp3(f.fname, i) && f.fsize >= 1024 && cluster) {
+            } else if (n < MAX_TRACKS && (ends_with(f.fname, i, ".mp3") || ends_with(f.fname, i, ".wav")) && f.fsize >= 1024 && cluster) {
                 memset(&tracks[n], 0, sizeof tracks[n]);
                 copy_name(tracks[n].title, sizeof tracks[0].title + sizeof tracks[0].more, f.fname, i - 4);
+                tracks[n].wav = ends_with(f.fname, i, ".wav");
                 tracks[n].cluster = cluster;
                 tracks[n++].size = f.fsize;
             }

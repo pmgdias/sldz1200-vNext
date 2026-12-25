@@ -21,6 +21,10 @@ sda_reset_all           = 0x0090607c;
 
 cdmp3_prepare           = 0x0092f258;
 cdmp3_stream            = 0x0092f34c;
+cdmp3_dsp_begin         = 0x0092f130;
+cdmp3_first_frame       = 0x00c53778;
+cdmp3_last_frame        = 0x00c5377c;
+dsp_out_wait_done       = 0x0092edb4;
 mp3_sector_to_frame     = 0x0092f640;
 dec_index_put           = 0x0092fa74;
 dec_index_clear         = 0x0092f9a4;

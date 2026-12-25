@@ -84,8 +84,8 @@ def run(seed):
             files(0x10, 8, 0, 1)
             u.run(ms=r.randrange(1, 200))
             files(0x10, 0x1B, 0, 0)
-        if what != "session" and u.took > (1500 if what in ("05", "0D", "CD", "SD") else 1000):      # SC does not wait for an answer to these four. Starting a card
-            # can take 0.75 s, and other questions wait for it (since version 1.0); after 500 ms SC repeats its question, up to five times
+        if what != "session" and u.took > (2000 if what in ("05", "0D", "CD", "SD") else 1000):      # SC does not wait for an answer to these four. They wait until a card has
+            # been started: up to 1.8 s if it is exchanged meanwhile (the same in 1.1.002). Starting a card can take 0.75 s, and other questions wait for it (since version 1.0); after 500 ms SC repeats its question, up to five times
             slow.append((what, round(u.took)))
         count += 1
         u.run(ms=r.choice((1, 5, 20, 100, 400)))

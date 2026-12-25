@@ -12,7 +12,7 @@
 
 struct name { short track; char text[33]; };            /* track -1 = empty */
 struct state {
-    u8 ask, angle, repeats, current_shown;
+    u8 ask, angle, repeats, figures;                    /* figures: the measurement page is shown instead of the list */
     short selected, count, current, shift;
     int seconds;                                        /* remaining time on the display */
     u8 left[128], right[128];                           /* first and last dot of every row that is inside the round window and clear of the key legend */
@@ -20,7 +20,7 @@ struct state {
 };
 extern struct state lcd_bmp_file;                       /* 2110 bytes */
 #define s lcd_bmp_file
-_Static_assert(sizeof(struct state) <= 2110, "the variables do not fit into the buffer");
+_Static_assert(sizeof(struct state) <= FREE, "the variables do not fit into the buffer");
 
 /* Characters 20 to 5F and 7B to 7E: seven rows of four dots each, top row in the highest digit */
 static const u32 font[] = {
@@ -126,6 +126,7 @@ static void sign_dot(int column, int row, int x, int y)
 static void legend(void)
 {
     static const u8 signs[4][7] = { { 8, 24, 56, 127, 56, 24, 8 }, { 0, 8, 28, 62, 127, 0, 0 }, { 0, 127, 62, 28, 8, 0, 0 }, { 8, 12, 14, 127, 14, 12, 8 } };  /* back up down load; bit 6 = left */
+    const u8 (*sign)[7] = s.figures ? figures_signs : signs;
     static const u8 places[4][2] = { { 33, 12 }, { 53, 20 }, { 74, 20 }, { 94, 12 } };
     int x, y, i, k, in = 2 * inner();
 
@@ -144,7 +145,7 @@ static void legend(void)
     if (!s.ask) {
         for (k = 0; k < 4; k++)
             for (i = 0; i < 49; i++)
-                if (signs[k][i / 7] >> (6 - i % 7) & 1)
+                if (sign[k][i / 7] >> (6 - i % 7) & 1)
                     sign_dot(places[k][0], places[k][1], i % 7 - 3, i / 7 - 3);
         return;
     }
@@ -267,16 +268,21 @@ static void draw_names(void)
     lcd_update();
 }
 
-static void draw_list(void)
+static void draw_head(const char *title)
 {
     int i, y;
     lcd_clear();
     legend();
-    draw_time(time_row());
-    centred(turned(15, 7), "ALL SONGS");
+    centred(turned(15, 7), title);
     y = turned(23, 1);
     for (i = s.left[y] > 21 ? s.left[y] + 3 : 24; i < 104 && i < s.right[y] - 2; i++)
         lcd_base_layer[y][i] = 1;
+}
+
+static void draw_list(void)
+{
+    draw_head("ALL SONGS");
+    draw_time(time_row());
     draw_names();
 }
 
@@ -324,6 +330,24 @@ static void draw(void)
         draw_question();
     else
         draw_list();
+}
+
+/* ---- the measurement page (figures.c) uses the window, the legend and the memory of the names. The rows are those of the list */
+
+void *window_memory(void) { _Static_assert(sizeof s.names >= 1600, "too little for figures.c"); return s.names; }
+
+void window_open(const char *title)
+{
+    s.angle = prop_get(P_ANGLE) & 3;
+    measure();
+    draw_head(title);
+}
+
+void window_line(int i, const char *text)
+{
+    int y = row_of(i);
+    clear(0, y, 127, y + 6);
+    centred(y, text);
 }
 
 /* ---- events */
@@ -443,8 +467,13 @@ int vn_browse_screen(u32 id, u32 value)
 {
     int i;
     id &= 0xFFFF;
+    if (s.figures && id != M_OPEN && id != M_CLOSE && id != M_READY && id != P_MEDIUM && id != P_SD && id != P_TRACKS) {
+        figures_event(id, value);
+        return 0;
+    }
     switch (id) {
     case M_OPEN:
+        s.figures = 0;
         ui_claim_lcd_keys(1);
         for (i = 0; i < NAMES; i++)
             s.names[i].track = -1;
@@ -458,6 +487,8 @@ int vn_browse_screen(u32 id, u32 value)
         prop_set(BY_SCREEN | M_TICK, TICK);
         break;
     case M_CLOSE:
+        if (s.figures)
+            figures_event(M_CLOSE, 0);
         prop_set(SILENT | M_TIMEOUT, 0);
         prop_set(SILENT | M_TICK, 0);
         break;
@@ -473,6 +504,13 @@ int vn_browse_screen(u32 id, u32 value)
         if (!s.ask)
             next_name();
         break;
+    case M_HELD:                                        /* EXECUTE is still held since it has opened the browser */
+        if (value == K_EXECUTE && !s.ask) {
+            prop_set(SILENT | M_TIMEOUT, 0);
+            s.figures = 1;
+            figures_open();
+        }
+        break;
     case P_ANGLE:
         draw();
         break;
@@ -485,6 +523,8 @@ int vn_browse_screen(u32 id, u32 value)
     }
     return 0;
 }
+
+void window_close(void) { leave(); }
 
 /* a card is selected and ready, and has one list of songs */
 int browser_can_open(void)

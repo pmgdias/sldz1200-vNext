@@ -87,6 +87,7 @@ class EmptyDrive:
 
 
 class Unit:
+    poll_step = 20.0                # microseconds
     guard = 0                       # microseconds of computing time after which an endless loop is reported; slow, only for debugging
 
     def __init__(self, path, decoder=None, cpi=6.0, host=None):
@@ -121,6 +122,7 @@ class Unit:
         self.decoder = decoder
         self.pending = self.sending = None
         self.next_ms = 1000.0
+        self.next_block = 0.0                                  # when the link to SC is free again (blocks that need no decoder)
         self.in_irq = self.running = False
         self.polls = self.main_calls = 0
         self.reader_starts, self.reader_at = 0, 0.0
@@ -282,7 +284,7 @@ class Unit:
     def k_nothing(self, t, *a): return 0
     def k_ticks(self, t, *a):
         self.polls += 1
-        self.t += 1.0 if self.polls < 10 else 20.0             # somebody is waiting in a loop: larger steps save computing time
+        self.t += 1.0 if self.polls < 10 else self.poll_step   # somebody is waiting in a loop: larger steps save computing time
         return int(self.t // 2000)
 
     def k_delay(self, t, n, *a):
@@ -439,9 +441,10 @@ class Unit:
         flag = 0x40000 + 2 * 0x63B0
         if self.r8(0xD8E9F2) == 0:                             # pull mode
             rd, wr = self.r16(0x40208), self.r16(0x4020A)
-            if rd != wr and self.r16(0x40204):
+            if rd != wr and self.r16(0x40204) and self.t >= self.next_block:
+                self.next_block = max(self.t - 1000, self.next_block) + 3200
                 h = 0x40000 + 2 * self.r16(0x40204) + 8 * rd
-                self.sectors.append((self.t, self.pair(h), self.pair(h + 4), None))
+                self.sectors.append((self.t, self.pair(h), self.pair(h + 4), self.mem(0x900000 + 2 * self.pair(0x40200) + 2352 * rd, 2352)))
                 self.w16(0x40208, (rd + 1) % self.r16(0x40206))
         elif self.r16(flag) == 1:
             if self.sending is None:                           # one block takes 3.2 ms on the link to SC

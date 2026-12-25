@@ -23,8 +23,12 @@ extern u8 lcd_overlay_layer[32][128];                   /* always next to the fo
 enum { MAIN = 0x11, BROWSER = 0x15 };                   /* screens */
 enum { P_PLAY = 0, P_STATE = 1, P_MEDIUM = 2, P_MEDIUM_ID = 3, P_ALBUM = 4, P_TRACK = 5, P_FRAME = 6, P_REMAIN = 7, P_ANGLE = 0x0E, P_SD = 0x12, P_CD_PLAYER = 0x13, P_AUTO_CUE = 0x1D,
        P_ALBUMS = 0x56, P_TRACKS = 0x57, P_LENGTH = 0x58 };
+#define FREE 2092                                       /* bytes of lcd_bmp_file for the screen that is open; behind them is song_bpm, see link.ld */
+struct bpm { u32 medium; int track; u32 value; };       /* from the tag; value 0 = not there. track with album in bits 12-23 */
+extern struct bpm song_bpm;
+
 enum { K_EXECUTE = 0x1010, K_PLUS = 0x1021, K_MINUS = 0x1022, K_NEXT = 0x1023, K_PREVIOUS = 0x1024 };
-enum { M_OPEN = 0x3001, M_CLOSE = 0x3002, M_TITLE = 0x300F, M_TIMEOUT = 0x300D, M_TICK = 0x300E, M_LOOP = 0x3011, M_READY = 0x400B };
+enum { M_OPEN = 0x3001, M_CLOSE = 0x3002, M_TITLE = 0x300F, M_TIMEOUT = 0x300D, M_TICK = 0x300E, M_HELD = 0x3010, M_LOOP = 0x3011, M_READY = 0x400B };
 #define BY_SCREEN 0x06000000
 #define BY_CONTROL 0x02000000
 #define SILENT 0x00010000
@@ -33,5 +37,15 @@ enum { M_OPEN = 0x3001, M_CLOSE = 0x3002, M_TITLE = 0x300F, M_TIMEOUT = 0x300D, 
 #define SMALL_WIDTH 5                                   /* of a small character with its gap */
 u32 small_glyph(char c);                                /* capitals and signs: seven rows of four dots each, top row in the highest digit */
 int browser_can_open(void);
+/* for the measurement page, which is a part of the browser: */
+void *window_memory(void);                              /* 1,600 bytes */
+void window_open(const char *title);                    /* empty picture with title and key legend */
+void window_line(int i, const char *text);              /* row 0 to 6: centred, small; clears the row first */
+void window_close(void);
+
+/* figures.c */
+extern const u8 figures_signs[4][7];                    /* for the key legend */
+void figures_open(void);
+void figures_event(u32 id, u32 value);
 
 #endif
