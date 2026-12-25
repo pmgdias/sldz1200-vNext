@@ -161,6 +161,52 @@ static u32 last_cbr_frame(struct reader *r, struct track *t, u32 good)
     return good;
 }
 
+/* ---------------------------------------------------------------- frames on their way to the decoder */
+/* The decoder loses count when a frame contains much more than its music needs, as in digital silence at 320 kbps: 1000 bytes of filler. It then skips every
+   second frame, and if the music starts on such a frame, it plays garbage until the next request. The original's own silent frames have 626 bytes at 44.1 kHz.
+   So the filler is taken out here: the frame gets the lowest bit rate that has room for its own data at the beginning and for the last 511 bytes, which may
+   already belong to the next frame (main_data_begin has 9 bits). Position in the file and playing time are not affected.
+   Used for the card and for discs. data = the frame without its first byte if the frame before had an odd length; there must be a spare byte behind it. */
+#define FILLER_LIMIT 900
+u32 vn_cdmp3_dsp_feed(u32 frame, u8 *data, u32 bytes)
+{
+    static u32 buffer[1444 / 4];
+    u8 *to = (u8 *)buffer, h[4];
+    u32 odd = cdmp3_carry != 0, i, k, bit, used = 0, begin, own, head, side, parts, n;
+
+    h[0] = odd ? 0xFF : data[0];
+    for (i = 1; i < 4; i++)
+        h[i] = data[i - odd];
+    /* Shorter frames never had the problem (835 bytes, 256 kbps, are fine): the decoder gets them as from the original player. The same goes for frames with a
+       checksum, because it covers the header. */
+    if (bytes + odd <= FILLER_LIMIT || !(h[1] & 1) || frame_length(h) != bytes + odd)
+        return orig_cdmp3_dsp_feed(frame, data, bytes);
+    parts = (h[3] >> 6) == 3 ? 2 : 4;                   /* granules x channels */
+    side = parts == 2 ? 17 : 32;
+    bit = parts == 2 ? 18 : 20;
+    head = 4 + side - odd;                              /* header and side information as they lie in data */
+    begin = data[4 - odd] << 1 | data[5 - odd] >> 7;
+    for (i = 0; i < parts; i++, bit += 59)              /* part2_3_length, 12 bits */
+        for (k = bit; k < bit + 12; k++)
+            used += (data[4 - odd + (k >> 3)] >> (7 - (k & 7)) & 1) << (bit + 11 - k);
+    used = (used + 7) >> 3;
+    own = used > begin ? used - begin : 0;
+    h[2] &= 0x0D;                                       /* without bit rate and padding */
+    for (i = 1; i < 15; i++) {
+        h[2] = (h[2] & 0x0F) | i << 4;
+        n = frame_length(h);
+        if (n >= 4 + side + own + 511)
+            break;
+    }
+    if (i == 15 || n >= bytes + odd)
+        return orig_cdmp3_dsp_feed(frame, data, bytes);
+    n -= odd;
+    memcpy(to, data, head + own);
+    to[2 - odd] = h[2];
+    memcpy(to + head + own, data + bytes - (n - head - own), n - head - own);
+    return orig_cdmp3_dsp_feed(frame, to, n);
+}
+
 /* ---------------------------------------------------------------- examining a file */
 static struct track *examined;          /* file that the reader "examiner" has open */
 

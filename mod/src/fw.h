@@ -35,6 +35,7 @@ int cdmp3_stream(u32 first, u32 count);             /* decodes sectors (1/75 s) 
 u32 mp3_sector_to_frame(u32 sector, u32 *offset);
 void dec_index_put(u32 frame, u32 offset);          /* tells the player where a frame starts in the file */
 void dec_index_clear(void);
+extern u8 cdmp3_carry;                              /* 1 = the last frame had an odd length: the decoder already has the first byte of the next one */
 void cd_deselect(void);                             /* stops everything the disc side is doing */
 extern u32 cdmp3_track_word;                        /* bit 24 SD, bits 23-12 album, bits 11-0 track */
 extern u32 cdmp3_data_end;                         /* 0 = the open track cannot be played */
@@ -78,6 +79,7 @@ int orig_mp3l_set_title(u32 album, u32 track, const char *text, int n);
 u32 orig_sdp_block_request(const u16 *req);
 int orig_usr_pnl_create(int medium, u32 id, u32 size);      /* panel data of a medium (0 disc, 1 card): new file on the card */
 int orig_usr_pnl_delete(int medium, u32 id);
+u32 orig_cdmp3_dsp_feed(u32 frame, u8 *data, u32 bytes);
 extern u32 cdf_pos;                            /* what the original cdf_tell returns */
 
 /* DSP memory seen by the ARM */

@@ -25,6 +25,7 @@ mp3_sector_to_frame     = 0x0092f640;
 dec_index_put           = 0x0092fa74;
 dec_index_clear         = 0x0092f9a4;
 cd_deselect             = 0x00924e78;
+cdmp3_carry             = 0x00c53774;
 cdmp3_track_word        = 0x00c5378c;
 cdmp3_data_end         = 0x00c55f9c;
 mp3_rate_index          = 0x00c57bfc;

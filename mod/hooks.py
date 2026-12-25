@@ -21,6 +21,7 @@ ENTRIES = [
     (0x0092636C, 0xE92D4070, "cdf_read_tail",          "vn_cdf_read_tail",         True),
     (0x00927758, 0xE92D4000, "mp3l_get_title",         "vn_mp3l_get_title",        True),
     (0x009276AC, 0xE92D4030, "mp3l_set_title",         "vn_mp3l_set_title",        True),
+    (0x0092F1C4, 0xE92D4070, "cdmp3_dsp_feed",         "vn_cdmp3_dsp_feed",        True),    # every MP3 frame for the decoder, from disc and card
     (0x009240B0, 0xE59FCE28, "cd_abort_requested",     "vn_cd_abort_requested",    False),
     (0x0092A9C4, 0xE92D4070, "sdp_block_request",      "vn_sdp_block_request",     True),    # card driver of the unit's own files
     (0x0092B358, 0xE3A0C038, "sdp_card_switch",        "vn_card_switch",           False),   # contact that reports a card in the slot

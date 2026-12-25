@@ -115,6 +115,20 @@ What else the emulator showed: **[run]**
 The decoder uses its flag "MPEG-1: two granules per frame" (DSP address `0x6289`) before it sets it for the first time, and neither a reset nor loading the program clears it. If the memory happens to contain 0 there after
 power-on, files above 128 kbps lose frames until something else repairs the flag. **[run]** Any other value is harmless, and after the first good frame the flag stays right.
 
+#### Silence at 320 kbps
+
+A frame of constant bit rate has the same size whether there is music in it or not. In digital silence at 320 kbps, about 1,000 bytes of a frame are filler. The decoder loses count when a frame contains much more than its music needs,
+and then skips every second frame. If the music starts on a skipped frame, it plays garbage until the next request. **[run]** On the real unit, some songs of 320 kbps that begin with silence started garbled.
+
+The modified firmware therefore takes the filler out before the decoder gets the frame (`vn_cdmp3_dsp_feed` in [`mp3file.c`](../mod/src/mp3file.c)):
+
+* Only frames of more than 900 bytes are looked at. Smaller ones never had the problem; 835 bytes (256 kbps at 44.1 kHz) are fine.
+* The frame gets the lowest bit rate with room for its own data and for its last 511 bytes, which may already belong to the next frame.
+* Frames with a checksum stay as they are, because the checksum covers the header.
+* The position in the file and the playing time do not change.
+
+This works for discs and for the card. It is not part of the version with the bit-rate change only (`--only-bitrate`), which adds no code of this kind.
+
 ## MP3 files from the SD card
 
 The disc player gets all its data through five functions. **[code]**

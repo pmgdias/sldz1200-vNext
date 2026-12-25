@@ -127,6 +127,7 @@ What had to be solved beyond reading files:
 | While a track plays, SC also fetches the sound at stored cue points in other tracks | the index is kept for the last 16 files, so that changing between them takes a tenth of a second |
 | The decoder can lose frames of files above 128 kbps right after power-on | the flag it reads too early is set for it ([details](mp3-playback.md#a-start-up-quirk-of-the-decoder)) |
 | After one decoder time-out the original player stays stuck until a track is opened | the next request opens the track again |
+| The decoder loses count in digital silence at 320 kbps, and the music after it can start garbled | the filler is taken out of such frames before the decoder gets them ([details](mp3-playback.md#silence-at-320-kbps)) |
 
 ### Large cards
 
@@ -169,6 +170,7 @@ The list with the expected instructions is [`hooks.py`](../mod/hooks.py). In `md
 | `0092d544` | audio requests for the card | prepares the track and starts the player |
 | `009265e0`, `00926308`, `009261e0`, `009263e4`, `0092636c` | file functions of the MP3 player | disc or card |
 | `00927758`, `009276ac` | track titles | same |
+| `0092f1c4` | hands every MP3 frame to the decoder, from disc and card | takes the filler out of large frames |
 | `009240b0` | "stop?" test in the decode loop | a new request for the card also has to stop the player |
 | `0092a9c4` | driver for the unit's own files | refuses SDHC cards at once instead of after 5 seconds; also prevents formatting one by mistake, and keeps two tasks from using the controller at the same time |
 | `0091fe74`, `00920e2c` | creating and deleting a panel file | not for a card that only shows a message |
@@ -185,7 +187,7 @@ In `sc_app`:
 | Memory of MD | Range |
 |---|---|
 | Name of the firmware in flash | from `0016e830`, 44 bytes |
-| New code in flash | from `00170000`, 22 KB used; the limit is `002effff` |
+| New code in flash | from `00170000`, 23 KB used; the limit is `002effff` |
 | New code and variables in SDRAM | `00e00000-00f6ffff`; free up to `010fffff` |
 | Semaphore | 7 (unused by the original) |
 
@@ -198,7 +200,7 @@ New code of SC lies in its flash from `002811e0` to `0028136b`.
 | [`test_card.py`](../mod/test/test_card.py) | SD, SDHC and SDXC cards from 30 MB to 128 GB start and mount; files near the end of the card are found; order, names and lengths are right; cards with only one working data line still work, and so does a controller that gets stuck on the new command; files without length information or without usable contents do not hold up the card; rubbish behind the music, cut-off files and wrong length headers do not disturb playing |
 | [`test_files.py`](../mod/test/test_files.py) | saving, loading and formatting with SC's own commands leave exactly the same card behind as with the original program; the panel file of a card that only shows a message is neither deleted nor replaced; SDHC cards are never written; if the card is exchanged between two writes, the new card is not touched |
 | [`test_damage.py`](../mod/test/test_damage.py) | cards with random damage neither hang the unit nor make it access foreign memory |
-| [`test_play.py`](../mod/test/test_play.py) | files from 96 to 320 kbps, constant and variable, mono and stereo, 32 to 48 kHz, also fragmented: the audio equals ffmpeg's, and jumps land on the exact sample. The real decoder program runs in a DSP emulator |
+| [`test_play.py`](../mod/test/test_play.py) | files from 96 to 320 kbps, constant and variable, mono and stereo, 32 to 48 kHz, also fragmented: the audio equals ffmpeg's, and jumps land on the exact sample; music after digital silence, or interrupted by it, plays correctly. The real decoder program runs in a DSP emulator |
 | [`test_disc.py`](../mod/test/test_disc.py) | an MP3 disc up to 192 kbps gives exactly the same decoder input and audio blocks as with the original file; a 320 kbps disc plays |
 | [`test_controller.py`](../mod/test/test_controller.py) | the new card driver works with every behaviour of the SD controller with which both original drivers work; read errors are repaired and never taken for good data |
 | [`test_stress.py`](../mod/test/test_stress.py) | random commands and card changes, with tasks interrupted at arbitrary points: in the end everything works, and an SDHC card never gets to the original start-up |
@@ -214,7 +216,7 @@ New code of SC lies in its flash from `002811e0` to `0028136b`.
 | 24 Dec 2026 | update with a card of 128 MB, formatted in the usual way | refused: CUE PADS 1 and 2 lit, CUE PAD 3 flashing, as in the simulation |
 | 24 Dec 2026 | update to version 1.0 (full), after `update-card.img` had been provided for this card | works |
 | 24 Dec 2026 | version 1.0, 64 GB card with ordinary MP3 files | the files are read. So the SD controller MN5772 passes the new command CMD8 on, and this SDXC card works with FAT32. Not reported yet: bit rates, tempo, long playing |
-| 24 Dec 2026 | version 1.0, songs of 320 kbps that begin with digital silence | some start garbled. The cause is known: the decoder loses count when a frame contains much more than its music needs. A correction exists, but is not part of version 1.1 as described here |
+| 24 Dec 2026 | version 1.0, songs of 320 kbps that begin with digital silence | some start garbled. The cause is known: the decoder loses count when a frame contains much more than its music needs. [Corrected](mp3-playback.md#silence-at-320-kbps) in version 1.1 **[run]**, not yet confirmed on the unit |
 
 Version 1.0 has no version on the display, does not know the messages `NO MP3 FILES ON THIS CARD`, `NO FILE SYSTEM` and `READ ERROR`, does not protect the panel file of a card with a message, and does not hand a small card with read errors to the
 original driver.

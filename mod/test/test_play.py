@@ -35,6 +35,19 @@ PARTS = {
 }
 
 
+# music that starts after digital silence, or is interrupted by it: silent frames with a lot of filler must not confuse the decoder. The condition says when it is silent
+SILENT = {
+    "silent_320": (44100, 6, "-b:a 320k", 1, 64, 1, [(0, 60), (60, 60)], "lt(t,0.2)"),
+    "silent_320b": (44100, 6, "-b:a 320k", 0, 64, 1, [(0, 60), (60, 60)], "lt(t,0.226)"),        # one frame later: the decoder skipped every second one
+    "silent_gaps": (44100, 6, "-b:a 320k", 0, 64, 1, [(0, 60), (60, 60), (150, 60)], "gt(mod(t,0.4),0.25)"),
+    "silent_256": (44100, 6, "-b:a 256k", 0, 64, 1, [(0, 60), (60, 60)], "lt(t,0.226)"),
+    "silent_mono": (44100, 6, "-ac 1 -b:a 320k", 0, 64, 1, [(0, 60), (60, 60)], "lt(t,0.226)"),
+    "silent_32": (32000, 6, "-b:a 256k", 0, 64, 1, [(0, 60), (60, 60)], "lt(t,0.25)"),
+    "silent_48": (48000, 6, "-b:a 320k", 0, 64, 1, [(0, 60), (60, 60)], "lt(t,0.2)"),
+}
+PARTS.update({name: p[:7] for name, p in SILENT.items()})
+
+
 def ffmpeg(*a):
     return subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *a], check=True, capture_output=True).stdout
 
@@ -44,7 +57,7 @@ def make(part, folder):
     f = os.path.join(folder, part + ".mp3")
     # noise: no two places are alike, so that a wrong position cannot match
     ffmpeg("-f", "lavfi", "-i", f"anoisesrc=r={rate}:a=0.6:d={secs}:c=brown:s=11", "-f", "lavfi", "-i", f"anoisesrc=r={rate}:a=0.5:d={secs}:c=brown:s=12",
-           "-filter_complex", "[0][1]join=inputs=2:channel_layout=stereo", "-id3v2_version", "3" if tag else "0",
+           "-filter_complex", "[0][1]join=inputs=2:channel_layout=stereo" + (f",volume=0:enable='{SILENT[part][7]}'" if part in SILENT else ""), "-id3v2_version", "3" if tag else "0",
            "-metadata", "title=" + "x" * 3000, "-c:a", "libmp3lame", *opt.split(), f)
     data = open(f, "rb").read()
     pcm = np.frombuffer(ffmpeg("-flags2", "+skip_manual", "-i", f, "-ar", "44100", "-ac", "2", "-f", "s16le", "-"), dtype="<i2").reshape(-1, 2).astype(float)
@@ -104,7 +117,13 @@ def run(part):
         per_frame, exact = {44100: (1152, 1152), 48000: (1058, 1058.4), 32000: (1586, 1587.6)}[rate]
         skip = 3000 if first == 0 else 0
         middle = (first * 588 + skip + 4500) / per_frame
+        if part in SILENT:                                 # every piece of the sound counts, not only its beginning
+            pieces_ok = [match(x[i:i + 4000], ref, first * 588 + i) for i in range(skip, len(x) - 4000, 4000) if np.abs(ref[first * 588 + i:first * 588 + i + 3000]).mean() > 200]
+            skip = next(i for i in range(skip, len(x) - 9000, 500) if np.abs(ref[first * 588 + i:first * 588 + i + 3000]).mean() > 200)
+            middle = (first * 588 + skip + 4500) / per_frame
         q, lag = match(x[skip:skip + 9000], ref, first * 588 + skip)
+        if part in SILENT:
+            q = min([q] + [p[0] for p in pieces_ok])
         lag = lag + per_frame - round(middle * (exact - per_frame))
         busy = sum(d[2] for d in u.decoded)
         ok = order and q > {44100: 0.99, 48000: 0.97, 32000: 0.96}[rate] and u.r8(0xCFA827) == 0
