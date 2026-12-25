@@ -19,6 +19,14 @@ python .claude/skills/vnext-build/scripts/make_build.py --test
 | `--only-bitrate` | the smallest change: 320 kbps from discs. `--test` then runs only the update simulation, because the other tests need the full version |
 | `--test` | all tests, a few minutes. Run it in the background. Leave it out only for a quick compile check |
 
+## Show the backlog first
+
+Before **every** build, also for a small change, a variant or a rebuild:
+
+1. Read `docs/backlog.md` again. It changes between builds, also through other sessions, so never use a list from memory or from earlier in the conversation.
+2. Show the user everything with status open or in work from **all four lists: bugs (B), tests on the turntable (T), features (F) and development tools (D)**. Each with ID, a few words and priority, priority 1 first; with the effort where the backlog gives one. If an item needs another one, say in words what that is, not only its ID. Name the items that are only simulated in one line below. Say what is in this build.
+3. Ask whether to build now or to add something first, and wait for the answer. A request to build that came before the list was shown does not count as the answer.
+
 ## Before building
 
 - `git status`: another session may have uncommitted work in `mod/`. Say so if the build would include it.

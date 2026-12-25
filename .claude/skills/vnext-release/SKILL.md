@@ -19,6 +19,8 @@ releases/                ignored by git: contains Panasonic's code
 
 ## Steps
 
+Before step 1, show the open bugs, tests, features and development tools and wait for the answer, as described in the `vnext-build` skill under "Show the backlog first". The release script builds, too.
+
 1. Agree on the number with the user. Small corrections and features raise the second digit. The display has room for `VNEXT ` and four characters.
 2. Set `VERSION` in `mod/build.py`, and add a section to `CHANGELOG.md`: what the user notices, known problems, and whether it was only simulated. Update version numbers in `docs/modifying.md` and the status of solved items in `docs/backlog.md`.
 3. The source must be committed. Ask before committing; stage files by name.
