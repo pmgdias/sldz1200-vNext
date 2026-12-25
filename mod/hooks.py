@@ -44,6 +44,15 @@ SC = [
 ]
 
 SC_FULL = [
-    (0x00238500, 0x00924EF0, "=vn_main_screen",   "table of screens, 11: main screen, where EXECUTE now opens the browser"),
+    (0x00238500, 0x00924EF0, "=vn_main_screen",   "table of screens, 11: main screen, now with artist and title; EXECUTE opens the browser"),
     (0x00238510, 0x00944708, "=vn_browse_screen", "table of screens, 15: empty and never opened by the original, now the browser"),
+    (0x00927AC0, 0x0093621C, "=vn_main_update",   "main screen: called instead of lcd_update"),
+    (0x00927AF0, 0x00924EF0, "=vn_main_screen",   "main screen: drawn again after PLEASE WAIT"),
+    (0x00925128, 0xE3A0106C, 0xE3A0106A,          "CUE BANK= two rows higher, which makes room for the track number"),
+    (0x00927060, 0xE3A0106B, 0xE3A01069,          "its number: cleared"),
+    (0x009270A0, 0xE3A0106B, 0xE3A01069,          "its number: bank in use"),
+    (0x009270C0, 0xE3A0106B, 0xE3A01069,          "its number: empty bank"),
+    (0x009270D8, 0xE3A0106B, 0xE3A01069,          "bank of the disc: cleared"),
+    (0x00927108, 0xE3A0106B, 0xE3A01069,          "bank of the disc: in use"),
+    (0x00927120, 0xE3A0106B, 0xE3A01069,          "bank of the disc: empty"),
 ]

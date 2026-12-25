@@ -53,6 +53,7 @@ def run(seed):
             x.t += r.randrange(300, 900)
     u.replace(0x9075B4, nothing_to_do)
     u.boot(Card(*kinds[now[0]][:3], ident=kinds[now[0]][3]))
+    u.host.exchanges = True
     vn = symbol("vn")
 
     def files(*b):
@@ -83,13 +84,15 @@ def run(seed):
             files(0x10, 8, 0, 1)
             u.run(ms=r.randrange(1, 200))
             files(0x10, 0x1B, 0, 0)
-        if what != "session" and u.took > (1500 if what in ("05", "0D", "CD", "SD") else 500):       # SC does not wait for an answer to these four
+        if what != "session" and u.took > (1500 if what in ("05", "0D", "CD", "SD") else 1000):      # SC does not wait for an answer to these four. Starting a card
+            # can take 0.75 s, and other questions wait for it (since version 1.0); after 500 ms SC repeats its question, up to five times
             slow.append((what, round(u.took)))
         count += 1
         u.run(ms=r.choice((1, 5, 20, 100, 400)))
     del events[:]
     if now[0] is None:
-        events.append((u.t, 0))
+        events.append((u.t + 200000, 0))                                 # not at once: openings below 20 ms are taken for a knock
+        u.run(ms=250)
     u.run(ms=700)
     u.command(1, SD)
     k = now[0]
@@ -98,7 +101,8 @@ def run(seed):
     u.command(5, SD | 1, 0, 30)
     u.run(lambda: not busy(u), 5000)
     u.run(ms=300)
-    blocks, lock = accepted(u, 1, 0, 30), u.sem[7][0]
+    blocks = accepted(u, 1, 0, 30)
+    lock = u.run(lambda: u.sem[7][0], 100)                               # may be in use at this very moment
     ok = good and blocks == 30 and lock == 1 and not wrong and not slow
     print(f"    {'ok  ' if ok else 'FAIL'} run {seed}: {count} commands, {u.switches} task switches at arbitrary points; at the end {'the' if good else 'NOT the'} right tracks, {blocks} of 30 blocks, "
           f"lock {'free' if lock else 'TAKEN'}; original start-up with an SDHC card: {len(wrong)}; late answers: {slow}")

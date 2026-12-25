@@ -1,0 +1,411 @@
+"""Artist and title on the main screen: MD's reading of the tags, and SC's screen with the answers of the complete MD program.
+
+    python test_names.py [part ...] [--save FOLDER]        --save: writes the pictures as PNG files (needs the package pillow)
+"""
+import os
+import struct
+import sys
+
+from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE
+from unicorn.arm_const import UC_ARM_REG_PC
+
+import test_browse
+from fatimage import Volume
+from mdsim import Unit
+from sdmodel import Card
+from test_both import RealMD, Sim
+from test_browse import BROWSER, EXECUTE, MAIN, OUT, PREVIOUS, STOCK, Browser
+from test_card import IMAGE, SD, expect, mp3
+from test_events import FastDecoder
+
+NEW, OLD = os.path.join(OUT, "DZ12SC.DAT"), os.path.join(STOCK, "DZ12SC.DAT")
+
+
+# ---- tags
+
+def size7(n):
+    return bytes(n >> 7 * i & 127 for i in (3, 2, 1, 0))
+
+
+def frame(name, data, version=3, flags=b"\0\0", size=None):
+    if version == 2:
+        return name + len(data).to_bytes(3, "big") + data
+    return name + (size or (size7(len(data)) if version == 4 else struct.pack(">I", len(data)))) + flags + data
+
+
+def tag(*frames, version=3, flags=0, pad=100):
+    body = b"".join(frames)
+    if flags & 0x80:
+        body = body.replace(b"\xFF\x00", b"\xFF\x00\x00").replace(b"\xFF\xFE", b"\xFF\x00\xFE").replace(b"\xFF\xFB", b"\xFF\x00\xFB")
+    body += bytes(pad)
+    return b"ID3" + bytes([version, 0, flags]) + size7(len(body)) + body
+
+
+def v1(title, artist):
+    return b"TAG" + title.encode("latin-1")[:30].ljust(30, b"\0") + artist.encode("latin-1")[:30].ljust(30, b"\0") + bytes(65)
+
+
+def utf16(s):
+    return b"\1\xFF\xFE" + s.encode("utf-16-le")
+
+
+PICTURE = frame(b"APIC", b"\0image/jpeg\0\3\0" + b"\xFF\xD8\xFF\x00" * 15000)
+LONG = "The Very Long Name Orchestra of the Northern Harbour Lights"
+# name of the file, tag in front, tag behind, artist, title
+FILES = [
+    ("01 a", tag(frame(b"TIT2", b"\0Second Floor"), frame(b"TPE1", b"\0Harbour Lights")), b"", "Harbour Lights", "Second Floor"),
+    ("02 b", tag(frame(b"TPE1", utf16("Bj\u00f6rk & Sigur R\u00f3s")), frame(b"TIT2", utf16("\u017bycie \u2013 \u201cLive\u201d"))), b"", "Bjork & Sigur Ros", 'Zycie - "Live"'),
+    ("03 c", tag(frame(b"TPE1", b"\3" + "Ann\0Bo\u00eb".encode(), 4), frame(b"TIT2", b"\3" + "D\u00e9j\u00e0 vu".encode(), 4), version=4), b"", "Ann, Boe", "Deja vu"),
+    ("04 d", tag(frame(b"TP1", b"\0Old Program", 2), frame(b"TT2", b"\0Short Names", 2), version=2), b"", "Old Program", "Short Names"),
+    ("05 e", tag(PICTURE, frame(b"TPE1", b"\0Behind"), frame(b"TIT2", b"\0The Picture")), b"", "Behind", "The Picture"),
+    ("06 f", tag(frame(b"TPE1", utf16("Un\u00ffsync")), frame(b"TIT2", utf16("Every FF")), flags=0x80), b"", "Unysync", "Every FF"),
+    ("07 g", b"", v1("Only the old tag", "Somebody"), "Somebody", "Only the old tag"),
+    ("08 Harbour Lights - Late Train Home (Extended Mix)", b"", b"", "Harbour Lights", "Late Train Home (Extended Mix)"),
+    ("09 - Harbour Lights - Deep End - Remix", b"", b"", "Harbour Lights", "Deep End - Remix"),
+    ("10. Harbour_Lights_-_Under_Lines", b"", b"", "", "Harbour_Lights_-_Under_Lines"),       # contains a space, so _ is taken as it is
+    ("11 no dash-here", b"", b"", "", "no dash-here"),                                         # 11 follows 10
+    ("13 Ghosts - Not a Number", b"", b"", "13 Ghosts", "Not a Number"),                       # there is no 12
+    ("50 Cent - Number", b"", b"", "50 Cent", "Number"),
+    ("Name - Of File", tag(frame(b"TPE1", b"\0Tag Artist")), b"", "Tag Artist", "Of File"),
+    ("Name - Of File 2", tag(frame(b"TIT2", b"\0Tag Title")), b"", "Name", "Tag Title"),
+    ("Name - Of File 3", tag(frame(b"TIT2", utf16("\u6771\u4eac")), frame(b"TPE1", b"\0  ")), b"", "Name", "Of File 3"),
+    ("n long", tag(frame(b"TIT2", b"\0" + b"T" * 32), frame(b"TPE1", b"\0" + LONG.encode() + b" and Friends")), b"", (LONG + " and Friends")[:64].strip(), "T" * 32),
+    ("o itunes", tag(frame(b"TPE1", b"\0" + b"A" * 199, 4, size=struct.pack(">I", 200)), frame(b"TIT2", b"\0Eight Bits", 4), version=4), b"", "A" * 64, "Eight Bits"),
+    ("p broken", tag(frame(b"TPE1", b"\0Cut", 3, size=b"\x7F\xFF\xFF\xFF")), b"", "", "p broken"),
+    ("q extra", tag(b"\0\0\0\6\0\0\0\0\0\0", frame(b"TIT2", b"\0Header"), frame(b"TPE1", b"\0More"), flags=0x40), b"", "More", "Header"),
+    ("r_-_under_lines", b"", b"", "r", "under lines"),
+    ("s packed - Yes", tag(frame(b"TPE1", b"\0xxx", 3, b"\0\x80")), b"", "s packed", "Yes"),
+]
+
+
+def answer(u, track, artist):
+    first, second = (u.command(0x0A, SD | track, 0, c) for c in ((1, 2) if artist else (3, 4)))
+    return (first + second if len(first.rstrip(b"\0")) == 32 else first).rstrip(b"\0").decode("ascii")
+
+
+def unit(files, frames=30):
+    v = Volume(32, 62325760, 64, card_sectors=62333952, first_cluster=900000)
+    f = v.folder(v.rootdir, "Set 1")
+    for i, (name, front, back, *_) in enumerate(files):
+        v.file(f, name + ".mp3", mp3(frames, 128, tag=front, end=back, seed=i))
+    u = Unit(IMAGE, decoder=FastDecoder())
+    u.boot(Card("sdhc", 62333952, v.finish()))
+    u.select_card()
+    return u
+
+
+def tags():
+    files = sorted(FILES, key=lambda f: f[0].lower())
+    u = unit(files)
+    ok = expect("songs", u.command(9, SD), len(files))
+    slowest = 0
+    for i, f in enumerate(files):
+        t = u.t
+        got = answer(u, i, 1), answer(u, i, 0)
+        slowest = max(slowest, (u.t - t) / 1000)
+        ok &= expect(f"{f[0]!r}", got, (f[3], f[4]))
+        ok &= u.command(0x0A, SD | i).rstrip(b"\0").decode() == f[0][:32]                        # the question of the original
+        ok &= u.command(0x0B, SD | i) == 30 * 1152 // 588                                        # length: the reader is shared
+    print(f"         four questions take {slowest:.0f} ms at most")
+    ok &= expect("fast enough (limit 500 ms for one)", slowest < 300, True)
+    ok &= expect("no such song", u.command(0x0A, SD | 0xFFE, 0, 1)[:1], b"\xFF")
+    return ok
+
+
+def counting():
+    """a file whose frames have to be counted for a while, with questions about another one in between"""
+    v = Volume(32, 62325760, 64, card_sectors=62333952, first_cluster=900000)
+    f = v.folder(v.rootdir, "Set 1")
+    v.file(f, "a.mp3", mp3(10, 128))
+    v.file(f, "b - c.mp3", mp3(9000, vbr=lambda i: (128, 320, 192, 224)[i % 4]))
+    u = Unit(IMAGE, decoder=FastDecoder())
+    u.boot(Card("sdhc", 62333952, v.finish()))
+    u.select_card()
+    n = calls = 0
+    while not n and calls < 100:
+        n, calls = u.command(0x0B, SD | 1), calls + 1
+        ok = answer(u, 0, 0) == "a" and answer(u, 1, 1) == "b"
+    print(f"         {calls} questions until the length was known")
+    return expect("length is right, names too", (n, ok, calls > 1), (9000 * 1152 // 588, True, True))
+
+
+# ---- the screen
+
+SONGS = [("", ""), ("Harbour Lights", "Second Floor"), ("Harbour Lights", "Late Train Home (Extended Mix)"), (LONG, "Q"), ("", "No Artist"), ("Gypsy, Jr. & Co", "(What) a {Day}; Yes, @ 100%")]
+
+
+class Screen(Browser):
+    def __init__(self, songs=SONGS, **k):
+        self.songs, self.parts = songs, []
+        super().__init__([t for _, t in songs], **k)
+
+    def answer(self, code, a):
+        if code == 0x0A and self.part:
+            self.parts.append((a & 0xFFF, self.part))
+            text = self.songs[a & 0xFFF][self.part > 2].encode()
+            return text[0 if self.part & 1 else 32:][:32].ljust(32, b"\0")
+        return super().answer(code, a)
+
+
+def dots(b, rows, columns=(0, 128)):
+    p = b.picture
+    return [bytes(p[128 * y + columns[0]:128 * y + columns[1]]) for y in range(*rows)]
+
+
+def far(b, rows):
+    p = b.picture
+    return max((((x - 63.5) ** 2 + (y - 63.5) ** 2) ** 0.5 for y in range(*rows) for x in range(128) if p[128 * y + x]), default=0)
+
+
+def look():
+    ok = True
+    for i in range(len(SONGS)):
+        b, old = Screen(track=i), Screen(track=i, sc=OLD)
+        b.run(500)
+        b.shot(f"song{i}")
+        ok &= expect(f"song {i}: asked once for every part", b.parts, [(i, 1)] + [(i, 2)] * (len(SONGS[i][0]) >= 32) + [(i, 3)])
+        old.run(500)
+        b.run(1)
+        ok &= expect("  CD, SD, scale and tempo as in the original", (dots(b, (0, 19)) == dots(old, (0, 19)), dots(b, (69, 105)) == dots(old, (69, 105))), (True, True))
+        ok &= expect("  CUE BANK two rows higher", dots(b, (105, 113)) == dots(old, (107, 115)), True)
+        ok &= expect("  inside the visible circle", (far(b, (19, 44)) < 62.5, far(b, (105, 128)) < 60), (True, True))
+        ok &= expect("  artist, title", (any(map(any, dots(b, (20, 31)))), any(map(any, dots(b, (31, 44))))), tuple(bool(t) for t in SONGS[i]))
+    b = Screen(track=2)
+    b.run(300)
+    first, text = dots(b, (31, 44)), []
+    for _ in range(250):
+        b.run(100)
+        text.append(dots(b, (31, 44)))
+    ok &= expect("a long title runs and comes back to the beginning", (len(set(map(tuple, text))) > 100, text.count(first) > 15), (True, True))
+    ok &= expect("  the title of the original does not appear in the scale", dots(b, (70, 78)) == dots(Screen(track=1), (70, 78)), True)
+    return ok
+
+
+def remain():
+    b = Screen(track=1)
+    b.run(300)
+    a = dots(b, (19, 44))
+    b.set(7, 1)
+    b.run(300)
+    b.shot("remain")
+    c = dots(b, (19, 44))
+    ok = expect("remaining time: REM beside the artist, title as before", (a[:12] != c[:12], any(any(r[19:33]) for r in c[:12]), a[12:] == c[12:]), (True, True, True))
+    b.set(7, 0)
+    b.run(300)
+    ok &= expect("and back", dots(b, (19, 44)) == a, True)
+    return ok
+
+
+def changes():
+    ok = True
+    b = Screen(track=1)
+    b.run(300)
+    b.parts.clear()
+    n = len(b.pictures)
+    b.set(5, 2)
+    b.set(6, 0)
+    b.run(60)
+    ok &= expect("next song: the old names are gone at once", any(map(any, dots(b, (19, 44)))), False)
+    b.run(600)
+    ok &= expect("  new ones asked for", b.parts, [(2, 1), (2, 3)])
+    seen = {bytes(p[128 * 19:128 * 44]) for _, p in b.pictures[n:]}
+    ok &= expect("  shown in between: nothing but the empty rows and the new names", len(seen), 2)
+    b.parts.clear()
+    for t in (3, 4, 5, 1, 2, 3, 4):                            # key held
+        b.set(5, t)
+        b.run(100)
+    b.run(500)
+    ok &= expect("quick changes: only the last song is asked for", b.parts, [(4, 1), (4, 3)])
+    before = dots(b, (0, 128))
+    b.call(0x927A70)                                           # pad memory is moved: PLEASE WAIT, then the main screen is drawn again
+    ok &= expect("PLEASE WAIT: names stay", (dots(b, (19, 43)) == before[19:43], dots(b, (43, 70)) != before[43:70]), (True, True))
+    old = Screen(track=4, sc=OLD)
+    old.call(0x927A70)
+    ok &= expect("  message as in the original", dots(b, (43, 70)) == dots(old, (43, 70)), True)
+    b.call(0x9277F0)
+    b.run(1000)
+    ok &= expect("  and afterwards", (dots(b, (0, 44)) == before[:44], dots(b, (69, 128)) == before[69:]), (True, True))
+    b.press(EXECUTE)
+    b.shot("browser")
+    ok &= expect("browser", b.screen, BROWSER)
+    before = dots(Screen(track=4), (19, 44))
+    b.press(PREVIOUS)
+    b.run(300)
+    ok &= expect("back from the browser: names are there again", (b.screen, dots(b, (19, 44)) == before), (MAIN, True))
+    b.set(0x400B, 0)
+    b.set(2, 0xFFFFFFFF)
+    b.set(0x4010, 0)
+    b.run(300)
+    b.shot("nocard")
+    ok &= expect("card removed: no names, no number", (any(map(any, dots(b, (19, 43)))), any(map(any, dots(b, (114, 123))))), (False, False))
+    old.set(0x400B, 0)
+    old.set(2, 0xFFFFFFFF)
+    old.set(0x4010, 0)
+    old.run(300)
+    ok &= expect("  NO SD CARD as in the original", dots(b, (43, 70)) == dots(old, (43, 70)), True)
+    b.songs = [("New", "Card")] * 6
+    b.set(0x4010, 1)
+    b.set(2, 1)
+    b.set(0x400B, 1)
+    b.set(5, 4)
+    b.run(1000)
+    ok &= expect("another card, same number of the song: new names", dots(b, (19, 44)) not in (before, [bytes(128)] * 25), True)
+    big = Screen([("A", f"Song {i}") for i in range(999)], track=998)
+    big.run(300)
+    big.shot("999")
+    ok &= expect("999 songs: number inside the circle", 0 < far(big, (114, 124)) < 61, True)
+    return ok
+
+
+def silent():
+    b = Screen(track=1)
+    b.ask = lambda code, a: None
+    asked = []
+    b.ask = lambda code, a: asked.append(b.part) if code == 0x0A else 0
+    b.set(5, 2)
+    b.run(20000)
+    ok = expect("MD does not answer: the five attempts of the original, then no more", ([p for p in asked if p], b.screen), ([1] * 5, MAIN))
+    b = Screen(track=1, ask=lambda code, a: b"\xFF" * 32 if code == 0x0A else 0)
+    b.run(10000)
+    ok &= expect("titles not known: nothing drawn", any(map(any, dots(b, (19, 44)))), False)
+    b = Screen(track=1, ask=lambda code, a: b"Title".ljust(32, b"\0") if code == 0x0A else 0)
+    b.run(500)
+    ok &= expect("an older MD program: only the title", (any(map(any, dots(b, (20, 31)))), any(map(any, dots(b, (31, 44))))), (False, True))
+    return ok
+
+
+def cd():
+    """CD selected: as in the original, except for CUE BANK"""
+    ok = True
+    for what, medium in (("audio CD", 0), ("MP3 disc", 2)):
+        pictures = []
+        for sc in (NEW, OLD):
+            b = Screen(track=1, medium=medium, sc=sc)
+            b.set(0x12, 0)
+            b.set(0x400F, 1)
+            b.run(3000)
+            b.set(0x3001, MAIN)                                # NOW LOADING would stay, because no disc answers here
+            b.run(300)
+            for i in (5, 7, 0x1D):
+                b.set(i, 1 if i != 5 else 3)
+                b.set(0x3001, MAIN)
+                b.run(700)
+            pictures.append(b)
+        b, old = pictures
+        b.shot("disc" + str(medium))
+        ok &= expect(f"{what}: main screen with the word TRACK", (b.screen, old.screen, any(any(r[15:46]) for r in dots(b, (29, 36)))), (MAIN, MAIN, True))
+        ok &= expect(f"  picture above CUE BANK", dots(b, (0, 105)) == dots(old, (0, 105)), True)
+        ok &= expect("  CUE BANK two rows higher, nothing below", (dots(b, (105, 114)) == dots(old, (107, 116)), any(map(any, dots(b, (114, 128))))), (True, False))
+        b.set(2, 1)
+        b.set(0x12, 1)
+        b.set(0x3001, MAIN)
+        b.run(1500)
+        ok &= expect("  PLAY SELECT to the card: names and small number", (any(map(any, dots(b, (31, 44)))), any(map(any, dots(b, (114, 123))))), (True, True))
+        b.set(7, 0)
+        b.set(0x12, 0)
+        b.set(2, medium)
+        b.set(0x3001, MAIN)
+        old.set(7, 0)
+        b.run(1500)
+        old.run(1500)
+        ok &= expect("  and back: TRACK and its number again", (dots(b, (19, 44)) == dots(old, (19, 44)), any(map(any, dots(b, (114, 128))))), (True, False))
+    return ok
+
+
+def surroundings():
+    """memory, stack and time"""
+    b = Screen(track=2)
+    allowed = [(b.at["lcd_bmp_file"], 2110), (b.at["lcd_base_layer"], 0x4000), (0x17C0000 - 0x2000, 0x2000)]
+    wrong, count = set(), [0]
+
+    def written(uc, access, address, size, value, _):
+        pc = uc.reg_read(UC_ARM_REG_PC)
+        if 0x2811E0 <= pc < 0x290000 and (address % size or not any(start <= address and address + size <= start + n for start, n in allowed)):
+            wrong.add((hex(pc), hex(address)))
+    b.uc.hook_add(UC_HOOK_MEM_WRITE, written)
+    b.lowest = 0x17C0000
+    for angle in range(4):
+        b.set(0x0E, angle)
+        for t in (3, 5, 2):
+            b.set(5, t)
+            b.run(4000)
+        b.shot(f"angle{angle}")
+        b.set(7, angle & 1)
+    ok = expect("writes outside its own memory, the picture and the stack", wrong, set())
+    print(f"         {0x17C0000 - b.lowest} bytes of the stack used")
+    ok &= expect("less than 2 KB of the stack used (8 KB are there)", b.lowest > 0x17C0000 - 2048, True)
+    b.uc.hook_add(UC_HOOK_CODE, lambda *_: count.__setitem__(0, count[0] + 1), begin=0x281000, end=0x28FFFF)
+    most = 0
+    for _ in range(600):
+        count[0] = 0
+        b.run(6)
+        most = max(most, count[0])
+    print(f"         {most} instructions in flash in one pass at most")
+    return ok & expect("one pass is short, because keys and platter wait for it", most < 60000, True)
+
+
+def together():
+    """SC's screen with the answers of MD's complete program"""
+    files = [(LONG[:20] + " - From the Name", b"", b"", "", ""), ("b", FILES[0][1], b"", "", "")]
+    u = unit(sorted(files))
+    parts = []
+
+    class Real(Screen):
+        def answer(self, code, a):
+            if code == 0x0A:
+                parts.append(self.part)
+                return u.command(code, a, 0, self.part).ljust(32, b"\0")
+            return 0
+    ok = True
+    for track, (artist, title) in enumerate([("Harbour Lights", "Second Floor"), (LONG[:20], "From the Name")]):
+        b = Real([("", "")] * 2, track=track)
+        want = Screen([(artist, title)] * 2, track=track)
+        b.run(400)
+        want.run(400)
+        ok &= expect(f"{artist} / {title}", dots(b, (19, 44)) == dots(want, (19, 44)), True)
+    return ok & expect("questions with the new argument", {1, 3} <= set(parts), True)
+
+
+def playing():
+    """tags are read while a song of 320 kbps plays: the audio must not stop"""
+    v = Volume(32, 62325760, 64, card_sectors=62333952, first_cluster=900000)
+    f = v.folder(v.rootdir, "Set 1")
+    big = tag(PICTURE, PICTURE, frame(b"TPE1", b"\0Behind"), frame(b"TIT2", b"\0Two Pictures"))
+    slow = tag(PICTURE, frame(b"TPE1", b"\0Too Far"), flags=0x80)
+    for i in range(12):
+        v.file(f, f"{i:02d} x - y.mp3", mp3(700 if i == 0 else 60, 320, tag=slow if i % 3 == 2 else big, seed=i))
+    u = Unit(IMAGE, decoder=FastDecoder())
+    u.boot(Card("sdhc", 62333952, v.finish()))
+    md = RealMD(u)
+    s = Sim(md, card_selected=1)
+    s.boot()
+    ok = expect("SC reports ready to play", s.run(8000, lambda s: s.prop.get(0x400D) == 1), True)
+    s.press_play()
+    s.run(2000)
+    got = []
+    for i in range(12):
+        s.run(150)
+        got.append([])
+        for part in (1, 3):
+            t = u.t
+            got[-1].append(u.command(0x0A, SD | i, 0, part).rstrip(b"\0").decode())
+            md.slowest = max(md.slowest, (u.t - t) / 1000)
+    ok &= expect("names", got, [["x", "y"] if i % 3 == 2 else ["Behind", "Two Pictures"] for i in range(12)])
+    s.run(2000)
+    ok &= expect("one song so far, without a gap", [(at[1], a, good) for _, at, a, b, good in s.played() if b > a], [(0, 0, True)])
+    ok &= expect("times SC ran out of audio", getattr(s, "hold", 0), 0)
+    print(f"         slowest answer to a command: {md.slowest:.0f} ms (limit 500)")
+    return ok & (md.slowest < 400)
+
+
+PARTS = dict(tags=tags, counting=counting, look=look, remain=remain, changes=changes, silent=silent, cd=cd, surroundings=surroundings, together=together, playing=playing)
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if "--save" in args:
+        i = args.index("--save")
+        test_browse.FOLDER = args[i + 1]
+        del args[i:i + 2]
+    good = all([PARTS[p]() for p in args or PARTS])
+    print("  passed" if good else "  FAILED")
+    sys.exit(0 if good else 1)

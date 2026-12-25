@@ -27,13 +27,21 @@ static int compare(const char *a, const char *b)
 }
 
 /* SC's font has no accented letters: write the plain letter, and _ for everything unknown */
-static char plain(u32 c)
+char plain(u32 c)
 {
     static const char latin[] = "AAAAAAACEEEEIIIIDNOOOOOxOUUUUYTsaaaaaaaceeeeiiiidnooooo/ouuuuyty";     /* U+00C0 to U+00FF */
+    static const char central[] = "AaAaAaCcCcCcCcDdDdEeEeEeEeEeGgGgGgGgHhHhIiIiIiIiIiIiJjKkkLlLlLlLlLlNnNnNnnNnOoOoOoOoRrRrRrSsSsSsSsTtTtTtUuUuUuUuUuUuWwYyYZzZzZzs";    /* U+0100 to U+017F */
+    _Static_assert(sizeof latin == 65 && sizeof central == 129, "one letter for every character");
     if (c >= 0x20 && c < 0x7F)
         return c;
     if (c >= 0xC0 && c <= 0xFF)
         return latin[c - 0xC0];
+    if (c >= 0x100 && c <= 0x17F)
+        return central[c - 0x100];
+    if (c == 0xA0)
+        return ' ';
+    if (c == 0x201C || c == 0x201D)
+        return '"';
     if (c == 0x2018 || c == 0x2019 || c == 0xB4)
         return '\'';
     if (c == 0x2013 || c == 0x2014)
@@ -41,13 +49,13 @@ static char plain(u32 c)
     return '_';
 }
 
-static void copy_name(char *to, const TCHAR *from, u32 length)
+static void copy_name(char *to, u32 size, const TCHAR *from, u32 length)
 {
     u32 i, n = 0;
-    for (i = 0; i < length && n < 32; i++)
+    for (i = 0; i < length && n < size; i++)
         if (from[i] < 0x300 || from[i] > 0x36F)         /* accents written as separate characters (macOS) are dropped */
             to[n++] = plain(from[i]);
-    while (n < 32)
+    while (n < size)
         to[n++] = 0;
 }
 
@@ -157,12 +165,12 @@ int library_scan(void)
                 continue;
             if (f.fattrib & AM_DIR) {
                 if (depth < MAX_FOLDERS && is_new(cluster, &count)) {
-                    copy_name(folders[depth].name, f.fname, i);
+                    copy_name(folders[depth].name, sizeof folders[0].name, f.fname, i);
                     folders[depth++].cluster = cluster;
                 }
             } else if (n < MAX_TRACKS && ends_with_mp3(f.fname, i) && f.fsize >= 1024 && cluster) {
                 memset(&tracks[n], 0, sizeof tracks[n]);
-                copy_name(tracks[n].title, f.fname, i - 4);
+                copy_name(tracks[n].title, sizeof tracks[0].title + sizeof tracks[0].more, f.fname, i - 4);
                 tracks[n].cluster = cluster;
                 tracks[n++].size = f.fsize;
             }

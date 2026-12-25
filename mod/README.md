@@ -13,12 +13,13 @@ python test/run_all.py                                  # needs ffmpeg and the P
 |---|---|
 | `hooks.py` | every place that is changed in the original program, with the expected contents |
 | `build.py` | compiles, links, applies the changes, checks the result |
-| `sc/` | the new code for SC: `version.c` shows the version on the start-up screen, `browser.c` is the song browser |
+| `sc/` | the new code for SC: `version.c` shows the version on the start-up screen, `browser.c` is the song browser, `mainscreen.c` puts artist and title on the main screen, `ui.h` is shared by both |
 | `src/boot.S` | copies the new code from flash to SDRAM at start-up |
 | `src/sdcard.c` | starts SD, SDHC and SDXC cards and reads sectors. Contains no write command |
 | `src/disk.c`, `src/fatfs/` | FatFs R0.16 by ChaN, compiled read-only ([licence](src/fatfs/LICENSE.txt)); the tables for East Asian code pages were removed |
 | `src/library.c` | finds the MP3 files, sorts them and makes the names displayable |
 | `src/mp3file.c` | tags, length, position of every frame |
+| `src/tags.c` | artist and title from ID3 tags or the file name |
 | `src/player.c` | file functions for the original MP3 player, audio requests |
 | `src/commands.c` | answers to SC; decides what kind of card is in the slot |
 | `src/fw.h`, `src/fw.ld` | functions and variables of the original program that are used, with their addresses |

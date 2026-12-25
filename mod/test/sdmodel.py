@@ -36,6 +36,7 @@ class Host:
 
     def __init__(self, unit, clock=13.5e6, explicit_types=True, cmd8_answer=True, hangs=""):
         self.unit, self.clock, self.explicit_types, self.cmd8_answer = unit, clock, explicit_types, cmd8_answer
+        self.exchanges = False                                # 1: cards come and go at any time, also while they are read
         self.hangs, self.stuck = hangs, False                 # what CMD8 does to the controller until it is reset: "busy" or "silent", with
                                                               # "typed" (the answer type is given) or "any"
         self.card = None
@@ -197,6 +198,11 @@ class Host:
             count = self.r.get(0x14, 0) if self.r.get(0x10, 0) & 0x100 else 1
             sector = arg if c.kind == "sdhc" else arg // 512
             inside = sector + count <= c.sectors
+            if c.state != 4 and self.exchanges:               # the card has been exchanged a moment ago: a real one does not answer before it is started
+                self.queue, self.buf = [], b""
+                u.t += 640 / self.rate() * 1e6
+                self.r[0x3C] |= ERR_NO_ANSWER
+                return
             assert c.state == 4 and (c.kind == "sdhc" or arg % 512 == 0) and self.r.get(0x4C) == 512 and (inside or not c.strict), \
                 f"read refused: sector {sector} count {count} state {c.state} size {self.r.get(0x4C)}"
             if not inside:                                    # OUT_OF_RANGE, no data

@@ -2,6 +2,15 @@
 
 Versions of the modified SL-DZ1200 firmware. The number is `VERSION` in `mod/build.py`; from 1.1 on the unit shows it when it is switched on. What has been confirmed on a real turntable is listed in [docs/modifying.md](docs/modifying.md#what-is-known-from-the-real-unit).
 
+## 1.1.002
+
+Only simulated so far. Replace both `.DAT` files.
+
+- **Artist and title on the main screen**, when the card is selected. They come from the ID3 tag; what is missing there is taken from file names like `Artist - Title.mp3`. Long texts scroll. See [Artist and title](docs/modifying.md#artist-and-title).
+- The track number is smaller and stands below CUE BANK, which moves up by two rows. In remaining-time mode, `REM` beside the artist replaces REMAIN.
+- With CD selected, only the position of CUE BANK changes.
+- Letters like ł, š or ő in names appear as the plain letter instead of `_`.
+
 ## 1.1.001
 
 Only simulated so far. Replace both `.DAT` files.

@@ -63,7 +63,9 @@ def shown():
         picture = s.pictures[8][1]
         ok &= expect("  text on the display", [same(s.read(picture, *r)) for r in rows(want)], [same(t) for t in want])
         ok &= expect("  DZ1200 itself looks as before", picture[:0x52 * 128] == a.pictures[7][1][:0x52 * 128], True)
-        ok &= expect("  all other pictures, up to the main screen, are the same", [p[1] for p in s.pictures[:8] + s.pictures[9:]] == [p[1] for p in a.pictures], True)
+        ok &= expect("  all other pictures, up to the main screen, are the same", [p[1] for p in s.pictures[:8]] == [p[1] for p in a.pictures[:8]], True)
+        rest = lambda p: p[:128 * 19] + p[128 * 44:128 * 105]            # without artist, title, track number and CUE BANK, see test_names.py
+        ok &= expect("  main screen, too, except for the new lines", [rest(p[1]) for p in s.pictures[9:]] == [rest(p[1]) for p in a.pictures[8:]], True)
         far = reach(picture, 0x52), reach(a.pictures[8][1], 0x60)
         print(f"         distance from the middle of the display: {far[0]:.0f} dots (lowest lines of the original main screen: {far[1]:.0f})")
         ok &= expect("  not nearer to the edge than those, clear of the corner that shows card access",
@@ -90,7 +92,8 @@ def differences():
     ok = True
     old, new = (open(os.path.join(f, "DZ12SC.DAT"), "rb").read() for f in (STOCK, OUT))
     at = [i for i in range(0, len(old), 4) if old[i:i + 4] != new[i:i + 4]]
-    ok &= expect("SC: changed words", [f"{i - 0x13CA70 + 0x900000:08x}" for i in at], ["008fba90", "008fbaa0", "0093d5b8", "0093d5c0"])                      # the first two: table of screens, 00238500 and 00238510
+    ok &= expect("SC: changed words", [f"{i - 0x13CA70 + 0x900000:08x}" for i in at], ["008fba90", "008fbaa0", "00925128", "00927060", "009270a0", "009270c0", "009270d8", "00927108", "00927120", "00927ac0", "00927af0",
+                                                                                   "0093d5b8", "0093d5c0"])      # the first two: table of screens, 00238500 and 00238510
     print(f"         SC: {len(new) - len(old)} bytes behind the original program")
     ok &= expect("SC: still the same 24 sectors", (len(new) + 0xFFFF) // 0x10000, (len(old) + 0xFFFF) // 0x10000) & expect("SC: whole words", len(new) % 4, 0)
     old, new = (open(os.path.join(f, "DZ12MD.DAT"), "rb").read() for f in (STOCK, OUT))

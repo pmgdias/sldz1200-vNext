@@ -1,39 +1,13 @@
 /* SC processor: the song browser. EXECUTE on the main screen opens a list of all songs on the card, and one of them can be loaded.
 
-   Two entries in the original table of screens lead here (see ../hooks.py): number 11, the main screen, to notice EXECUTE, which has no function there, and
-   number 15, an empty screen that the original never opens. Everything runs in the main task and must not wait. The code lies in flash.
-   Its variables use the buffer of a screenshot function that nothing in the original program can reach. */
-typedef unsigned char u8;
-typedef unsigned short u16;
-typedef unsigned int u32;
+   It is number 15 in the original table of screens, an empty screen that the original never opens (see ../hooks.py). mainscreen.c opens it. Everything runs in
+   the main task and must not wait. The code lies in flash. Its variables use the buffer of a screenshot function that nothing in the original program can
+   reach; the main screen uses the same buffer while it is open. */
+#include "ui.h"
 
-/* original program, addresses in fw.ld */
-int prop_get(u32 id);
-u32 prop_set(u32 id, u32 value);
-int ui_main_screen(u32 id, u32 value);
-void ui_claim_lcd_keys(int on);                         /* the four keys below the display no longer search and skip; given back when the screen closes */
-void ui_key_repeat(u32 id);                             /* asks for the next repeat of a held key: after 1.25 s, then every 0.19 s */
-void play_req_goto_track(int album, int track);
-u32 media_get_track_title(int album, int track, char *text);    /* 33 bytes; question to MD */
-void lcd_clear(void);                                   /* this and the next two reserve the picture until lcd_update */
-void lcd_fill_rect(short *rect, int value);
-void lcd_draw_text(int x, int y, const char *text, int font, u32 colours);
-void lcd_update(void);
-extern u8 lcd_base_layer[128][128];                     /* the picture, turned by the display angle; 1 = lit */
-extern u8 lcd_overlay_layer[32][128];                   /* always next to the four keys; 0 = see-through, 0F = dark */
-extern u8 ui_main_wait_shown;
-
-enum { MAIN = 0x11, BROWSER = 0x15 };                   /* screens */
-enum { P_PLAY = 0, P_STATE = 1, P_MEDIUM = 2, P_TRACK = 5, P_FRAME = 6, P_ANGLE = 0x0E, P_SD = 0x12, P_CD_PLAYER = 0x13, P_AUTO_CUE = 0x1D,
-       P_ALBUMS = 0x56, P_TRACKS = 0x57, P_LENGTH = 0x58 };
-enum { K_EXECUTE = 0x1010, K_PLUS = 0x1021, K_MINUS = 0x1022, K_NEXT = 0x1023, K_PREVIOUS = 0x1024 };
-enum { M_OPEN = 0x3001, M_CLOSE = 0x3002, M_TIMEOUT = 0x300D, M_TICK = 0x300E, M_LOOP = 0x3011, M_READY = 0x400B };
-#define BY_SCREEN 0x06000000
-#define BY_CONTROL 0x02000000
-#define SILENT 0x00010000
 #define TIMEOUT 156                                     /* 15 s; unit 96 ms */
 #define TICK 3
-#define WIDTH 5                                         /* of a small character with its gap */
+#define WIDTH SMALL_WIDTH
 #define NAMES 46
 
 struct name { short track; char text[33]; };            /* track -1 = empty */
@@ -57,7 +31,7 @@ static const u32 font[] = {
     0x24c4420, 0x4444440, 0x8464480, 0x05a0000,
 };
 
-static u32 glyph(char c)
+u32 small_glyph(char c)
 {
     int i = c >= '{' ? c - '{' + 64 : c - ' ';
     return i >= 0 && i < 68 ? font[i] : font[31];
@@ -73,7 +47,7 @@ static void small(int x, int y, const char *t, int n, int value)
 {
     int i, j;
     for (; n-- > 0 && *t; t++, x += WIDTH) {
-        u32 g = glyph(*t);
+        u32 g = small_glyph(*t);
         for (j = 0; j < 7; j++)
             for (i = 0; i < 4; i++)
                 if (g >> (27 - 4 * j - i) & 1 && x + i >= 0 && x + i < 128)
@@ -179,7 +153,7 @@ static void legend(void)
         int w = length(t) * WIDTH - 1;
         for (x = 0; x < w; x++)
             for (y = 0; y < 6; y++)
-                if (x % WIDTH < 4 && glyph(t[x / WIDTH]) >> (27 - 4 * y - x % WIDTH) & 1)
+                if (x % WIDTH < 4 && small_glyph(t[x / WIDTH]) >> (27 - 4 * y - x % WIDTH) & 1)
                     sign_dot(k ? 79 : 48, s.angle & 1 ? 18 : 19, x - w / 2, y - 3);
     }
 }
@@ -512,14 +486,9 @@ int vn_browse_screen(u32 id, u32 value)
     return 0;
 }
 
-/* screen 11: as before, and EXECUTE opens the browser if a card is selected and ready */
-int vn_main_screen(u32 id, u32 value)
+/* a card is selected and ready, and has one list of songs */
+int browser_can_open(void)
 {
     int n;
-    if ((id & 0xFFFF) == K_EXECUTE && (value & 0xFF) && !(value >> 8 & 0xFF) && !ui_main_wait_shown && prop_get(P_MEDIUM) == 1 && prop_get(M_READY) == 1
-        && prop_get(P_ALBUMS) == 1 && (n = prop_get(P_TRACKS)) > 0 && n <= 999) {
-        prop_set(BY_SCREEN | M_OPEN, BROWSER);
-        return 0;
-    }
-    return ui_main_screen(id, value);
+    return prop_get(P_MEDIUM) == 1 && prop_get(M_READY) == 1 && prop_get(P_ALBUMS) == 1 && (n = prop_get(P_TRACKS)) > 0 && n <= 999;
 }

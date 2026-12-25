@@ -1316,6 +1316,11 @@ address,kind,name,prototype,confidence,comment
 018cc7c8,data,atexit_count,,high,TI RTS: number of entries in atexit_funcs
 018cc928,data,fcvt_buf,,medium,char[200]: static result buffer of _fcvt
 018cc98c,data,ui_main_wait_shown,,high,uchar: PLEASE WAIT is drawn over the main screen while pad memory is moved
+018cc99c,data,ui_main_bar,,high,"uchar: what the main screen shows as progress bar: 0 = nothing or the running title, 1 = scale from S to E, 2 and 3 = MP3 disc"
+018cc9a6,data,ui_main_track,,high,"ushort: track number as last drawn on the main screen, counted from 1; ffff = draw again"
+018cc9a8,data,ui_main_tracks,,high,ushort: number of tracks as last drawn on the main screen; ffff = draw again
+018cc9b2,data,ui_main_ready,,high,"ushort: 1 = the main screen shows numbers, 0 = it leaves them empty (no medium), ffff = not decided yet"
+018cc9ba,data,ui_main_remain,,high,ushort: 1 = REMAIN is shown and the time counts down
 018cc9f0,data,ecvt_buf,,medium,char[200]: static result buffer of _ecvt
 018ccaa0,data,ui_sd_save_no_panel_file,,high,"uchar: 1 = no panel file for this medium on the card, DEL is ignored on the SAVING PANEL DATA page; the pages without a usable medium do not set it"
 018ccaa1,data,ui_sd_save_medium_ready,,high,uchar: property 400B when the screen was opened or switched

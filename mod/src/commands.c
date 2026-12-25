@@ -49,19 +49,34 @@ u32 vn_media_cmd_dispatch(const u8 *msg)
     return orig_media_cmd_dispatch(msg);                /* 00 status, 01 select, 02 stop, 03 type: as for SD-Audio */
 }
 
-/* commands 08 and 0A: titles */
+/* Commands 08 and 0A: titles. The original SC always sends 0 as the third argument of 0A. The main screen of the modified SC (../sc/mainscreen.c) asks for
+   1, 2 = artist and 3, 4 = title, first and second 32 characters, taken from the tag. Without a tag, and for SD-Audio, it gets what there is. */
 u32 vn_media_cmd_title(const u8 *msg)
 {
     static u8 reply[0x25];
-    u32 a = arg(msg, 0), i;
+    u32 a = arg(msg, 0), part = msg[0] == 0x0A ? arg(msg, 2) : 0, i;
+    static char copy[NAME_SIZE];
     const char *text = 0;
 
-    if (!(a & SD_BIT) || !vn.active)
+    if (!(a & SD_BIT) || (!vn.active && (part == 0 || part == 3)))
         return orig_media_cmd_title(msg);
-    if (msg[0] == 0x08)
+    if (!vn.active || part > 4)
+        text = "";
+    else if (msg[0] == 0x08)
         text = "SD CARD";
-    else if ((a >> 12 & 0xFFF) == 0 && (a & 0xFFF) < vn.tracks)
+    else if ((a >> 12 & 0xFFF) == 0 && (a & 0xFFF) < vn.tracks) {
         text = tracks[a & 0xFFF].title;
+        if (part && vn.message)
+            text = part == 3 ? text : "";
+        else if (part) {
+            lock();
+            copy[0] = 0;
+            if (vn.active)
+                memcpy(copy, track_name(&tracks[a & 0xFFF], part < 3), sizeof copy);
+            unlock();
+            text = part & 1 ? copy : strlen(copy) > 32 ? copy + 32 : "";
+        }
+    }
     for (i = 0; i < 5; i++)
         reply[i] = msg[i];
     for (i = 0; i < 32; i++)
@@ -175,6 +190,7 @@ static int mount(void)
         dec_index_clear();                              /* entries of the previous card would have the same track numbers */
         cdmp3_track_word = 0xFFFFFFFF;
         play_forget();
+        tags_forget();
         vn.tracks = library_scan();
         vn.seconds = total_seconds();
         t = main_get_ticks_2ms();

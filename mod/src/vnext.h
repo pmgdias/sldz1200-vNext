@@ -12,6 +12,7 @@
 
 struct track {
     char title[32];                     /* file name without .mp3, plain ASCII */
+    char more[64];                      /* the next characters of a long name */
     u32 cluster, size;                  /* position on the card */
     u32 start, end;                     /* MPEG audio without tags; end = 0: file not examined yet */
     u32 frames;                         /* MP3 frames, 0 = not known */
@@ -51,11 +52,13 @@ extern u32 card_errors;                 /* sectors that could not be read */
 int library_mount(void);                /* 0 = file system readable, else the error code of FatFs */
 int library_has_sd_audio(void);
 int library_scan(void);                 /* number of MP3 files */
+char plain(u32 c);                      /* Unicode to the characters of the display */
 
 /* mp3file.c */
 struct reader;
 int reader_open(struct reader *r, const struct track *t);
 u32 reader_read(struct reader *r, u32 pos, void *buf, u32 n);
+struct reader *examiner_open(const struct track *t);        /* for a look into a file that may not be the one that plays */
 int track_examine(struct track *t, u32 deadline);   /* fills in start, end, length; 0 = not finished yet, go on with another call.
                                                        With deadline 0 it never goes through a whole file */
 void play_forget(void);                 /* the card has changed */
@@ -63,5 +66,10 @@ int play_open(struct track *t);
 u32 play_read(u32 pos, void *buf, u32 n);
 u32 play_frame_offset(u32 frame);       /* file offset of a frame, 0 = not known yet, call again, 0xFFFFFFFF = behind the end */
 int play_index_more(void);              /* one step of indexing in the background; 0 = nothing left to do */
+
+/* tags.c */
+#define NAME_SIZE 65                    /* of artist and title, with the 0 at the end */
+const char *track_name(const struct track *t, int artist);
+void tags_forget(void);                 /* the card has changed */
 
 #endif

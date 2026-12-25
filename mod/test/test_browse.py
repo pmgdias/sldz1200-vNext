@@ -240,7 +240,7 @@ def others():
         b, old = Browser(NAMES, medium=medium), Browser(NAMES, medium=medium, sc=os.path.join(STOCK, "DZ12SC.DAT"))
         b.press(EXECUTE)
         old.press(EXECUTE)
-        ok &= expect(f"EXECUTE with {what}: like the original", (b.screen, b.picture == old.picture), (MAIN, True))
+        ok &= expect(f"EXECUTE with {what}: like the original", (b.screen, b.picture[128 * 44:128 * 105] == old.picture[128 * 44:128 * 105]), (MAIN, True))
     b = Browser(NAMES)
     b.set(0x400B, 0)
     b.press(EXECUTE)
@@ -280,10 +280,12 @@ def surroundings():
     ok = True
     a, b = Browser(NAMES, track=5), Browser(NAMES, track=5)
     old = Browser(NAMES, track=5, sc=os.path.join(STOCK, "DZ12SC.DAT"))
-    ok &= expect("main screen looks as in the original", a.picture == old.picture, True)
+    def rest(p):                                               # what the main screen with artist and title (test_names.py) leaves as it was
+        return p[:128 * 19] + p[128 * 44:128 * 105]
+    ok &= expect("main screen looks as in the original, except for artist, title, track number and CUE BANK", rest(a.picture) == rest(old.picture), True)
     old.press(EXECUTE)
     a.run(310)
-    ok &= expect("EXECUTE does nothing there in the original", (old.screen, old.picture == a.picture), (MAIN, True))
+    ok &= expect("EXECUTE does nothing there in the original", (old.screen, rest(old.picture) == rest(a.picture)), (MAIN, True))
     pictures = []                                              # the digits blink, so all pictures of two seconds are compared
     for x, screen in ((a, BROWSER), (old, 0x1D)):
         for n in (screen, MAIN):
@@ -294,7 +296,7 @@ def surroundings():
         seen = set()
         for _ in range(40):
             x.run(50)
-            seen.add(x.picture)
+            seen.add(rest(x.picture))
         pictures.append(seen)
     ok &= expect("main screen after the browser as after an original screen", (a.screen, pictures[0] == pictures[1]), (MAIN, True))
     a.shot("main")

@@ -16,3 +16,12 @@ ui_claim_lcd_keys       = 0x0090ce94;
 ui_key_repeat           = 0x0091edb0;
 ui_main_screen          = 0x00924ef0;
 ui_main_wait_shown      = 0x018cc98c;
+
+ui_main_bar             = 0x018cc99c;
+ui_main_track           = 0x018cc9a6;
+ui_main_tracks          = 0x018cc9a8;
+ui_main_ready           = 0x018cc9b2;
+ui_main_remain          = 0x018cc9ba;
+lcd_font_table          = 0x001d0a00;
+main_get_ticks          = 0x0093c50c;
+media_selected          = 0x012eaaa0;

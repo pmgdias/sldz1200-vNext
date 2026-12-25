@@ -149,6 +149,8 @@ first track is known, the display stands still.
 
 A title that starts with the byte FF means "not known yet", and SC asks again. 00 means that there is none.
 
+The original always sends 0 as the third argument of 0A and never looks at it in MD. The modified MD answers 1 and 2 with the artist and 3 and 4 with the title, first and second 32 characters each. See [Artist and title](modifying.md#artist-and-title).
+
 ### Requesting audio
 
 * SC asks for 125 to 150 blocks when 650 or fewer are left ahead of the position, and never reads more than 800 ahead (10.7 seconds).

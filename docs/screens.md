@@ -65,7 +65,7 @@ int screen(uint id, int value);
 
 ## Places for new code in SC
 
-The modified firmware uses the [start-up screen](modifying.md#the-version-on-the-display) and, for the [song browser](modifying.md#song-browser), the entries 11 and 15 of the table of screens. An entry of this table is the simplest way in: the new function gets every
+The modified firmware uses the [start-up screen](modifying.md#the-version-on-the-display) and, for the [song browser](modifying.md#song-browser) and [artist and title](modifying.md#artist-and-title), the entries 11 and 15 of the table of screens. An entry of this table is the simplest way in: the new function gets every
 event first and hands the rest to the original one. The other places have not been used yet.
 
 | Place | Use |

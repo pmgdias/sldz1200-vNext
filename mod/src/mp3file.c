@@ -210,6 +210,15 @@ u32 vn_cdmp3_dsp_feed(u32 frame, u8 *data, u32 bytes)
 /* ---------------------------------------------------------------- examining a file */
 static struct track *examined;          /* file that the reader "examiner" has open */
 
+/* track_examine opens its own file again after this and goes on where it was */
+struct reader *examiner_open(const struct track *t)
+{
+    examined = 0;
+    reader_open(&examiner, t);
+    examiner.chunk = 4096;
+    return &examiner;
+}
+
 static void set_length(struct track *t)
 {
     t->length = (u32)((unsigned long long)t->frames * samples[t->rate] / 588);

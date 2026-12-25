@@ -8,7 +8,7 @@ How to change the v2.3 firmware, shown with three changes that already exist as 
 
 The display shows [which firmware is running](#which-firmware-is-running) when the unit is switched on.
 
-> **Status: version 1.1 runs on a real turntable since 25 December 2026.** Version 1.1.001, described here, adds the [song browser](#song-browser) and has only been simulated. Before them, version 1.0 read MP3 files from a 64 GB card there. What was seen is listed under [What is known from the real unit](#what-is-known-from-the-real-unit).
+> **Status: version 1.1 runs on a real turntable since 25 December 2026.** Version 1.1.002, described here, adds the [song browser](#song-browser) and [artist and title](#artist-and-title) and has only been simulated. Before them, version 1.0 read MP3 files from a 64 GB card there. What was seen is listed under [What is known from the real unit](#what-is-known-from-the-real-unit).
 > Everything else has only been simulated. The simulation runs the unit's real programs, not a rewrite of them. Read [Going back to the original firmware](rollback.md) before installing anything.
 
 **[run]** marks results from the simulation.
@@ -38,7 +38,7 @@ This is possible because
 | Discs up to 192 kbps, sample pads, panel data | | unchanged |
 | SD-Audio | | goes to the original code, which is not changed. Playing it was not simulated, because its copy protection was left out |
 
-All of this happens in `DZ12MD.DAT`. SC asks for the number of tracks, their lengths and titles, and then for audio, and does not care what kind of file is behind them. `DZ12SC.DAT` is changed only for the version on the start-up screen and for the song browser.
+All of this happens in `DZ12MD.DAT`. SC asks for the number of tracks, their lengths and titles, and then for audio, and does not care what kind of file is behind them. `DZ12SC.DAT` is changed only for the version on the start-up screen, the song browser, and artist and title on the main screen.
 
 ### Which firmware is running
 
@@ -75,6 +75,18 @@ From version 1.1.001 on, EXECUTE on the main screen opens a list of all songs on
 * Names are shown in capitals and with their first 32 characters.
 * The key legend follows DISPLAY ANGLE. The keys keep their function in every position.
 
+### Artist and title
+
+From version 1.1.002 on, the main screen shows artist and title of the song when the card is selected. **[run]**
+
+* They come from the ID3 tag (versions 2.2, 2.3 and 2.4, otherwise version 1). What is missing there comes from the file name, if it has the form `Artist - Title.mp3`, with spaces around the first dash. Without such a dash, the
+  name is the title and there is no artist.
+* A track number at the beginning of the file name is left out: `01 - `, `1. `, `07 `. A number like `12 ` only counts if the file before begins with `11`, so `50 Cent` stays complete.
+* Both are shown in capitals and with at most 64 characters. A text that does not fit stands still for two seconds and then runs. Accents are left out; a name in a script that the display does not have, such as Japanese, counts as missing.
+* The track number is small and stands below CUE BANK. With remaining time, `REM` stands to the left of the artist.
+* The song browser still shows and sorts file names.
+* With CD selected, also for MP3 discs, the main screen is the original one, only CUE BANK is two rows higher.
+
 ### Limits of this version
 
 * At most 999 tracks. They appear as one list: folder by folder, alphabetically. The browser does not show folders, and SC has no album selection for cards.
@@ -82,7 +94,7 @@ From version 1.1.001 on, EXECUTE on the main screen opens a list of all songs on
 * SDXC cards are sold with exFAT and have to be formatted as FAT32 first. Windows only offers this for small cards; other tools do it for any size.
 * **Sample pads and panel data cannot be saved to or loaded from SDHC and SDXC cards.** That part of the firmware has its own FAT12/FAT16 code. It works as before with cards up to 2 GB, but not if they are formatted as FAT32. SD FORMAT in the unit formats them correctly.
 * A damaged MP3 file plays up to the damage, as in the original.
-* Of every name, the first 32 characters count: they are shown, and files are sorted by them.
+* Of every file name, the first 32 characters count: the song browser shows them, and files are sorted by them.
 * Files the player cannot use stay in the list, and SC skips them. **[run]** These are MPEG-2 files (24 kHz and less, common for speech) and files that only have the name of an MP3.
 * A file with variable bit rate usually says in its first frame how long it is. If that is missing, the file has to be read once before it plays: about one second per 2 MB.
 * The total time of a card with more than 40 files is an estimate, calculated from the size of the files. Track times are exact.
@@ -182,6 +194,21 @@ the edge as the lowest line of the original main screen.
 
 A song is loaded with `play_req_goto_track`, the function behind the track keys. Track numbers do not change, so stored cue points stay valid.
 
+### Artist and title on the main screen
+
+[`mainscreen.c`](../mod/sc/mainscreen.c) stands between the original main screen and the rest of the program. The original goes on drawing everything; the new code changes the picture before it is shown.
+
+| Problem | Solution |
+|---|---|
+| the original draws its large number at every change of the song | it no longer calls `lcd_update` itself, but a new function that first paints the rows of artist and title. So the large number is never visible |
+| a title has only 32 characters, and there is no question for an artist | command 0A has a third argument that the original always sends as 0. 1 to 4 stand for the halves of artist and title |
+| the original shows the title once in place of the progress bar | the event that starts this (300F) does not reach it while the card is selected |
+| reading a tag takes time | MD reads it at the first question about a song, which takes [a few milliseconds](../mod/test/test_names.py), and keeps the last one. SC sends one question per pass of its main loop, and none while songs are skipped quickly |
+| pictures of 100 KB and more lie in front of the names in some tags | MD jumps over them. Only in tags with "unsynchronisation" every byte has to be read; there it gives up after 16 KB and uses the file name |
+| PLAY SELECT changes the layout | the original's own events for closing and opening the screen are sent once more, as it does after PLEASE WAIT |
+
+The variables lie in the same buffer as those of the song browser, because only one of the two screens is open at a time.
+
 ### Messages about a card
 
 SC knows nothing about these messages. MD offers a card that cannot be played as a card with one track of ten seconds, whose title is the message. For SC that is a medium like any other, which has two consequences:
@@ -215,17 +242,20 @@ In `sc_app`:
 |---|---|---|
 | `0093d5b8` | start-up screen | shows the version |
 | `0093d5c0` | same | 3 seconds instead of 1.7 |
-| `00238500` | table of screens, 11 | main screen: EXECUTE opens the browser |
+| `00238500` | table of screens, 11 | main screen: artist and title; EXECUTE opens the browser |
+| `00927ac0` | main screen, address of `lcd_update` | the new rows are painted before the picture is shown |
+| `00927af0` | redraw after PLEASE WAIT, address of `ui_main_screen` | same as in the table of screens |
+| `00925128`, `00927060`, `009270a0`, `009270c0`, `009270d8`, `00927108`, `00927120` | main screen, row of CUE BANK and its number | two rows higher |
 | `00238510` | table of screens, 15 | was empty; the browser |
 
 | Memory of MD | Range |
 |---|---|
 | Name of the firmware in flash | from `0016e830`, 44 bytes |
-| New code in flash | from `00170000`, 23 KB used; the limit is `002effff` |
-| New code and variables in SDRAM | `00e00000-00f6ffff`; free up to `010fffff` |
+| New code in flash | from `00170000`, 27 KB used; the limit is `002effff` |
+| New code and variables in SDRAM | `00e00000-00f7cfff`; free up to `010fffff` |
 | Semaphore | 7 (unused by the original) |
 
-New code of SC lies in its flash from `002811e0` to `00282a27`; its variables are at `018a2fd0-018a3757`. The version with the bit-rate change only does not contain the browser.
+New code of SC lies in its flash from `002811e0` to `00283563`; its variables are at `018a2fd0-018a3757`. The version with the bit-rate change only contains neither the browser nor artist and title.
 
 ## What was tested
 
@@ -241,6 +271,7 @@ New code of SC lies in its flash from `002811e0` to `00282a27`; its variables ar
 | [`test_events.py`](../mod/test/test_events.py) | quick cueing, pulling the card while playing, a loose card contact, cue points in other tracks, changing to CD and back, saving pads while a card is selected, a decoder that does not answer, SD-Audio cards and unreadable small cards going to the original code, but never an SDHC card, not even if cards are exchanged while the unit is busy |
 | [`test_version.py`](../mod/test/test_version.py) | the start-up screen, drawn by SC's original code, shows the text of the MD program; it also tells when the MD file is the original or does not answer; everything else on the way to the main screen is as before |
 | [`test_browse.py`](../mod/test/test_browse.py) | the song browser together with SC's original screens and MD's names: keys, 999 songs, question, pause, auto cue, display angles, card removed, MD silent; it writes only to its own memory; browsing while a song plays leaves no gap, and the chosen song starts with its first block |
+| [`test_names.py`](../mod/test/test_names.py) | artist and title: tags of all versions and encodings, also damaged ones and with pictures, and file names; SC's original main screen with the new lines: running text, remaining time, quick changes, browser, PLEASE WAIT, card removed or changed, CD, 999 songs, MD silent or older; everything else on the screen is as in the original; reading tags while a song plays leaves no gap |
 | [`test_both.py`](../mod/test/test_both.py) | SC's original program and the modified MD program together: SC finds the tracks, plays a whole card without a gap and skips a file that cannot be played |
 | [`simulate_update.py`](../analysis/scripts/simulate_update.py), [`rollback_test.py`](../analysis/scripts/rollback_test.py) | the file is accepted by the updater, and the original can be put back |
 
@@ -289,7 +320,7 @@ Keep SDHC and SDXC cards out of the unit whenever the original firmware is insta
 
 ## What the display says about a card
 
-If a card cannot be played, the full version offers it as a single track with ten seconds of silence, and the title says why. Please note the text. It runs across the display once, for about 15 seconds; with the switch on the rear set to CD PLAYER, only
+If a card cannot be played, the full version offers it as a single track with ten seconds of silence, and the title says why. Please note the text. From version 1.1.002 on, it stands in the place of the title and keeps running. Before, it ran across the display once, for about 15 seconds; with the switch on the rear set to CD PLAYER, only
 after PLAY. To see it again, set PLAY SELECT to CD and back to SD.
 
 | Text | Meaning |
@@ -329,7 +360,7 @@ The numbers tell where it stopped:
 | Idea | Effort |
 |---|---|
 | exFAT, so that SDXC cards work as sold | small: an option of FatFs. Microsoft holds patents on exFAT, so check the terms before distributing it |
-| Titles from ID3 tags instead of file names | small |
+| Titles from ID3 tags in the song browser, too | medium: all tags would have to be read before sorting |
 | Skipping damaged places in a file | small to medium |
 | Ignoring an outdated panel file on a card, which [hides newer cue points](settings.md#defects-of-the-original) | small |
 | More than 999 tracks, folders as albums | medium: SC plays several albums from a card **[run]**, but has no key to change the album |

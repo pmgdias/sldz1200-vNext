@@ -1,0 +1,37 @@
+/* Shared by the new screens of SC: functions, variables and numbers of the original program (addresses in fw.ld). */
+#ifndef VNEXT_UI_H
+#define VNEXT_UI_H
+
+typedef unsigned char u8;
+typedef unsigned short u16;
+typedef unsigned int u32;
+
+int prop_get(u32 id);
+u32 prop_set(u32 id, u32 value);
+int ui_main_screen(u32 id, u32 value);
+void ui_claim_lcd_keys(int on);                         /* the four keys below the display no longer search and skip; given back when the screen closes */
+void ui_key_repeat(u32 id);                             /* asks for the next repeat of a held key: after 1.25 s, then every 0.19 s */
+void play_req_goto_track(int album, int track);
+u32 media_get_track_title(int album, int track, char *text);    /* 33 bytes; question to MD */
+void lcd_clear(void);                                   /* this and the next two reserve the picture until lcd_update */
+void lcd_fill_rect(short *rect, int value);
+void lcd_draw_text(int x, int y, const char *text, int font, u32 colours);
+void lcd_update(void);
+extern u8 lcd_base_layer[128][128];                     /* the picture, turned by the display angle; 1 = lit */
+extern u8 lcd_overlay_layer[32][128];                   /* always next to the four keys; 0 = see-through, 0F = dark */
+
+enum { MAIN = 0x11, BROWSER = 0x15 };                   /* screens */
+enum { P_PLAY = 0, P_STATE = 1, P_MEDIUM = 2, P_MEDIUM_ID = 3, P_ALBUM = 4, P_TRACK = 5, P_FRAME = 6, P_REMAIN = 7, P_ANGLE = 0x0E, P_SD = 0x12, P_CD_PLAYER = 0x13, P_AUTO_CUE = 0x1D,
+       P_ALBUMS = 0x56, P_TRACKS = 0x57, P_LENGTH = 0x58 };
+enum { K_EXECUTE = 0x1010, K_PLUS = 0x1021, K_MINUS = 0x1022, K_NEXT = 0x1023, K_PREVIOUS = 0x1024 };
+enum { M_OPEN = 0x3001, M_CLOSE = 0x3002, M_TITLE = 0x300F, M_TIMEOUT = 0x300D, M_TICK = 0x300E, M_LOOP = 0x3011, M_READY = 0x400B };
+#define BY_SCREEN 0x06000000
+#define BY_CONTROL 0x02000000
+#define SILENT 0x00010000
+
+/* browser.c */
+#define SMALL_WIDTH 5                                   /* of a small character with its gap */
+u32 small_glyph(char c);                                /* capitals and signs: seven rows of four dots each, top row in the highest digit */
+int browser_can_open(void);
+
+#endif

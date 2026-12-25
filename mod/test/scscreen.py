@@ -36,6 +36,7 @@ class Screens:
             uc.mem_write(a, bytes(b))
         with open(os.path.join(HERE, "..", "..", "analysis", "symbols", "sc_app.csv"), encoding="utf8") as f:
             self.at = {r["name"]: int(r["address"], 16) for r in csv.DictReader(f)}
+        self.part = 0                                          # third argument of the question that is being answered
         self.t, self.pictures, self.questions, self.ask, self.lowest = 0, [], [], ask, STACK
         self.stubs = {self.at[n]: lambda *r: 0 for n in SILENT}
         self.stubs.update({self.at["main_get_ticks"]: lambda *r: self.t, self.at["main_get_power_on_mode"]: lambda *r: mode, self.at["cue_bank_is_full"]: lambda *r: 1,
@@ -63,7 +64,7 @@ class Screens:
         return n
 
     def link(self, request, *r):
-        code, a, b, _, _ = struct.unpack("<5I", self.uc.mem_read(request, 20))
+        code, a, b, self.part, _ = struct.unpack("<5I", self.uc.mem_read(request, 20))
         self.questions.append((2 * self.t, code & 0xFF, a))
         answer = self.ask(code & 0xFF, a)
         if answer is None:
