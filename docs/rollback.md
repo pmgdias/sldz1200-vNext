@@ -3,7 +3,7 @@
 How to return from a modified firmware to Panasonic's v2.3, why this works even after a failed experiment, and the few things that could make it
 impossible.
 
-**[run]** marks what was tried with the original boot loaders in the [update simulator](../analysis/scripts/simulate_update.py). On a real turntable, an update to the modified firmware has been done, but not yet the way back.
+**[run]** marks what was tried with the original boot loaders in the [update simulator](../analysis/scripts/simulate_update.py). On a real turntable, updates to versions 1.0 and 1.1 have been done, but not yet the way back.
 
 ## In short
 

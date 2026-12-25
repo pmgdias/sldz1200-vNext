@@ -16,7 +16,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.dirname(os.path.abspath(IMAGE))
 STOCK = os.path.join(HERE, "..", "..", "firmware")
 FOLDER = None
-ROWS = (0x52, 0), (0x66, 3)                                              # rows and fonts of the two lines, as in ../sc/version.c
+LONGEST = "VNEXT 99.99.9999"                                              # 16 characters
+def rows(lines): return ((0x56, 3) if len(lines[0]) > 10 else (0x52, 0)), (0x66, 3)      # rows and fonts of the two lines, as in ../sc/version.c
 
 
 def md(path):
@@ -39,7 +40,7 @@ def shown():
     lines = open(os.path.join(OUT, "version.txt")).read().split("\n")[:2]
     new, old = os.path.join(OUT, "DZ12SC.DAT"), os.path.join(STOCK, "DZ12SC.DAT")
     mine, stock = md(IMAGE), md(os.path.join(STOCK, "DZ12MD.DAT"))
-    other = ["VNEXT 9.99", "TEST 0123456"]                                 # the text has to come from MD; these are the longest lines
+    other = ["VNEXT 9.99", "TEST 0123456"]                                 # the text has to come from MD; these are the longest lines in the large and the small font
     b = bytearray(open(IMAGE, "rb").read())
     p = os.path.getsize(os.path.join(STOCK, "DZ12MD.DAT")) + 12
     b[p:p + 32] = b"".join(t.encode().ljust(16, b"\0") for t in other)
@@ -47,16 +48,20 @@ def shown():
         with open(os.path.join(folder, "DZ12MD.DAT"), "wb") as f:
             f.write(b)
         changed = md(f.name)
+        b[p:p + 16] = LONGEST.encode()
+        with open(os.path.join(folder, "DZ12MD.DAT"), "wb") as f:
+            f.write(b)
+        long = md(f.name)
     a = start(old, mine, "original_sc")
     ok = expect("original SC program: pictures", len(a.pictures), 9)
     ok &= expect("it never asks for the text", [q for q in a.questions if q[1] == 8], [])
     same = lambda t: t and t.replace("O", "0")                             # the digit 0 and the letter O look the same in these fonts
-    for name, ask, want in (("this build", mine, lines), ("MD file with another text", changed, other), ("MD file is the original", stock, ["MD FILE", "NOT UPDATED"]),
+    for name, ask, want in (("this build", mine, lines), ("MD file with another text", changed, other), ("the longest text", long, [LONGEST, other[1]]), ("MD file is the original", stock, ["MD FILE", "NOT UPDATED"]),
                             ("MD does not answer", lambda code, x: None, ["NO ANSWER", "FROM MD"])):
         s = start(new, ask, name.replace(" ", "_"))
         ok &= expect(f"{name}: pictures", len(s.pictures), 10)           # DZ1200, then the same with the text
         picture = s.pictures[8][1]
-        ok &= expect("  text on the display", [same(s.read(picture, *r)) for r in ROWS], [same(t) for t in want])
+        ok &= expect("  text on the display", [same(s.read(picture, *r)) for r in rows(want)], [same(t) for t in want])
         ok &= expect("  DZ1200 itself looks as before", picture[:0x52 * 128] == a.pictures[7][1][:0x52 * 128], True)
         ok &= expect("  all other pictures, up to the main screen, are the same", [p[1] for p in s.pictures[:8] + s.pictures[9:]] == [p[1] for p in a.pictures], True)
         far = reach(picture, 0x52), reach(a.pictures[8][1], 0x60)
@@ -85,7 +90,7 @@ def differences():
     ok = True
     old, new = (open(os.path.join(f, "DZ12SC.DAT"), "rb").read() for f in (STOCK, OUT))
     at = [i for i in range(0, len(old), 4) if old[i:i + 4] != new[i:i + 4]]
-    ok &= expect("SC: changed words", [f"{i - 0x13CA70 + 0x900000:08x}" for i in at], ["0093d5b8", "0093d5c0"])
+    ok &= expect("SC: changed words", [f"{i - 0x13CA70 + 0x900000:08x}" for i in at], ["008fba90", "008fbaa0", "0093d5b8", "0093d5c0"])                      # the first two: table of screens, 00238500 and 00238510
     print(f"         SC: {len(new) - len(old)} bytes behind the original program")
     ok &= expect("SC: still the same 24 sectors", (len(new) + 0xFFFF) // 0x10000, (len(old) + 0xFFFF) // 0x10000) & expect("SC: whole words", len(new) % 4, 0)
     old, new = (open(os.path.join(f, "DZ12MD.DAT"), "rb").read() for f in (STOCK, OUT))

@@ -2,3 +2,17 @@
 lcd_draw_text           = 0x0000292c;
 lcd_update              = 0x0093621c;
 media_command           = 0x0090999c;
+
+lcd_clear               = 0x009363cc;
+lcd_fill_rect           = 0x000027cc;
+lcd_base_layer          = 0x018b6810;
+lcd_overlay_layer       = 0x018b5810;
+lcd_bmp_file            = 0x018a2fd0;
+media_get_track_title   = 0x0090a070;
+play_req_goto_track     = 0x009064cc;
+prop_get                = 0x00919da4;
+prop_set                = 0x00919e8c;
+ui_claim_lcd_keys       = 0x0090ce94;
+ui_key_repeat           = 0x0091edb0;
+ui_main_screen          = 0x00924ef0;
+ui_main_wait_shown      = 0x018cc98c;

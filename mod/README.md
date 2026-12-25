@@ -1,7 +1,7 @@
 # Modified firmware
 
 New code for the MD processor of the SL-DZ1200: MP3 up to 320 kbps, ordinary MP3 files from the SD card, and cards larger than 2 GB. SC shows the version when the unit is switched on.
-**Version 1.0 runs on a real turntable since 24 December 2026.** What was seen there, what it does, how it works, its limits and the order in which to try it are described in
+**Version 1.1 runs on a real turntable since 25 December 2026.** What was seen there, what it does, how it works, its limits and the order in which to try it are described in
 [Changing the firmware](../docs/modifying.md). How to get back to the original: [Going back](../docs/rollback.md).
 
 ```sh
@@ -13,7 +13,7 @@ python test/run_all.py                                  # needs ffmpeg and the P
 |---|---|
 | `hooks.py` | every place that is changed in the original program, with the expected contents |
 | `build.py` | compiles, links, applies the changes, checks the result |
-| `sc/` | the only new code for SC: the version on the start-up screen |
+| `sc/` | the new code for SC: `version.c` shows the version on the start-up screen, `browser.c` is the song browser |
 | `src/boot.S` | copies the new code from flash to SDRAM at start-up |
 | `src/sdcard.c` | starts SD, SDHC and SDXC cards and reads sectors. Contains no write command |
 | `src/disk.c`, `src/fatfs/` | FatFs R0.16 by ChaN, compiled read-only ([licence](src/fatfs/LICENSE.txt)); the tables for East Asian code pages were removed |

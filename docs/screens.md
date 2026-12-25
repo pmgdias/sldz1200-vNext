@@ -65,13 +65,14 @@ int screen(uint id, int value);
 
 ## Places for new code in SC
 
-The modified firmware uses only one place, the [start-up screen](modifying.md#the-version-on-the-display). The following have not been used yet.
+The modified firmware uses the [start-up screen](modifying.md#the-version-on-the-display) and, for the [song browser](modifying.md#song-browser), the entries 11 and 15 of the table of screens. An entry of this table is the simplest way in: the new function gets every
+event first and hands the rest to the original one. The other places have not been used yet.
 
 | Place | Use |
 |---|---|
-| screen numbers 15, 17, 18 | in the table, but never opened by the program |
+| screen numbers 17, 18 | in the table, but never opened by the program |
 | `00942afc` | empty function, called every 6 ms |
 | `00942ab8`, `00942aa4` | empty functions, called every 96 ms |
-| flash from `00281400` | [free](memory-map.md#unused-space); the version on the start-up screen lies before it. Up to `0028ffff` an update erases no additional sector |
+| flash from `00282c00` | [free](memory-map.md#unused-space); the new code lies before it. Up to `0028ffff` an update erases no additional sector |
 
 The empty functions consist of a single return instruction, which can be replaced by a jump. They run in the main task, may draw and use properties, and must not wait.

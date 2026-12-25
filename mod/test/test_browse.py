@@ -1,0 +1,399 @@
+"""The song browser of the modified SC program. SC's original screens, properties and drawing code run together with MD's complete program, which gives the names.
+
+    python test_browse.py [part ...] [--save FOLDER]        --save: writes the pictures as PNG files (needs the package pillow)
+"""
+import os
+import struct
+import sys
+
+from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE
+from unicorn.arm_const import UC_ARM_REG_PC
+
+from fatimage import Volume
+from mdsim import Unit
+from scscreen import Screens, save
+from sdmodel import Card
+from test_card import IMAGE, expect, mp3
+from test_both import RealMD, Sim
+from test_events import FastDecoder
+
+OUT = os.path.dirname(os.path.abspath(IMAGE))
+STOCK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "firmware")
+FOLDER = None
+MAIN, BROWSER = 0x11, 0x15
+CUE, PLAY, EXECUTE, VINYL, TYPE, ANGLE, PLUS, MINUS, NEXT, PREVIOUS = 0x1000, 0x1001, 0x1010, 0x1016, 0x1018, 0x1020, 0x1021, 0x1022, 0x1023, 0x1024
+NAMES = ["Basement Window", "Closer to the Speaker", "Deep End (Original Mix)", "Four in the Morning", "Harbour Lights", "Late Train Home (Extended Mix 12)", "Northern Rooms",
+         "Second Floor", "Warehouse Letter"]
+
+
+def many(n):
+    return [f"{i + 1:03d} Song number {i + 1}" for i in range(n)]
+
+
+def titles(names):
+    """answers of MD's complete program for a card with these files"""
+    v = Volume(32, 62325760, 64, card_sectors=62333952, first_cluster=900000)
+    f = v.folder(v.rootdir, "Set 1")
+    data = mp3(30, 128, seed=1)
+    for n in names:
+        v.file(f, n + ".mp3", data)
+    u = Unit(IMAGE, decoder=FastDecoder())
+    u.boot(Card("sdhc", 62333952, v.finish()))
+    u.select_card()
+    return u
+
+
+class Browser(Screens):
+    """switched on, with a card that is ready and has these songs; a song is playing"""
+
+    def __init__(self, names, track=0, playing=1, sc=None, ask=None, medium=1):
+        self.names, self.loads, self.asked = names, [], []
+        self.reads = {}
+        super().__init__(sc or os.path.join(OUT, "DZ12SC.DAT"), self.answer if ask is None else ask)
+        self.stubs[self.at["play_req_goto_track"]] = self.goto  # one of the functions that are replaced already
+        self.run(9500)
+        self.uc.mem_write(self.at["media_selected"], struct.pack("<I", 0x1000000))
+        for p, v in ((0x12, 1), (2, medium), (3, 0x1234), (0x56, 1), (0x57, len(names)), (4, 0), (5, track), (6, 75 * 73), (0x58, 75 * 375), (0x4010, 1), (0x400B, 1)):
+            self.set(p, v)
+        self.run(3000)
+        for p, v in ((5, track), (6, 75 * 73), (1, 1), (0, playing)):
+            self.set(p, v)
+        self.run(100)
+        self.loads.clear()
+
+    def goto(self, album, track, *_):
+        self.loads.append((album, track))
+
+    def answer(self, code, a):
+        if code == 0x0A:
+            self.asked.append(a & 0xFFF)
+            return self.names[a & 0xFFF].encode("latin-1")[:32].ljust(32, b"\0")
+        return 0
+
+    def set(self, p, v):
+        self.call(self.at["prop_set"], 0x02000000 | p, v)
+
+    def get(self, p):
+        return self.call(self.at["prop_get"], p)
+
+    def press(self, *keys, hold=60, wait=250):
+        for k in keys:
+            self.call(self.at["prop_set"], 0x04000000 | k, 1)
+            self.run(hold)
+            self.call(self.at["prop_set"], 0x04000000 | k, 0)
+            self.run(wait)
+
+    @property
+    def screen(self):
+        return self.get(0x3001)
+
+    @property
+    def picture(self):
+        """what the user sees: the original program lays the key legend over the picture and turns both; turned back here"""
+        self.uc.mem_map(0x20000000, 0x4000) if not getattr(self, "mapped", 0) else None
+        self.mapped = 1
+        angle = self.get(0x0E)
+        self.call(self.at["lcd_compose_rotate"], 0x20000000, 0x18B6810, 0x18B5810, angle)
+        raw = bytes(self.uc.mem_read(0x20000000, 0x4000))
+        turn = {0: lambda x, y: raw[128 * (127 - x) + y], 1: lambda x, y: raw[128 * y + x], 2: lambda x, y: raw[128 * x + 127 - y],
+                3: lambda x, y: raw[128 * (127 - y) + 127 - x]}[angle]
+        return bytes(turn(x, y) for y in range(128) for x in range(128))
+
+    def shot(self, name):
+        if FOLDER:
+            save(self.picture, os.path.join(FOLDER, name + ".png"))
+
+
+def table(sc):
+    """the screens in the file"""
+    with open(sc, "rb") as f:
+        return struct.unpack_from("<32I", f.read(), 0x1384BC)
+
+
+def shown_names(b):
+    """what the browser has in its memory, by track"""
+    raw = bytes(b.uc.mem_read(b.at["lcd_bmp_file"], 2110))
+    return {n: raw[o + 2:o + 35].split(b"\0")[0].decode() for o in range(272, 272 + 46 * 36, 36) for n in struct.unpack_from("<h", raw, o) if n >= 0}
+
+
+def lit(picture, rows):
+    return sum(picture[128 * y + x] for y in rows for x in range(128))
+
+
+def names():
+    """opening it, with the names of MD's real program"""
+    u = titles(NAMES)
+    ok = expect("songs on the card", u.command(9, 0x1000000), len(NAMES))
+    b = Browser(NAMES, track=5, ask=lambda code, a: u.command(code, a))
+    ok &= expect("main screen", b.screen, MAIN)
+    b.press(EXECUTE)
+    b.shot("list")
+    ok &= expect("EXECUTE opens the browser", b.screen, BROWSER)
+    ok &= expect("names as MD has them, in capitals", shown_names(b), {i: NAMES[i][:32].upper() for i in range(2, 9)})
+    a = b.picture
+    b.run(4000)
+    c = b.picture
+    ok &= expect("a long name runs, the other rows stand still", (a[128 * 53:128 * 64] != c[128 * 53:128 * 64], a[:128 * 53] == c[:128 * 53], a[128 * 64:] == c[128 * 64:]), (True, True, True))
+    far = max(((x - 63.5) ** 2 + (y - 63.5) ** 2) ** 0.5 for y in range(128) for x in range(128) if a[128 * y + x] and not 53 <= y < 64)
+    ok &= expect("everything but the bar is inside the round window (62 dots)", far < 62, True)
+    b.set(6, 75 * 100)
+    b.run(700)
+    ok &= expect("the remaining time follows", b.picture[128 * 6:128 * 13] != c[128 * 6:128 * 13], True)
+    odd = ["", "\xe9t\xe9 {x}~", "a" * 32]
+    b = Browser(odd, track=0)
+    b.press(EXECUTE)
+    ok &= expect("odd names", shown_names(b), {0: "TRACK 001", 1: "_T_ {X}~", 2: "A" * 32})
+    return ok
+
+
+def keys():
+    b = Browser(many(999), track=0)
+    ok = True
+    pos = lambda: struct.unpack_from("<h", b.uc.mem_read(b.at["lcd_bmp_file"] + 4, 2))[0]
+    b.press(EXECUTE)
+    b.press(MINUS)
+    ok &= expect("up on the first song", pos(), 0)
+    b.press(PLUS, PLUS, PLUS)
+    b.press(MINUS)
+    ok &= expect("down 3, up 1", pos(), 2)
+    t = b.t
+    b.call(b.at["prop_set"], 0x04000000 | PLUS, 1)
+    while pos() < 998 and b.t - t < 30000:
+        b.run(100)
+    print(f"         through 999 songs with a held key in {(b.t - t) / 500:.0f} s")
+    b.run(1000)
+    ok &= expect("a held key reaches the last song and stays there", pos(), 998)
+    b.call(b.at["prop_set"], 0x04000000 | PLUS, 0)
+    b.run(500)
+    b.shot("last")
+    ok &= expect("names around the last song", {k: v for k, v in shown_names(b).items() if k > 994}, {i: f"{i + 1:03d} SONG NUMBER {i + 1}" for i in range(995, 999)})
+    ok &= expect("nothing loaded by scrolling", b.loads, [])
+    b.press(MINUS)                                             # draws only the names
+    after = b.picture
+    b.set(0x0E, 1)
+    b.run(100)
+    b.set(0x0E, 0)
+    b.run(100)
+    ok &= expect("scrolling leaves the same picture as drawing everything", b.picture == after, True)
+    count = [0]
+    hook = b.uc.hook_add(UC_HOOK_CODE, lambda *_: count.__setitem__(0, count[0] + 1), begin=0x281000, end=0x28FFFF)
+    b.call(b.at["prop_set"], 0x04000000 | MINUS, 1)
+    b.run(6)
+    b.uc.hook_del(hook)
+    b.call(b.at["prop_set"], 0x04000000 | MINUS, 0)
+    print(f"         {count[0]} instructions in flash for one step")
+    ok &= expect("one step is short, because the keys wait for it", 1000 < count[0] < 90000, True)
+    b.press(PLUS)
+    b.press(PREVIOUS)
+    ok &= expect("previous track key closes, without changing the track", (b.screen, b.loads), (MAIN, []))
+    b.press(EXECUTE)
+    ok &= expect("opens again at the song that is playing", (b.screen, pos()), (BROWSER, 0))
+    b.press(EXECUTE)
+    ok &= expect("EXECUTE closes", b.screen, MAIN)
+    b.call(b.at["prop_set"], 0x04000000 | EXECUTE, 1)
+    b.run(5000)
+    ok &= expect("held for 5 s it stays open", b.screen, BROWSER)
+    b.call(b.at["prop_set"], 0x04000000 | EXECUTE, 0)
+    b.run(9000)
+    ok &= expect("open after 14 s without a key", b.screen, BROWSER)
+    b.run(2500)
+    ok &= expect("closed after 16 s", b.screen, MAIN)
+    b.press(NEXT)
+    ok &= expect("the track keys do their old job again", b.loads, [(0, 1)])
+    return ok
+
+
+def loading():
+    ok = True
+    b = Browser(NAMES, track=5)
+    b.press(EXECUTE, MINUS, MINUS, NEXT)
+    b.shot("question")
+    ok &= expect("while a song plays: asks first", (b.screen, b.loads), (BROWSER, []))
+    b.press(NEXT, PREVIOUS)
+    ok &= expect("the outer keys do nothing there", (b.screen, b.loads), (BROWSER, []))
+    b.press(PLUS)
+    ok &= expect("NO: back to the list", (b.screen, b.loads), (BROWSER, []))
+    b.press(NEXT, MINUS)
+    ok &= expect("YES: loads the selected song and closes", (b.screen, b.loads), (MAIN, [(0, 3)]))
+    ok &= expect("goes on playing", b.get(0), 1)
+    b = Browser(NAMES, track=5, playing=0)
+    b.press(EXECUTE, PLUS, NEXT)
+    ok &= expect("paused: loads at once, stays paused", (b.screen, b.loads, b.get(0)), (MAIN, [(0, 6)], 0))
+    b = Browser(NAMES, track=5)
+    b.press(EXECUTE, NEXT)
+    ok &= expect("the song that is playing is not started again", (b.screen, b.loads), (MAIN, []))
+    result = []
+    for browser in (False, True):                             # with auto cue the original track keys switch to pause
+        b = Browser(NAMES, track=5)
+        b.set(0x1D, 1)
+        b.set(0, 1)
+        b.press(*((EXECUTE, PLUS, NEXT, MINUS) if browser else (NEXT,)))
+        result.append((b.loads, b.get(0), b.get(1)))
+    ok &= expect("auto cue: same result as with the track key", result[1], result[0])
+    return ok
+
+
+def others():
+    """what else can happen while it is open"""
+    ok = True
+    for what, medium in (("an audio CD", 0), ("an MP3 disc", 2), ("nothing", 0xFFFFFFFF)):
+        b, old = Browser(NAMES, medium=medium), Browser(NAMES, medium=medium, sc=os.path.join(STOCK, "DZ12SC.DAT"))
+        b.press(EXECUTE)
+        old.press(EXECUTE)
+        ok &= expect(f"EXECUTE with {what}: like the original", (b.screen, b.picture == old.picture), (MAIN, True))
+    b = Browser(NAMES)
+    b.set(0x400B, 0)
+    b.press(EXECUTE)
+    ok &= expect("card not ready: does not open", b.screen, MAIN)
+    for what, p, v in (("card removed", 0x400B, 0), ("PLAY SELECT to CD", 0x12, 0), ("another medium", 2, 0)):
+        b = Browser(NAMES)
+        b.press(EXECUTE)
+        b.set(p, v)
+        b.run(300)
+        ok &= expect(f"{what}: closes", b.screen != BROWSER, True)
+    b = Browser(NAMES, track=5)
+    b.press(EXECUTE)
+    b.set(5, 6)
+    b.run(700)
+    ok &= expect("the next song begins: stays open, the selection too", (b.screen, struct.unpack_from("<2h", b.uc.mem_read(b.at["lcd_bmp_file"] + 4, 6))[0]), (BROWSER, 5))
+    b.press(ANGLE)
+    ok &= expect("DISPLAY ANGLE turns the display, the browser stays", (b.screen, b.get(0x0E)), (BROWSER, 1))
+    for a in range(4):
+        b.set(0x0E, a)
+        b.run(200)
+        b.shot(f"angle{a}")
+        band = b.picture
+        ok &= expect(f"angle {a}: four signs in the legend, clear of the names", 250 < sum(band[128 * y + x] for y in range(128) for x in range(128) if (x - 63.5) ** 2 + (y - 63.5) ** 2 > 48.5 ** 2) < 1700, True)
+    b.press(VINYL, TYPE)
+    ok &= expect("TYPE opens the effects as usual, with the simulator on", b.screen, 0x12)
+    b.run(6000)
+    ok &= expect("and the main screen follows", b.screen, MAIN)
+    b = Browser(NAMES, ask=lambda code, a: None)
+    b.press(EXECUTE)
+    b.run(40000)
+    ok &= expect("MD does not answer: numbers instead of names, and it closes", (b.screen, shown_names(b)[0]), (MAIN, "TRACK 001"))
+    return ok
+
+
+def surroundings():
+    """the original program around it"""
+    ok = True
+    a, b = Browser(NAMES, track=5), Browser(NAMES, track=5)
+    old = Browser(NAMES, track=5, sc=os.path.join(STOCK, "DZ12SC.DAT"))
+    ok &= expect("main screen looks as in the original", a.picture == old.picture, True)
+    old.press(EXECUTE)
+    a.run(310)
+    ok &= expect("EXECUTE does nothing there in the original", (old.screen, old.picture == a.picture), (MAIN, True))
+    pictures = []                                              # the digits blink, so all pictures of two seconds are compared
+    for x, screen in ((a, BROWSER), (old, 0x1D)):
+        for n in (screen, MAIN):
+            x.set(0x3001, n)
+            x.run(500)
+        x.set(6, 75 * 80)
+        x.run(200)
+        seen = set()
+        for _ in range(40):
+            x.run(50)
+            seen.add(x.picture)
+        pictures.append(seen)
+    ok &= expect("main screen after the browser as after an original screen", (a.screen, pictures[0] == pictures[1]), (MAIN, True))
+    a.shot("main")
+    new, stock = table(os.path.join(OUT, "DZ12SC.DAT")), table(os.path.join(STOCK, "DZ12SC.DAT"))
+    ok &= expect("changed screens", [hex(i) for i in range(32) if new[i] != stock[i]], ["0x11", "0x15"])
+
+    allowed = [(b.at["lcd_bmp_file"], 2110), (b.at["lcd_base_layer"], 0x4000), (b.at["lcd_overlay_layer"], 0x1000), (0x17C0000 - 0x2000, 0x2000)]
+    wrong, b.lowest = set(), 0x17C0000
+
+    def written(uc, access, address, size, value, _):
+        pc = uc.reg_read(UC_ARM_REG_PC)
+        if 0x2811E0 <= pc < 0x290000 and (address % size or not any(start <= address and address + size <= start + n for start, n in allowed)):
+            wrong.add((hex(pc), hex(address)))
+    b.uc.hook_add(UC_HOOK_MEM_WRITE, written)
+    for angle in range(4):
+        b.set(0x0E, angle)
+        b.press(EXECUTE, MINUS, MINUS, MINUS, MINUS, MINUS, MINUS, PLUS, NEXT, PLUS)
+        b.run(3000)
+        b.press(PLUS, PLUS, PLUS, PLUS, PLUS, PLUS, PLUS, PLUS, PLUS, EXECUTE)
+    ok &= expect("writes outside its own memory, the picture and the stack", wrong, set())
+    print(f"         {0x17C0000 - b.lowest} bytes of the stack used")
+    ok &= expect("less than 2 KB of the stack used (8 KB are there)", b.lowest > 0x17C0000 - 2048, True)
+    return ok
+
+
+class Both(Sim):
+    """SC's original player with the modified MD program, and the browser called as the main loop would do it"""
+
+    def __init__(self, md):
+        super().__init__(md, card_selected=1)
+        with open(os.path.join(OUT, "DZ12SC.DAT"), "rb") as f:
+            raw = f.read()
+        self.w(0x100000, raw)
+        self.screen = table(os.path.join(OUT, "DZ12SC.DAT"))[BROWSER]
+        self.w32(0x18A2FC0, 0x18B6810)                         # lcd_draw_buffer
+        self.sem[6] = self.sem.get(6, 0) + 1                   # the picture is free
+
+    def event(self, i, v):
+        self.call(self.screen, 0x04000000 | i, v)
+        self.pump_main()
+
+    def press(self, *keys):
+        for k in keys:
+            for v in (1, 0):
+                self.prop[k] = v
+                self.event(k, v)
+                self.idle(100)
+
+    def idle(self, ms):
+        for _ in range(ms // 10):
+            self.run(10)
+            if self.prop.get(0x3001) == BROWSER:
+                self.event(0x3011, 0)
+
+
+def playing():
+    """browsing while a song plays: the audio must not stop, and the chosen song is played from its first block"""
+    v = Volume(32, 62325760, 64, card_sectors=62333952, first_cluster=900000)
+    f = v.folder(v.rootdir, "Set 1")
+    files = [mp3(700, 320, seed=1), mp3(300, 128, seed=2), mp3(300, 192, seed=3)]
+    for i, data in enumerate(files):
+        v.file(f, f"{i + 1:02d} track.mp3", data)
+    u = Unit(IMAGE, decoder=FastDecoder())
+    u.boot(Card("sdhc", 62333952, v.finish()))
+    md = RealMD(u)
+    s = Both(md)
+    s.boot()
+    ok = expect("SC reports ready to play", s.run(8000, lambda s: s.prop.get(0x400D) == 1), True)
+    s.press_play()
+    s.run(3000)
+    s.prop[0x3001] = BROWSER
+    s.event(0x3001, BROWSER)
+    s.idle(500)
+    asked = {a0 & 0xFFF for _, code, a0, *_ in md.log if code == 0x0A}
+    ok &= expect("names fetched while the song plays", asked, {0, 1, 2})
+    s.press(PLUS, PLUS)
+    before = s.played()
+    ok &= expect("one song so far, without a gap", [(at[1], a, good) for _, at, a, b, good in before if b > a], [(0, 0, True)])
+    ok &= expect("times SC ran out of audio", getattr(s, "hold", 0), 0)
+    s.press(NEXT)
+    ok &= expect("asks first", (s.prop[0x3001], s.prop.get(5)), (BROWSER, 0))
+    s.press(MINUS)
+    ok &= expect("closed", s.prop[0x3001], MAIN)
+    s.run(3000)
+    after = [p for p in s.played() if p[3] > p[2]]
+    print("         played", [(p[1][1], p[2], p[3]) for p in after])
+    ok &= expect("then the third song from its first block, correct audio", (after[-1][1], after[-1][2], after[-1][4], after[-1][3] > 100), ((0, 2), 0, True, True))
+    print(f"         slowest answer to a command: {md.slowest:.0f} ms (limit 500)")
+    return ok & expect("no track error", s.prop.get(0x5E, 0) in (0, None), True)
+
+
+PARTS = dict(names=names, keys=keys, loading=loading, others=others, surroundings=surroundings, playing=playing)
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if "--save" in args:
+        i = args.index("--save")
+        FOLDER = args[i + 1]
+        del args[i:i + 2]
+    good = all([PARTS[p]() for p in args or PARTS])
+    print("  passed" if good else "  FAILED")
+    sys.exit(0 if good else 1)

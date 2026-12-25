@@ -1,8 +1,9 @@
-"""Every place where the original programs (v2.3) are changed: ENTRIES and WORDS in DZ12MD.DAT, SC in DZ12SC.DAT.
+"""Every place where the original programs (v2.3) are changed: ENTRIES and WORDS in DZ12MD.DAT, SC and SC_FULL in DZ12SC.DAT.
 
 ENTRIES: the first instruction of a function is replaced by a jump to new code. If the original function is still needed, it stays
 reachable as orig_<name>: a copy of the first instruction followed by a jump to the second one.
 WORDS: single instructions or constants that get another value.
+SC, SC_FULL: a name stands for a jump to that new function, a name after = for its address (entry of a table). SC_FULL is left out by --only-bitrate.
 
 build.py refuses to work if the file does not contain the expected values at these places.
 """
@@ -40,4 +41,9 @@ SC = [
     # address   original    new                 what
     (0x0093D5B8, 0xE59FF38C, "vn_show_version", "start-up screen: shows the name of the MD firmware below DZ1200, then lcd_update as before"),
     (0x0093D5C0, 0xE3A01012, 0xE3A01020,        "this screen stays for 3 seconds instead of 1.7"),
+]
+
+SC_FULL = [
+    (0x00238500, 0x00924EF0, "=vn_main_screen",   "table of screens, 11: main screen, where EXECUTE now opens the browser"),
+    (0x00238510, 0x00944708, "=vn_browse_screen", "table of screens, 15: empty and never opened by the original, now the browser"),
 ]

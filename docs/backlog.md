@@ -10,7 +10,6 @@ Open bugs, tests and ideas for the modified firmware. Finished work is in the [c
 
 | ID | Priority | Status | Bug | More |
 |---|---|---|---|---|
-| B1 | 1 | simulated | Some songs of 320 kbps that begin with digital silence start garbled. Found in 1.0, corrected in 1.1 | [Silence at 320 kbps](mp3-playback.md#silence-at-320-kbps) |
 | B2 | 2 | open | An old panel file on the card hides newer cue points. Defect of the original; small effort | [Defects of the original](settings.md#defects-of-the-original) |
 | B3 | 3 | open | MP3 discs of equal length share their cue points. Defect of the original | same |
 | B4 | 3 | open | A change in the last moment before a medium is removed can be lost. Defect of the original | same |
@@ -22,12 +21,11 @@ Order and procedure: [Trying it on the turntable, in small steps](modifying.md#t
 | ID | Priority | Status | Test | Passed if |
 |---|---|---|---|---|
 | T1 | 1 | open | Going back to the original firmware | the unit works normally and shows nothing below DZ1200 |
-| T2 | 1 | open | Install version 1.1, both `.DAT` files | the version and build code appear below DZ1200, and the main screen follows |
-| T3 | 1 | open | With 1.1, the songs that started garbled in 1.0 (B1) | they start cleanly |
 | T4 | 1 | open | Long playing at 320 kbps, also with tempo +16 % | no dropouts |
 | T5 | 2 | open | CD functions: audio CD and MP3 disc | they work as with the original |
 | T6 | 2 | open | Saving and loading sample pads with a card up to 2 GB | the pads come back unchanged |
 | T7 | 2 | open | An SD-Audio card, if there is one | it plays as with the original |
+| T8 | 1 | open | [Song browser](modifying.md#song-browser) of 1.1.001: open, scroll, load while playing and in pause, with the display angle in normal use | names are readable and not cut by the round frame; no dropouts while scrolling; CUE and PLAY react as usual; the chosen song starts |
 
 ## Features
 
@@ -38,9 +36,31 @@ Order and procedure: [Trying it on the turntable, in small steps](modifying.md#t
 | F3 | 2 | open | More than 999 tracks, folders as albums | medium |
 | F4 | 3 | open | exFAT, so that SDXC cards work as sold. Check the patent terms before distributing it | small |
 | F5 | 3 | open | SD-Audio on 2 GB cards | one instruction |
+| F7 | 1 | simulated | Song browser: one list of all songs, opened with EXECUTE | done in 1.1.001 |
+| F8 | 2 | open | Folders in the song browser. MD can answer command 08 for the card with name, first track and number of songs of a folder; track numbers, and with them the stored cue points, stay the same | medium |
+| F9 | 1 | open | Artist and title on the main screen, track number below CUE BANK. Planned for 1.1.002, see [layout](#f9-artist-and-title-on-the-main-screen) | medium |
 | F6 | 3 | open | Saving sample pads and panel data to large cards. Writes to cards; there is an unfinished [draft](../mod/drafts/README.md) | large |
 
 Details: [Possible next steps](modifying.md#possible-next-steps).
+
+### F9: artist and title on the main screen
+
+Chosen from several mockups on 25 December 2026. Rows are counted from 0 at the top of the 128 x 128 picture; everything not listed stays where it is.
+
+| Rows | Contents | Font |
+|---|---|---|
+| 22 to 28 | artist, centred | 3 (6 x 8), capitals |
+| 32 to 41 | title, centred; about 13 characters fit, a longer one scrolls | 0 (8 x 16), capitals; the letters start 2 rows below the top of the character |
+| 106 to 112 | CUE BANK, 2 rows higher than in the original | as in the original |
+| 115 to 121 | track number and number of tracks, `06/09`, centred | the small one of the song browser |
+
+The word TRACK and the large track number disappear. To be settled:
+
+* Where the artist comes from. SC gets one text of 32 characters per song, made from the file name. A separate artist needs F1 and a way to send a second text; splitting names like `Artist - Title.mp3` is simpler, but both parts share the 32 characters.
+* Audio CDs have no titles: proposal is to keep the original layout for them.
+* Where the original draws the title that runs across the display once, and the indicator for card access. Neither may collide with the new lines.
+* From 100 tracks on, `006/123` comes closer to the round edge; without leading zeros it is shorter.
+* On the turntable: whether the lowest line is fully visible.
 
 ## Development tools
 

@@ -25,10 +25,10 @@ import struct
 import subprocess
 import sys
 
-from hooks import ALBUM_TITLE, ENTRIES, SC, WORDS
+from hooks import ALBUM_TITLE, ENTRIES, SC, SC_FULL, WORDS
 
-VERSION = "1.1"                                                       # shown by the unit; raise it for every version that gets installed
-ROOM = 10, 12                                                         # characters in the two lines on the display, see sc/version.c
+VERSION = "1.1.001"                                                   # shown by the unit; raise it for every version that gets installed
+ROOM = 16, 12                                                         # characters in the two lines on the display, see sc/version.c
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "analysis", "scripts"))
@@ -151,8 +151,9 @@ class Compiler:
         return self.link(SRC, sources, os.path.join(self.out, "vnext.elf"), "-Wl,-Map=" + os.path.join(self.out, "vnext.map"),
                          *(f"-Wl,--undefined={e[3]}" for e in ENTRIES))
 
-    def sc(self):
-        return self.link(os.path.join(HERE, "sc"), [os.path.join(HERE, "sc", "version.c")], os.path.join(self.obj, "sc.elf"))
+    def sc(self, hooks):
+        needed = (f"-Wl,--undefined={h[2].lstrip('=')}" for h in hooks if isinstance(h[2], str))
+        return self.link(os.path.join(HERE, "sc"), sorted(glob.glob(os.path.join(HERE, "sc", "*.c"))), os.path.join(self.obj, "sc.elf"), *needed)
 
 
 def check_free(folder):
@@ -191,11 +192,14 @@ def main():
     md, sc = (Image(n, stock[n]) for n in SHA)
     compiler = Compiler(a.gcc, out)
 
-    # SC: the line on the start-up screen
+    # SC: the line on the start-up screen, the browser
     check_names("sc/fw.ld", "sc_app.csv")
-    blob, syms = compiler.sc()
-    for ad, old, new, what in SC:
-        sc.change(ad, old, branch(ad, syms[new]) if isinstance(new, str) else new, what)
+    hooks = SC if a.only_bitrate else SC + SC_FULL
+    blob, syms = compiler.sc(hooks)
+    for ad, old, new, what in hooks:
+        if isinstance(new, str):
+            new = syms[new[1:]] if new[0] == "=" else branch(ad, syms[new])
+        sc.change(ad, old, new, what)
     sc.append(syms["vn_show_version"], blob)
 
     # MD: single instructions, and the name of this firmware as the answer to a question that the original SC never asks:
@@ -207,6 +211,7 @@ def main():
     if len(title) > ROOM[0]:
         die(f"{title!r} is too long for the display")
     md.change(*ALBUM_TITLE, branch(ALBUM_TITLE[0], at), "answer to \"album title\": the name of this firmware")
+    print(f"new code of SC: {len(blob)} bytes")
     md.append(at, struct.pack("<III", 0xE59F0000, 0xE12FFF1E, at + 12) + title.encode().ljust(32, b"\0"))
 
     if not a.only_bitrate:

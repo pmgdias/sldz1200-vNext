@@ -8,8 +8,8 @@ How to change the v2.3 firmware, shown with three changes that already exist as 
 
 The display shows [which firmware is running](#which-firmware-is-running) when the unit is switched on.
 
-> **Status: version 1.0 runs on a real turntable since 24 December 2026** and reads MP3 files from a 64 GB card. What was seen there is listed under [What is known from the real unit](#what-is-known-from-the-real-unit).
-> Version 1.1, described here, has only been simulated; it is the first one that also changes SC's file. The simulation runs the unit's real programs, not a rewrite of them. Read [Going back to the original firmware](rollback.md) before installing anything.
+> **Status: version 1.1 runs on a real turntable since 25 December 2026.** Version 1.1.001, described here, adds the [song browser](#song-browser) and has only been simulated. Before them, version 1.0 read MP3 files from a 64 GB card there. What was seen is listed under [What is known from the real unit](#what-is-known-from-the-real-unit).
+> Everything else has only been simulated. The simulation runs the unit's real programs, not a rewrite of them. Read [Going back to the original firmware](rollback.md) before installing anything.
 
 **[run]** marks results from the simulation.
 
@@ -38,7 +38,7 @@ This is possible because
 | Discs up to 192 kbps, sample pads, panel data | | unchanged |
 | SD-Audio | | goes to the original code, which is not changed. Playing it was not simulated, because its copy protection was left out |
 
-All of this happens in `DZ12MD.DAT`. SC asks for the number of tracks, their lengths and titles, and then for audio, and does not care what kind of file is behind them. `DZ12SC.DAT` is changed only for the version on the start-up screen.
+All of this happens in `DZ12MD.DAT`. SC asks for the number of tracks, their lengths and titles, and then for audio, and does not care what kind of file is behind them. `DZ12SC.DAT` is changed only for the version on the start-up screen and for the song browser.
 
 ### Which firmware is running
 
@@ -46,8 +46,8 @@ When the unit is switched on, DZ1200 appears after the animation. Below it the m
 
 | Below DZ1200 | Meaning |
 |---|---|
-| `VNEXT 1.1`, `FULL` and four characters | the full version |
-| `VNEXT 1.1`, `320K` and four characters | the version with the bit-rate change only |
+| `VNEXT` with the number, `FULL` and four characters | the full version |
+| `VNEXT` with the number, `320K` and four characters | the version with the bit-rate change only |
 | nothing | SC's file is not from version 1.1 or later. So the unit has the original firmware or version 1.0, or only `DZ12MD.DAT` was replaced. Version 1.0 plays MP3 files from a card, the original does not |
 | `MD FILE NOT UPDATED` | only SC's file is new; MD still has the original or version 1.0. Copy both files again and repeat the update |
 | `NO ANSWER FROM MD` | MD did not answer in time. Switch off, take out card and disc, and switch on again. Repeat the update only if the text comes back. It also appears if a card above 2 GB is in the slot and MD has the original program or the version with the bit-rate change only, and if EJECT is pressed during the start-up pictures while a disc is being read |
@@ -57,9 +57,27 @@ From version 1.1 on, **both** files on the update card have to be replaced.
 The text is part of MD's file, because the new code runs there. The four characters tell builds apart; `version.txt` in the folder of the files contains the ones to expect. They do not prove that every byte arrived, and they say nothing about
 SC's file. If something behaves strangely, repeat the update with a freshly written card.
 
+### Song browser
+
+From version 1.1.001 on, EXECUTE on the main screen opens a list of all songs on the card. The music goes on. **[run]**
+
+| Key | In the list | While it asks LOAD INSTEAD? |
+|---|---|---|
+| EXECUTE | closes the browser | same |
+| - and + below the display | up and down; hold to scroll, after ten steps ten songs at a time | YES and NO |
+| previous track | closes the browser | - |
+| next track | loads the selected song | - |
+
+* The selected song is in the middle. `>` marks the one that is loaded, and the time on top is what remains of it.
+* If a song is playing, the display asks before it loads another one, because the music stops. In pause it loads at once and stays in pause. With auto cue, the unit waits at the first sound, as after the track keys.
+* It closes by itself after 15 seconds without a key, and when the card is removed or CD is selected. All other keys work as usual.
+* It works for a card only. With a disc, EXECUTE does nothing, as before.
+* Names are shown in capitals and with their first 32 characters.
+* The key legend follows DISPLAY ANGLE. The keys keep their function in every position.
+
 ### Limits of this version
 
-* At most 999 tracks. They appear as one list: folder by folder, alphabetically. SC has no album selection for cards.
+* At most 999 tracks. They appear as one list: folder by folder, alphabetically. The browser does not show folders, and SC has no album selection for cards.
 * Only MPEG-1 layer III (32, 44.1 and 48 kHz), like the original. 320 kbps at 32 kHz is refused, because two such frames do not fit into the decoder's memory.
 * SDXC cards are sold with exFAT and have to be formatted as FAT32 first. Windows only offers this for small cards; other tools do it for any size.
 * **Sample pads and panel data cannot be saved to or loaded from SDHC and SDXC cards.** That part of the firmware has its own FAT12/FAT16 code. It works as before with cards up to 2 GB, but not if they are formatted as FAT32. SD FORMAT in the unit formats them correctly.
@@ -147,8 +165,22 @@ The original never sends CMD8, and there is no manual for the SD controller. On 
 ### The version on the display
 
 SC never sends command 08, "album title", and the original MD answers it with 32 zeros. The modified MD answers with its name. [`version.c`](../mod/sc/version.c) asks for it after SC has drawn DZ1200, and draws the answer below.
-This is the only new code in SC: 0.4 KB in flash without any variables, called from one place. The 24 flash sectors that an update erases are the same as with the original file. The display is [round](graphics.md#display), so the text stays as far from
+It has no variables and is called from one place. The 24 flash sectors that an update erases are the same as with the original file. The display is [round](graphics.md#display), so the text stays as far from
 the edge as the lowest line of the original main screen.
+
+### The song browser
+
+[`browser.c`](../mod/sc/browser.c) is a [screen](screens.md#how-a-screen-is-programmed) like those of the original and runs in SC's main task. The two entries of the table of screens that it uses are its only connection to the original program.
+
+| Problem | Solution |
+|---|---|
+| SC's main loop also serves the keys and the platter, so nothing may take long | one name is fetched from MD per pass, from the middle outwards; a step of the list draws only the names |
+| MD needs time for the audio | command 0A is answered from memory; in the simulation a song plays without a gap while names are fetched **[run]** |
+| SC's program has no free variables that are known to be safe | the 2,110 bytes at `018a2fd0` belong to a screenshot function that nothing calls. The new code uses 1,928 of them |
+| the smallest font of the unit has 6 x 8 dots | an own font with 4 x 7 dots, capitals only |
+| the legend has to stay next to the keys when the display is turned | it is drawn into the overlay layer, which is never turned |
+
+A song is loaded with `play_req_goto_track`, the function behind the track keys. Track numbers do not change, so stored cue points stay valid.
 
 ### Messages about a card
 
@@ -183,6 +215,8 @@ In `sc_app`:
 |---|---|---|
 | `0093d5b8` | start-up screen | shows the version |
 | `0093d5c0` | same | 3 seconds instead of 1.7 |
+| `00238500` | table of screens, 11 | main screen: EXECUTE opens the browser |
+| `00238510` | table of screens, 15 | was empty; the browser |
 
 | Memory of MD | Range |
 |---|---|
@@ -191,7 +225,7 @@ In `sc_app`:
 | New code and variables in SDRAM | `00e00000-00f6ffff`; free up to `010fffff` |
 | Semaphore | 7 (unused by the original) |
 
-New code of SC lies in its flash from `002811e0` to `0028136b`.
+New code of SC lies in its flash from `002811e0` to `00282a27`; its variables are at `018a2fd0-018a3757`. The version with the bit-rate change only does not contain the browser.
 
 ## What was tested
 
@@ -206,6 +240,7 @@ New code of SC lies in its flash from `002811e0` to `0028136b`.
 | [`test_stress.py`](../mod/test/test_stress.py) | random commands and card changes, with tasks interrupted at arbitrary points: in the end everything works, and an SDHC card never gets to the original start-up |
 | [`test_events.py`](../mod/test/test_events.py) | quick cueing, pulling the card while playing, a loose card contact, cue points in other tracks, changing to CD and back, saving pads while a card is selected, a decoder that does not answer, SD-Audio cards and unreadable small cards going to the original code, but never an SDHC card, not even if cards are exchanged while the unit is busy |
 | [`test_version.py`](../mod/test/test_version.py) | the start-up screen, drawn by SC's original code, shows the text of the MD program; it also tells when the MD file is the original or does not answer; everything else on the way to the main screen is as before |
+| [`test_browse.py`](../mod/test/test_browse.py) | the song browser together with SC's original screens and MD's names: keys, 999 songs, question, pause, auto cue, display angles, card removed, MD silent; it writes only to its own memory; browsing while a song plays leaves no gap, and the chosen song starts with its first block |
 | [`test_both.py`](../mod/test/test_both.py) | SC's original program and the modified MD program together: SC finds the tracks, plays a whole card without a gap and skips a file that cannot be played |
 | [`simulate_update.py`](../analysis/scripts/simulate_update.py), [`rollback_test.py`](../analysis/scripts/rollback_test.py) | the file is accepted by the updater, and the original can be put back |
 
@@ -216,7 +251,9 @@ New code of SC lies in its flash from `002811e0` to `0028136b`.
 | 24 Dec 2026 | update with a card of 128 MB, formatted in the usual way | refused: CUE PADS 1 and 2 lit, CUE PAD 3 flashing, as in the simulation |
 | 24 Dec 2026 | update to version 1.0 (full), after `update-card.img` had been provided for this card | works |
 | 24 Dec 2026 | version 1.0, 64 GB card with ordinary MP3 files | the files are read. So the SD controller MN5772 passes the new command CMD8 on, and this SDXC card works with FAT32. Not reported yet: bit rates, tempo, long playing |
-| 24 Dec 2026 | version 1.0, songs of 320 kbps that begin with digital silence | some start garbled. The cause is known: the decoder loses count when a frame contains much more than its music needs. [Corrected](mp3-playback.md#silence-at-320-kbps) in version 1.1 **[run]**, not yet confirmed on the unit |
+| 24 Dec 2026 | version 1.0, songs of 320 kbps that begin with digital silence | some start garbled. The cause is known: the decoder loses count when a frame contains much more than its music needs. [Corrected](mp3-playback.md#silence-at-320-kbps) in version 1.1, see the next rows |
+| 25 Dec 2026 | update to version 1.1 | works: `VNEXT 1.1` appears below DZ1200. So the changed SC program runs, and SC gets its answer from the new MD program. Not reported: the second line with the build code, and how the files got onto the card |
+| 25 Dec 2026 | version 1.1, songs of 320 kbps that begin with digital silence | the garbled starts are gone. So the correction works with the real decoder, and this is the full version, because only that one contains it. Not reported: tempo, long playing |
 
 Version 1.0 has no version on the display, does not know the messages `NO MP3 FILES ON THIS CARD`, `NO FILE SYSTEM` and `READ ERROR`, does not protect the panel file of a card with a message, and does not hand a small card with read errors to the
 original driver.
@@ -225,7 +262,6 @@ original driver.
 
 | Question | Why the simulation cannot answer it | What happens if it goes badly |
 |---|---|---|
-| Does the changed SC program run on the unit? | Version 1.1 is the first that changes SC's file. | Nothing below DZ1200, or a unit that does not start properly. Go back with the original files; this needs only the boot loaders. |
 | Is the SD clock right for every card? | The input clock of the controller is inferred (27 MHz). The new code uses the original's settings. | Read errors; the driver repeats and falls back to one data line. |
 | Is the decoder fast enough at 320 kbps? | The estimate is 55 % load on average and 63 % at most, but it assumes memory without wait states. | Dropouts at 320 kbps, first with tempo at +16 %. |
 | Does SD-Audio still play? | Its copy protection is not part of the simulation. What was checked is that such cards get to the original code. | Step 3 below shows it, before you depend on the new version. |

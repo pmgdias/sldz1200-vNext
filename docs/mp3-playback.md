@@ -118,7 +118,7 @@ power-on, files above 128 kbps lose frames until something else repairs the flag
 #### Silence at 320 kbps
 
 A frame of constant bit rate has the same size whether there is music in it or not. In digital silence at 320 kbps, about 1,000 bytes of a frame are filler. The decoder loses count when a frame contains much more than its music needs,
-and then skips every second frame. If the music starts on a skipped frame, it plays garbage until the next request. **[run]** On the real unit, some songs of 320 kbps that begin with silence started garbled.
+and then skips every second frame. If the music starts on a skipped frame, it plays garbage until the next request. **[run]** On the real unit, some songs of 320 kbps that begin with silence started garbled with version 1.0, and no longer do with version 1.1.
 
 The modified firmware therefore takes the filler out before the decoder gets the frame (`vn_cdmp3_dsp_feed` in [`mp3file.c`](../mod/src/mp3file.c)):
 
