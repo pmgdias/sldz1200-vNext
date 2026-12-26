@@ -22,6 +22,8 @@ The forum was already discussing v2.3 in April 2006, so the file date 2006-06-18
 | [TI DSC25 product bulletin](https://www.ti.com/pdfs/vf/vidimg/dsc25pb.pdf) | overview of the TMS320DSC25 |
 | [TI SPRU574, TMS320DSC24 reference](https://www.ti.com/lit/ug/spru574/spru574.pdf) | the closest official register manual; names used where the DSC25 behaves the same |
 | [mediOS source, DSC25 headers](https://github.com/jcrona/ArchOpen) (`medios/include/target/DSC25`) | register addresses of the DSC25 (Archos players use the same chip) |
+| [Toshiba TC9271F/N/FS data sheet](https://ic-phoenix.com/datasheet/Toshiba/TC9271F-410172.pdf) | digital output chip: which bits of the audio data it reads |
+| [Burr-Brown PCM1716 data sheet](https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/980/PCM1716.pdf) | audio converter: registers and data formats |
 | [Rockbox `dm320.h`](https://raw.githubusercontent.com/Rockbox/rockbox/master/firmware/export/dm320.h) | register order of the MMC/SD controller in a later relative |
 | TI [SPRU131G](https://www.ti.com/lit/ug/spru131g/spru131g.pdf) and [SPRU172C](https://www.ti.com/lit/ug/spru172c/spru172c.pdf) | TMS320C54x CPU, peripherals and instruction set |
 | GNU binutils `tic54x` disassembler | independent check of our C54x disassembler |

@@ -251,7 +251,7 @@ MP3 with variable bit rate has worked since version 1.0: length headers, tags at
 **Stage 2 (F24).**
 
 - Kits: a small record with four sounds and their settings, and recordings that survive power-off. Both need C6 or F6.
-- Audition before loading. There is only one audio stream, so it will probably be heard at the main output too; whether the headphones differ can be tried on the unit (backlog T10). It would use free pad memory.
+- Audition before loading. It will be heard at the main output too, because headphones and line output share one signal. Only DIGITAL OUT could carry a different one (backlog F36). It would use free pad memory.
 - Editing with a picture of the waveform. Start, end and level are stored as values, and the sound stays complete.
 
 **Controls** are open and must fit the browser. Starting points: SAMPLE EDIT for the overview, LOAD in S.PADS mode for the browser, EXECUTE to load.
@@ -294,7 +294,6 @@ The priorities that count now are those in the [backlog](docs/backlog.md#feature
 | How fast is the decoder on the real unit? | T4, then E1 |
 | How fast does the new driver read from the card? | E1 |
 | Which keys or combinations are free for pitch bend, slip and loops? | analysis of the main screen's key handling |
-| Do headphones and line output carry the same signal? | T10 |
 | Does a WAV file from a PC load as a pad? | T11 |
 | How do the folder `SLDZ1200` and its files get onto the card? (C6) | decision of the user |
 | What should the cue pads do when the song changes? (A2) | decision of the user |
@@ -311,6 +310,7 @@ The priorities that count now are those in the [backlog](docs/backlog.md#feature
 | Update path and recovery | the original boot loader; can be repeated after a failure. See [firmware update](docs/firmware-update.md#recovery) |
 | Links between the processors | 31,250 baud to the panel, 281,250 baud between SC and MD, audio on a line of its own. Enough for the figures of E1 |
 | Format of the sample pad files | known, see [files on a card](docs/files-on-card.md) |
+| Do headphones and line output carry the same signal? (was backlog T10) | Yes, by the circuit diagram; not tried on the unit. DIGITAL OUT could carry a different one, see [Outputs](analysis/notes/sc_misc.md#outputs) |
 
 ## 8. References
 

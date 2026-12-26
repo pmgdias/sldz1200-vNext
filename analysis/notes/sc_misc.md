@@ -208,6 +208,23 @@ following normal message arrived correctly [emu]. No message of this form from t
 The missing load bit for the right channel has no effect, because 0 dB is also the value after reset. Whoever wants to change the level here must set bit 8 in both words. The parts list names PCM1734EB and
 PCM1716ET2 for IC33; that both take the same words is inferred from the single set in the program.
 
+### Outputs
+
+From the service manual (audio output diagram on its page 25, schematic of the MAIN board) and the data sheets of the TC9271 and the PCM1716. Nothing of this was tried on the unit.
+
+* DAC (IC33) and digital output chip (IC4, TC9271) get the same three lines from serial port 0 of SC's DSP: data, bit clock, LRCK.
+* **LINE OUT and headphones always carry the same signal.** The volume control of the headphones is connected to the line that feeds the LINE OUT amplifier. The mute signal acts on both.
+* **DIGITAL OUT** passes a gate (IC15) that GIO0 opens. `gpio_set_digital_out` (0093c70c) is called with 1 when the disc is selected (00910bd4) and with 0 when the card is selected (00910c14), whatever is on the card. The service test switches it on, too (0092be40).
+
+**A different signal on DIGITAL OUT** seems possible *(inferred)*. Each sample has a slot of 32 bits, and today the sound is in the last 16:
+
+* The TC9271 is wired to read only the last 16 bits before LRCK changes (IS1 and IS2 high, `don't care` before them). The firmware cannot change this.
+* The DAC's format is set by register 2. With IW1 = IW0 = 1 (0418 instead of 0400) it takes the first 24 bits of the slot, left-justified. So the first 16 bits can carry the signal for LINE OUT, and the last 16 the one for DIGITAL OUT.
+* The DAC then reads the first 8 bits of the digital signal as its lowest 8 bits. That is a disturbance at about -96 dB.
+* The DSP program has to keep the pads apart from the music, which it adds up last (6452), send them through an output FIFO of their own (70a2) and put both into one slot. The transmit buffers (3f60, 3f70) already have 32 bits for every sample. Time and memory of the DSP were not checked.
+
+Without the digital output, music and pads could only be divided into left and right, both in mono.
+
 **DMA.** `dma_copy(dst, src, n)` (009439b0) copies SDRAM to SDRAM under semaphore 15, in blocks of FFFC bytes, and waits until it is done.
 
 * `n` must be a multiple of 4. With `n` = 6 the first 4 bytes are copied and the function then repeats a block of size 0 for ever, with the semaphore taken [emu]. The LCD would freeze with it.
