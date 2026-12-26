@@ -73,7 +73,7 @@ Order and procedure: [Trying it on the turntable, in small steps](modifying.md#t
 | F31 | 1 | simulated | WAV files with 24 bits: the lowest 8 bits are left out. To be tried: T17. See [WAV files](modifying.md#wav-files) | done in 1.1.004 |
 | F32 | 1 | simulated | WAV files with 48 kHz, converted to 44.1 kHz by new code in MD, also with 24 bits. A filter with 12 factors, much better than the [linear interpolation](../analysis/notes/dsp_aac.md#9-output) of the original for MP3. **Open: the speed on the real unit,** 1.4 times real time is calculated for 24 bits. To be tried: T17 | done in 1.1.004 |
 | F33 | 3 | open | Faster reading from the card. Not needed for playing; the first step, a smaller read after a jump, shortens cueing. Causes and possible changes: [Reading speed of the SD card](card-speed.md) | small for the first steps, then medium |
-| F34 | 1 | open | Track progress: the time box on the main screen becomes the progress bar, with marks for the cue pads and the loop below it, see [layout](#f34-time-box-as-progress-bar). Chosen by the owner on 26 December 2026 for the next release. Changes SC only. **Open: audio CDs, too, or only the card?** | small to medium |
+| F34 | 1 | open | Track progress: the time box on the main screen becomes the progress bar, with marks for the cue pads and the loop below it, see [layout](#f34-time-box-as-progress-bar). Chosen by the owner on 26 December 2026 for the next release, for the card and audio CDs. Changes SC only | small to medium |
 
 Details: [Possible next steps](modifying.md#possible-next-steps) for F2 to F6 and F10, [feature proposals](../SL-DZ1200-feature-proposals.md) for F11 to F30. The IDs in brackets are those of the proposals and have nothing to do with the numbers of this page. What was dropped is listed [there](../SL-DZ1200-feature-proposals.md#5-dropped-or-already-there), too.
 
@@ -106,7 +106,12 @@ Chosen from five mockups on 26 December 2026. Rows and columns are counted from 
 | 70 to 71 | same scale | one dot wide for every cue pad, a line from the beginning to the end of the loop |
 | 73 to 77 | same scale | numbers 1 to 4 of the cue pads, 3 x 5 dots, centred below their marks |
 
-The scale from S to E with its triangle (rows 70 to 80) disappears. In the mockup:
+The scale from S to E with its triangle (rows 70 to 80) disappears. Decided:
+
+* It is used for the card and for audio CDs. An MP3 disc keeps the original display, because the lengths of its songs are not known in advance.
+* If two cue points are too close for two numbers (less than about 13 s apart in a song of 6:15), both marks stay and only the first number is shown.
+
+As in the mockup:
 
 * The box also drains from left to right when the remaining time is shown.
 * The digits flash in the last 30 seconds, as in the original.
@@ -117,8 +122,7 @@ To watch out for:
 * The original draws only the digits that have changed. So the inversion has to be undone before the original draws, and done again before the picture is shown (`vn_main_update` in [`mainscreen.c`](../mod/sc/mainscreen.c)).
 * PLEASE WAIT and NO SD CARD appear in the same rows and must not be inverted.
 * A simple loop, byte by byte, takes up to 26,900 instructions for every picture (prototype in the emulator); the test allows 60,000 for one pass of the main loop. Whole words should need about a quarter (estimated).
-* Two cue points less than about 13 s apart (in a song of 6:15) have no room for two numbers. What is shown then is not decided.
-* An MP3 disc keeps the original display, because the lengths of its songs are not known in advance.
+* With CD selected, `vn_main_update` changes nothing so far (`layout` is 0). The time box has to work there without artist and title.
 * Only the turntable can show whether the digit at the edge, half bright and half dark, can be read well.
 
 ## Development tools
