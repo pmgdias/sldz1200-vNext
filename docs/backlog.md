@@ -74,7 +74,7 @@ Order and procedure: [Trying it on the turntable, in small steps](modifying.md#t
 | F33 | 3 | open | Faster reading from the card. Not needed for playing; the first step, a smaller read after a jump, shortens cueing. Causes and possible changes: [Reading speed of the SD card](card-speed.md) | small for the first steps, then medium |
 | F34 | 1 | open | Track progress: the time box on the main screen becomes the progress bar, with marks for the cue pads and the loop below it, see [layout](#f34-time-box-as-progress-bar). Chosen by the owner on 26 December 2026 for the next release, for the card and audio CDs. Changes SC only | small to medium |
 | F35 | 2 | open | DIGITAL OUT for MP3 and WAV files from the card. The original switches this output on for a disc and off for every card. For SD-Audio it stays off, as Panasonic intended, so SC must tell the two kinds of card apart. The first step for F36: it shows whether the output works on this unit. See [Outputs](../analysis/notes/sc_misc.md#outputs) | small |
-| F36 | 3 | open | Music and sample pads on separate outputs, both in stereo: the pads on DIGITAL OUT, the music on LINE OUT and the headphones. These two always carry the same signal and cannot be separated. Needs F35, new code in SC's DSP program, and a mixer with a coaxial digital input. **Open: whether the DSP has enough time and memory left.** See [Outputs](../analysis/notes/sc_misc.md#outputs) | medium to large |
+| F36 | 3 | open | Music and sample pads on separate outputs, both in stereo, chosen in the menu: the same on both (default), or music on LINE OUT and pads on DIGITAL OUT, or the other way round, see [settings](#f36-separate-outputs). The headphones always follow LINE OUT. Needs F15 for the menu, F35, new code in SC's DSP program, and a mixer with a coaxial digital input. **Open: whether the DSP has enough time and memory left.** See [Outputs](../analysis/notes/sc_misc.md#outputs) | medium to large |
 
 Details: [Possible next steps](modifying.md#possible-next-steps) for F2 to F6 and F10, [feature proposals](../SL-DZ1200-feature-proposals.md) for F11 to F30. The IDs in brackets are those of the proposals and have nothing to do with the numbers of this page. What was dropped is listed [there](../SL-DZ1200-feature-proposals.md#5-dropped-or-already-there), too.
 
@@ -125,6 +125,23 @@ To watch out for:
 * A simple loop, byte by byte, takes up to 26,900 instructions for every picture (prototype in the emulator); the test allows 60,000 for one pass of the main loop. Whole words should need about a quarter (estimated).
 * With CD selected, `vn_main_update` changes nothing so far (`layout` is 0). The time box has to work there without artist and title.
 * Only the turntable can show whether the digit at the edge, half bright and half dark, can be read well.
+
+### F36: separate outputs
+
+Settings requested by the owner on 26 December 2026:
+
+| Setting | LINE OUT (RCA) | DIGITAL OUT |
+|---|---|---|
+| **same on both (default)** | music and pads | music and pads |
+| music / sampler | music | pads |
+| sampler / music | pads | music |
+
+What follows from the circuit:
+
+* The headphones always carry the same signal as LINE OUT. With sampler / music, only the pads can be heard in them.
+* DIGITAL OUT stays off for SD-Audio (F35). With such a card the unit has to use the default, whatever is set, or the music or the pads would be heard nowhere.
+
+Open: the text in the menu, and whether the setting may be changed while a song is playing.
 
 ## Development tools
 
