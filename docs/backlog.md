@@ -14,6 +14,7 @@ Open bugs, tests and ideas for the modified firmware. Finished work is in the [c
 | B3 | 3 | open | MP3 discs of equal length share their cue points. Defect of the original | same |
 | B4 | 3 | open | A change in the last moment before a medium is removed can be lost. Defect of the original | same |
 | B5 | 3 | open | While a card is being started, MD answers other questions up to 0.75 s late (the limit is 0.5 s). SC repeats them, so nothing is lost. If a card with many songs is exchanged just while it is being started, a request for audio is accepted up to 1.8 s late. Since version 1.0, only seen in the simulation **[run]** | lock in `mount()`, [`commands.c`](../mod/src/commands.c) |
+| B6 | 1 | open | The new pitch lock sounds worse than the original on the turntable: `LATE 13` (version 1.1.005, PITCH LOCK: NEW (TEST), 26 December 2026). Probable cause **[run]**: in every pass of the main loop only 8 pieces of 64 samples are analysed. 690 are needed in a second, so a pass must not take longer than about 9 ms, and nothing is planned otherwise. The test for a slow main loop only checked that sound and platter stay together. First needed: `LOOP` from the unit, see T24 | `pitch_step()` in [`pitch.c`](../mod/sc/pitch.c) |
 
 ## Tests on the turntable
 
@@ -36,7 +37,7 @@ Order and procedure: [Trying it on the turntable, in small steps](modifying.md#t
 | T21 | 1 | open | An exFAT card in 1.1.005, best a new SDXC card with songs in folders | songs, folders, titles and playing as with FAT32 |
 | T22 | 2 | open | A card with more than 999 songs in 1.1.005: how long until it is ready, browser, number on the main screen, from song 999 to 1,000 | all songs can be chosen; the pause between 999 and 1,000 is written down |
 | T23 | 1 | open | [Cue points for each song](modifying.md#cue-points-for-each-song) of 1.1.005, **with a card whose music exists elsewhere**: YES, set pads and a loop in two songs, change between them, switch off and on, then check the card in a PC (`chkdsk E:` without `/f`) | every song has its own points; the PC finds no errors; all songs are still there |
-| T24 | 1 | open | [New pitch lock](modifying.md#new-pitch-lock) of 1.1.005: PITCH LOCK on, a song with clear kicks at +6 and -6 %, compare ORIGINAL and NEW (TEST), then the last row of the measurement page | kicks sound whole; `LATE` stays at 0; keys and display are as quick as before. `LOOP` for both settings is written down |
+| T24 | 1 | open | [New pitch lock](modifying.md#new-pitch-lock) of 1.1.005. First report: worse than the original, `LATE 13`, see B6. Missing, no new installation needed: the tempo, and from the last row of the measurement page while a song plays `LOOP` and `MAX` with ORIGINAL and with NEW (TEST), and `JUMPS` with NEW | the numbers are written down |
 
 ## Features
 
@@ -66,7 +67,7 @@ Order and procedure: [Trying it on the turntable, in small steps](modifying.md#t
 | F25 | 2 | confirmed | WAV files as songs. The first card measured is fast enough (1066 KB/s, 205 are needed at +16 %), and a WAV file plays cleanly on the unit; the rest is T12 ([A4](../SL-DZ1200-feature-proposals.md#a4-more-formats)) | 16 bits, 44.1 kHz: done in 1.1.003 |
 | F26 | 3 | open | M3U playlists in the song browser, shown like the folders ([C2](../SL-DZ1200-feature-proposals.md#c2-playlists-and-play-history)) | medium |
 | F27 | 3 | open | Play history on the card. Needs F19 ([C2](../SL-DZ1200-feature-proposals.md#c2-playlists-and-play-history)) | small |
-| F28 | 1 | simulated | [New pitch lock](modifying.md#new-pitch-lock), method D, off at first. **Open: whether SC's processor is fast enough.** To be tried: T24 | done in 1.1.005 |
+| F28 | 1 | in work | [New pitch lock](modifying.md#new-pitch-lock), method D, off at first. Built in 1.1.005 and right in the simulation, but on the turntable it comes too late and sounds worse than the original: B6, T24 | not known yet |
 | F29 | 3 | open | AAC and M4A files. Files that use PNS cannot be decoded ([A4](../SL-DZ1200-feature-proposals.md#a4-more-formats)) | medium to large |
 | F30 | 3 | open | Key shift. Needs new DSP code; after F28 ([D2](../SL-DZ1200-feature-proposals.md#d2-key-shift)) | large |
 | F33 | 3 | open | Faster reading from the card. Not needed for playing; the first step, a smaller read after a jump, shortens cueing. The card uses four data lines (seen on the unit), so for more speed the copying has to become faster. Causes and possible changes: [Reading speed of the SD card](card-speed.md) | small for the first steps, then medium |

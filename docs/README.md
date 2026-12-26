@@ -29,7 +29,7 @@ The most important limits: at most 999 songs on a card, no exFAT, and sample pad
 
 ## New in 1.1.005
 
-As of 26 December 2026. All of it is built and works in the simulation; nothing has been tried on the turntable yet. What was decided about it is in the [backlog](backlog.md#f12-f15-f19-f20-and-f28-decisions-for-11005), under the IDs in the first column.
+As of 26 December 2026. All of it is built and works in the simulation. On the turntable only the new pitch lock has been tried so far, and there it sounds worse than the original. What was decided about it is in the [backlog](backlog.md#f12-f15-f19-f20-and-f28-decisions-for-11005), under the IDs in the first column.
 
 | ID | Feature |
 |---|---|
@@ -39,7 +39,7 @@ As of 26 December 2026. All of it is built and works in the simulation; nothing 
 | F15 | [A page for new settings](modifying.md#settings-and-pitch-bend) in the FUNCTION menu |
 | F12 | [Pitch bend](modifying.md#settings-and-pitch-bend) by 1, 2 or 4 % while TYPE - or + is held |
 | F19, F20 | [Cue pads and loop for each song](modifying.md#cue-points-for-each-song), in a folder `SLDZ1200` on the card. The unit asks before it creates the folder. Only for cards above 2 GB. **The first feature that writes to the music card** |
-| F28, F37 | [New pitch lock](modifying.md#new-pitch-lock), which leaves kick drums whole. Off at first. The first change of a DSP program |
+| F28, F37 | [New pitch lock](modifying.md#new-pitch-lock), which is meant to leave kick drums whole. Off at first, and **should stay off for now** ([B6](backlog.md#bugs)). The first change of a DSP program |
 
 ## Still to be tried on the turntable
 

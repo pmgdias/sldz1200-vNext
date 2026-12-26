@@ -35,7 +35,7 @@ The IDs in this document (A1 to E2) are its own. The backlog also has numbers su
 | Time box as progress bar | scale with a triangle | 1.1.005 | not yet |
 | Settings page, pitch bend with TYPE - and + | none | 1.1.005 | not yet |
 | Cue pads and loop for each song, stored on the card | for the whole card, in the unit | 1.1.005 | not yet |
-| New pitch lock, off at first | jumps without listening to the music | 1.1.005 | not yet |
+| New pitch lock, off at first | jumps without listening to the music | 1.1.005 | yes, but it sounds worse than the original (B6) |
 
 ### 2.1 Hardware reference
 

@@ -4,7 +4,7 @@ Versions of the modified SL-DZ1200 firmware. The number is `VERSION` in `mod/bui
 
 ## 1.1.005
 
-Only simulated so far. Replace both `.DAT` files.
+Runs on a real turntable since 26 December 2026. **Known problem: the new pitch lock sounds worse than the original there. Leave PITCH LOCK at ORIGINAL.** Everything else that is new has only been simulated so far. Replace both `.DAT` files.
 
 This is the first version that writes to the music card. It only does so on cards above 2 GB, and only after you have said YES. **For the first try, use a card whose music you also have elsewhere.**
 

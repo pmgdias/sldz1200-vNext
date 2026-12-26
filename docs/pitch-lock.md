@@ -1,6 +1,6 @@
 # Better pitch lock
 
-How pitch lock works today, why it damages kick drums, and what could replace it. Researched on 25 and 26 December 2026. **Method D is part of version 1.1.005, switched off at first; it has not been tried on the turntable.**
+How pitch lock works today, why it damages kick drums, and what could replace it. Researched on 25 and 26 December 2026. **Method D is part of version 1.1.005, switched off at first. In the first test on the turntable it came too late and sounded worse than the original ([B6](backlog.md#bugs)).**
 
 **In short:** the original jumps about four times per second without looking at the music, and damages about half of all kick drums. With look-ahead, the unit could play nearly all kicks undamaged and place them more exactly than today. This is method D below, [F28](backlog.md#features) in the backlog. It needs 34 words of changed DSP code and new C code in SC.
 
