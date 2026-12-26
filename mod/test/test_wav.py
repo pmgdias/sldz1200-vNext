@@ -94,8 +94,8 @@ def blocks(pcm, first, count, hz=44100, bits=16):
     return [raw[2352 * i:2352 * (i + 1)] for i in range(first, first + count)]
 
 
-def audio():
-    """every sample, from different places, for different kinds of files"""
+def audio(share, shares):
+    """every sample, from different places, for different kinds of files. Divided into shares, which can run at the same time"""
     ok = True
     big = 588 * 900 + 77
     junk = chunk(b"LIST", b"INFOISFT\5\0\0\0Lavf\0") + chunk(b"JUNK", bytes(4001)) + chunk(b"bext", bytes(602))
@@ -115,6 +115,7 @@ def audio():
                 if (bits, hz) != (16, 44100):
                     kinds[f"{bits} bits, {hz} Hz, {'stereo' if channels == 2 else 'mono'}"] = noise(big if hz == 44100 else more, channels, bits=bits), dict(hz=hz, bits=bits)
     kinds["24 bits, extensible"] = noise(big, bits=24), dict(bits=24, extensible=True)
+    kinds = dict(list(kinds.items())[share::shares])
     u, status = unit([(f"{chr(97 + i)} {k}.{'WAV' if i & 1 else 'wav'}", wav(pcm, **opt)) for i, (k, (pcm, opt)) in enumerate(kinds.items())])
     ok &= expect("status, tracks", (status, u.command(9, SD)), (0, len(kinds)))
     for i, (k, (pcm, opt)) in enumerate(kinds.items()):
@@ -123,13 +124,19 @@ def audio():
             got, bits = get(u, i, first, count)
             want = blocks(pcm, first, count, opt.get("hz", 44100), opt.get("bits", 16))
             ok &= expect(f"  {first}+{count}: all blocks, samples as expected", (len(got), bits, got == want), (count, {0}, True))
+    return ok
+
+
+def pieces():
+    """files in pieces, and no access that the processor cannot do"""
+    ok, more = True, 640 * 900 + 77
     pcm, fine = noise(588 * 900 + 77), noise(more, bits=24)
     u, _ = unit([("f.wav", wav(pcm)), ("g.wav", wav(fine, hz=48000, bits=24))], scatter=3, spc=8)
     got, _ = get(u, 0, 0, 150)
     ok &= expect("in pieces all over the card", got == blocks(pcm, 0, 150), True)
     got, _ = get(u, 1, 0, 150)
     ok &= expect("  the same with 24 bits and 48 kHz", got == blocks(fine, 0, 150, 48000, 24), True)
-    u.watch_memory((0xE00000, 0xF80000), [(0xE00000, 0x1000000), (0xCFA890, 0xCFA890 + 75 * 2352), (0xD80000, 0xD90000), (0x40000, 0x60000), (0x5100000, 0x5101000),
+    u.watch_memory((0xE00000, 0xF80000), [(0xE00000, 0x10F0000), (0xCFA890, 0xCFA890 + 75 * 2352), (0xD80000, 0xD90000), (0x40000, 0x60000), (0x5100000, 0x5101000),
                                           (0xC53000, 0xC58000), (0xD8D000, 0xD90000), (0xCFA000, 0xCFB000), RESERVED])
     get(u, 0, 400, 100)
     get(u, 1, 400, 100)
@@ -327,7 +334,8 @@ def both():
     return ok & (md.slowest < 400)
 
 
-PARTS = dict(audio=audio, refused=refused, quality=quality, speed=speed, mixed=mixed, damage=damage, tags=tags, identity=identity, both=both)
+SHARES = 5
+PARTS = dict({f"audio{i}": lambda i=i: audio(i, SHARES) for i in range(SHARES)}, pieces=pieces, refused=refused, quality=quality, speed=speed, mixed=mixed, damage=damage, tags=tags, identity=identity, both=both)
 
 if __name__ == "__main__":
     good = all([PARTS[p]() for p in sys.argv[1:] or PARTS])

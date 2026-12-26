@@ -1,20 +1,74 @@
-# SL-DZ1200 firmware documentation
+# SL-DZ1200 vNext
 
-What is known about the v2.3 firmware of the Technics SL-DZ1200, found by analysing the two public update files. Panasonic's own documentation of the firmware is not available. Nothing here was measured on a real
-unit unless a page says so.
+Modified firmware for the Technics SL-DZ1200, and documentation of how the original works. New code is added to Panasonic's v2.3 programs; everything else in them stays as it is. Panasonic's source code and its
+documentation of the firmware are not available. What is known comes from analysing the two public update files.
 
-## Changing the firmware
+* **Current version:** 1.1.004, running on a real turntable since 26 December 2026. All versions are in the [changelog](../CHANGELOG.md).
+* **New, only simulated:** [1.1.005](#new-in-11005).
+* **Before installing anything,** read [Going back to the original firmware](rollback.md). The way back works in the simulation, but has not been tried on the turntable yet.
+
+The firmware files belong to Panasonic and are not part of this repository, and neither are finished builds. To [build the firmware](modifying.md#building) you need the two original v2.3 files.
+
+## What version 1.1.004 can do
+
+| Feature | Since | Seen on the turntable |
+|---|---|---|
+| MP3 up to 320 kbps, from disc and card. The original stops at 192 | 1.0 | card: yes, also at +16 %. Disc: not yet |
+| Ordinary MP3 files from the SD card, not only SD-Audio | 1.0 | yes |
+| SDHC and SDXC cards, formatted as FAT32 | 1.0 | yes, with a card of 64 GB |
+| [Version on the start-up screen](modifying.md#which-firmware-is-running) | 1.1 | yes |
+| [Message that says why a card cannot be played](modifying.md#what-the-display-says-about-a-card) | 1.1 | not yet |
+| [Song browser](modifying.md#song-browser), opened with EXECUTE | 1.1.001, folders 1.1.004 | yes, also loading while a song plays |
+| [Artist and title](modifying.md#artist-and-title) on the main screen | 1.1.002 | yes |
+| [WAV files](modifying.md#wav-files) with 16 or 24 bits, 44.1 or 48 kHz | 1.1.003, 24 bits and 48 kHz 1.1.004 | yes |
+| [BPM from the ID3 tag](modifying.md#beats-per-minute) | 1.1.003 | yes |
+| [Measurement page](modifying.md#measurement-page): buffer, speed of decoder and card, read errors | 1.1.003 | yes |
+| [Scratching with PITCH LOCK on](modifying.md#pitch-lock-and-scratching) sounds like a record | 1.1.004 | yes |
+
+The most important limits: at most 999 songs on a card, no exFAT, and sample pads and panel data can only be saved to cards up to 2 GB. The rest is under [Limits of this version](modifying.md#limits-of-this-version).
+
+## New in 1.1.005
+
+As of 26 December 2026. All of it is built and works in the simulation; nothing has been tried on the turntable yet. What was decided about it is in the [backlog](backlog.md#f12-f15-f19-f20-and-f28-decisions-for-11005), under the IDs in the first column.
+
+| ID | Feature |
+|---|---|
+| F3 | Up to 4,995 songs on a card instead of 999 |
+| F4 | exFAT, so that SDXC cards work as sold |
+| F34 | [The time box is also the progress bar](modifying.md#time-box-as-progress-bar), with marks for cue pads and loop. For the card and audio CDs |
+| F15 | [A page for new settings](modifying.md#settings-and-pitch-bend) in the FUNCTION menu |
+| F12 | [Pitch bend](modifying.md#settings-and-pitch-bend) by 1, 2 or 4 % while TYPE - or + is held |
+| F19, F20 | [Cue pads and loop for each song](modifying.md#cue-points-for-each-song), in a folder `SLDZ1200` on the card. The unit asks before it creates the folder. Only for cards above 2 GB. **The first feature that writes to the music card** |
+| F28, F37 | [New pitch lock](modifying.md#new-pitch-lock), which leaves kick drums whole. Off at first. The first change of a DSP program |
+
+## Still to be tried on the turntable
+
+The most important tests that are open. The complete list is in the [backlog](backlog.md#tests-on-the-turntable).
+
+* Everything that is new in 1.1.005 (T19 to T24), the cue points for each song with a card whose music exists elsewhere
+* Going back to the original firmware (T1)
+* Ten minutes or more of 320 kbps at +16 % (T4)
+* Audio CDs and MP3 discs (T5), sample pads (T6), SD-Audio cards (T7)
+* The rest of the tests of artist and title (T9), WAV files (T12), BPM (T13) and the measurement page (T14)
+
+## Documentation
+
+Nothing on these pages was measured on a real unit unless a page says so.
+
+### Changing the firmware
 
 | Page | Contents |
 |---|---|
-| [Changing the firmware](modifying.md) | 320 kbps, plain MP3 files from the SD card, large cards: what exists, how it works, how to build, test and try it |
+| [Changing the firmware](modifying.md) | everything about the new firmware: what it does, how it works, how to build, test and try it, and what was seen on the turntable |
 | [Going back to the original firmware](rollback.md) | how to return to v2.3 at any time, and what must never be done. **Read this first** |
 | [Firmware update](firmware-update.md) | the update procedure from the inside: files, cards, pads, flash, recovery |
 | [Reading speed of the SD card](card-speed.md) | what limits the new card driver, and what could make it faster |
 | [Better pitch lock](pitch-lock.md) | why pitch lock damages kick drums today, and a method that places them exactly |
 | [Backlog](backlog.md) | open bugs, tests on the turntable and ideas, with priority and status |
+| [Feature proposals](../SL-DZ1200-feature-proposals.md) | the ideas behind the backlog in detail, with the reasons for and against |
+| [Changelog](../CHANGELOG.md) | what is new in each version |
 
-## How the unit works
+### How the unit works
 
 | Page | Contents |
 |---|---|

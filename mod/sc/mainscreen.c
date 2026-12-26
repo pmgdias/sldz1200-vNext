@@ -1,8 +1,11 @@
-/* SC processor: the main screen with artist and title, for the card.
+/* SC processor: the main screen with artist and title, for the card, and with the time box as progress bar, for the card and audio CDs.
 
    The original screen goes on doing its work; this file changes the picture before it is shown. With the card selected, artist and title take the place of the
    word TRACK and the large track number, and the number moves below CUE BANK. With CD selected everything is as before, except that CUE BANK is two rows higher
    for both (constants in ../hooks.py).
+
+   The time box drains from left to right: what has been played is dark with bright digits. The scale from S to E below it gives way to marks for the cue pads
+   and the loop. An MP3 disc keeps the original display, because the lengths of its songs are not known in advance.
 
    Everything runs in the main task and must not wait. The variables share the buffer of the browser: only one of the two screens is open at a time. */
 #include "ui.h"
@@ -23,17 +26,20 @@ extern const struct font lcd_font_table[16];
 #define SPEED 1                                         /* one dot. The display is slow: faster text leaves a trail */
 #define SETTLE 100                                      /* 0.2 s: with a held track key MD is not asked about every song */
 enum { ARTIST, TITLE };
-enum { D_NUMBER = 1, D_ARTIST = 2, D_TITLE = 4, D_ALL = 7 };
+enum { D_NUMBER = 1, D_ARTIST = 2, D_TITLE = 4, D_ALL = 7, D_BOX = 8, D_MARKS = 16 };
 
 struct state {
     u8 layout;                                          /* 1 = card, new picture */
     u8 redraw;                                          /* D_... */
     u8 part, tries;                                     /* next question to MD, 0 = none; 1, 2 artist, 3, 4 title, 5 beats per minute */
     int track;                                          /* with album; -1 = none */
+    int total;                                          /* songs on the card */
     u32 due, step;                                      /* times */
     u32 hold[2];
     short shift[2];
     u16 seen[5];                                        /* what the original has drawn since the last time */
+    u8 box, dark;                                       /* 1 = the time box is the progress bar; how many of its columns are dark */
+    u32 points;                                         /* changes with every cue pad, the loop, the song and its length */
     char text[2][TEXT];
 };
 extern struct state lcd_bmp_file;                       /* 2110 bytes */
@@ -114,20 +120,134 @@ static char *number(char *to, int v, int digits)
 /* 06/09, but 6/123: the display is narrow here */
 static void draw_number(void)
 {
-    char t[8], *p = t;
-    int track = (s.track & 0xFFF) + 1, tracks = prop_get(P_TRACKS);
-    clear(40, 115, 87, 121);
-    if (s.track < 0 || tracks <= 0 || tracks > 999 || track > 999)
+    char t[12], *p = t;
+    int track = song_of(s.track >> 12, s.track) + 1, tracks = s.total, y = tracks > 999 ? 114 : 115;       /* a long number needs a wider row of the round display */
+    clear(40, 114, 87, 121);
+    if (s.track < 0 || tracks <= 0 || tracks > 9999 || track > tracks)
         return;
-    p = number(p, track, track > 99 ? 3 : track > 9 || tracks < 100 ? 2 : 1);
+    p = number(p, track, track > 999 ? 4 : track > 99 ? 3 : track > 9 || tracks < 100 ? 2 : 1);
     *p++ = '/';
-    p = number(p, tracks, tracks > 99 ? 3 : 2);
+    p = number(p, tracks, tracks > 999 ? 4 : tracks > 99 ? 3 : 2);
     *p = 0;
-    line(64 - length(t) * SMALL_WIDTH / 2, 115, t, 0, 40, 87);
+    line(64 - length(t) * SMALL_WIDTH / 2, y, t, 0, 40, 87);
+}
+
+/* ---- the time box as progress bar */
+
+#define LEFT 6                                          /* first column of the part that drains; a frame of one dot around it always stays bright */
+#define WIDE 116
+#define TOP 45
+#define HIGH 23
+enum { P_LOOP = 0x23, P_LOOP_IN = 0x24, P_LOOP_OUT = 0x27, P_PADS = 0x2B, P_LAST = 0x36 };      /* a point: album, track, position */
+
+/* column of a place in the song, 0 to WIDE - 1. Songs are shorter than 450,000 frames, so nothing overflows */
+static int column(u32 frame)
+{
+    u32 length = prop_get(P_LENGTH);
+    return frame >= length ? WIDE - 1 : frame * WIDE / length;
+}
+
+/* column of a point, -1 = not set or in another song */
+static int point(int id)
+{
+    u32 frame = prop_get(id + 2);
+    if (frame >= 0xFFFFFF || prop_get(id) != prop_get(P_ALBUM) || prop_get(id + 1) != prop_get(P_TRACK))
+        return -1;
+    return column(frame);
+}
+
+/* The first row of the box never contains a part of a digit, so it tells for every column whether it is dark already. The original always fills whole fields when
+   a digit changes. So nothing has to be undone before it draws: only the columns that it has filled, or that have been reached, are changed here. */
+static void drain(int dark)
+{
+    int x, y;
+    for (x = 0; x < WIDE; x++) {
+        u8 *p = &lcd_base_layer[TOP][LEFT + x];
+        if (!*p != (x < dark))
+            for (y = 0; y < HIGH; y++, p += 128)
+                *p ^= 1;
+    }
+}
+
+/* in place of the scale: marks for loop and cue pads, the numbers of the pads below. If two numbers would touch, only the left one is shown */
+static void draw_marks(void)
+{
+    static const u16 digits[4] = { 0x2C97, 0x62A7, 0x628E, 0x5BC9 };        /* 1 to 4: five rows of three dots, top left in bit 14 */
+    int in = point(P_LOOP_IN), out = point(P_LOOP_OUT), pads[4], x, i, j, next = 0;
+    clear(LEFT - 1, 70, LEFT + WIDE, 80);
+    if (in >= 0)
+        for (x = in; x <= out; x++)
+            lcd_base_layer[70][LEFT + x] = lcd_base_layer[71][LEFT + x] = 1;
+    for (i = 0; i < 4; i++)
+        pads[i] = point(P_PADS + 3 * i);
+    for (x = 0; x < WIDE; x++)
+        for (i = 0; i < 4; i++) {
+            if (pads[i] != x)
+                continue;
+            lcd_base_layer[70][LEFT + x] = lcd_base_layer[71][LEFT + x] = 1;
+            if (x < next)
+                continue;
+            next = x + 4;
+            for (j = 0; j < 15; j++)
+                if (digits[i] >> (14 - j) & 1)
+                    lcd_base_layer[73 + j / 3][LEFT + x - 1 + j % 3] = 1;
+        }
+}
+
+/* what has changed? Before every pass, and again when the original has drawn */
+static void follow_box(void)
+{
+    int box = ui_main_ready == 1 && ui_main_bar == 1 && !ui_main_wait_shown && (u32)prop_get(P_MEDIUM) <= 1 && prop_get(P_LENGTH) > 0, dark, i;
+    u32 points = prop_get(P_ALBUM) << 12 ^ prop_get(P_TRACK);
+    if (box != s.box) {
+        s.box = box;
+        s.redraw |= D_BOX | D_MARKS;
+        if (!box) {                                     /* a message, or another medium. Only what lies outside of the original scale is left behind */
+            clear(LEFT - 1, 70, LEFT + WIDE, 71);
+            clear(LEFT - 1, 72, 11, 77);
+            clear(116, 72, LEFT + WIDE, 77);
+        }
+    }
+    if (!box)
+        return;
+    dark = column(prop_get(P_FRAME));
+    if (dark != s.dark) {
+        s.dark = dark;
+        s.redraw |= D_BOX;
+    }
+    points = points * 31 + prop_get(P_LENGTH);
+    for (i = P_LOOP_IN; i <= P_LAST; i++)
+        points = points * 31 + prop_get(i);
+    if (points != s.points) {
+        s.points = points;
+        s.redraw |= D_MARKS;
+    }
+}
+
+static int time_shown(void)                             /* 0 = a message like PLEASE WAIT is in the place of the time box. It begins one row higher */
+{
+    return lcd_base_layer[TOP - 1][64] && !lcd_base_layer[TOP - 2][64];
+}
+
+static int triangle(void)                               /* the original has drawn its scale or moved the triangle below it */
+{
+    int x;
+    for (x = 0; x < 128; x++)
+        if (lcd_base_layer[80][x])
+            return 1;
+    return 0;
 }
 
 static void paint(void)
 {
+    if (!s.layout)
+        s.redraw &= D_BOX | D_MARKS;                    /* CD: the rest of the picture belongs to the original */
+    if (s.box && s.redraw & D_MARKS)
+        draw_marks();
+    if (s.box && s.redraw & D_BOX && time_shown()) {
+        clear(0, 81, 0, 81);                            /* reserves the picture. This dot is outside of the round display */
+        drain(s.dark);
+    }
     if (s.redraw & D_ARTIST)
         draw_text(ARTIST);
     if (s.redraw & D_TITLE)
@@ -141,13 +261,19 @@ static void paint(void)
    artist and title is painted over before anybody sees it. */
 void vn_main_update(void)
 {
+    if (prop_get(M_OPEN) == MAIN) {
+        follow_box();
+        s.redraw |= D_BOX | (triangle() ? D_MARKS : 0);
+    }
+    if (prop_get(M_OPEN) == MAIN && !s.layout)
+        paint();
     if (prop_get(M_OPEN) == MAIN && s.layout) {
         u16 now[5] = { ui_main_track, ui_main_tracks, ui_main_ready, ui_main_remain, ui_main_bar };
         int i;
         for (i = 0; i < 5; i++)
             if (s.seen[i] != now[i]) {
                 s.seen[i] = now[i];
-                s.redraw = D_ALL;
+                s.redraw |= D_ALL;
             }
         paint();
     }
@@ -229,7 +355,7 @@ static void forget(u32 delay)
     song_bpm.value = 0;
     s.due = main_get_ticks() + delay;
     s.text[ARTIST][0] = s.text[TITLE][0] = 0;
-    s.redraw = D_ALL;
+    s.redraw |= D_ALL;
 }
 
 /* before every pass of the original screen: which song is it, and does a text run? */
@@ -242,6 +368,7 @@ static void follow(void)
         forget(s.track < 0 ? 0 : SETTLE);
         s.track = track;
         s.part = track >= 0;
+        s.total = track >= 0 ? songs_on_card() : 0;
     }
     if (s.part && reached(s.due))
         ask();
@@ -263,6 +390,8 @@ static void begin(void)
 {
     int i;
     s.layout = prop_get(P_SD) == 1;
+    s.redraw = s.box = s.dark = 0;
+    s.points = 0;
     forget(0);
     s.step = 0;
     s.shift[0] = s.shift[1] = 0;
@@ -284,6 +413,13 @@ int vn_main_screen(u32 id, u32 value)
         begin();
     if (event == M_CLOSE || !s.layout) {
         r = ui_main_screen(id, value);
+        if (event == M_LOOP) {
+            follow_box();
+            if (s.redraw & (D_BOX | D_MARKS)) {
+                paint();
+                lcd_update();
+            }
+        }
         if (event != P_SD || value != 1)
             return r;
     } else {
@@ -292,8 +428,10 @@ int vn_main_screen(u32 id, u32 value)
         if (event == M_LOOP)
             follow();
         r = ui_main_screen(id, value);
+        if (event == M_LOOP)
+            follow_box();
         if (event == P_REMAIN)
-            s.redraw = D_ALL;
+            s.redraw |= D_ALL;
         else if (event == P_MEDIUM || event == P_MEDIUM_ID || event == M_READY || event == P_TRACKS)
             forget(0);                                  /* perhaps another card */
         else if (event == M_LOOP && s.redraw) {

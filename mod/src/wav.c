@@ -143,9 +143,9 @@ static int load48(struct track *t, u32 block, int again, u32 *to)
 }
 
 /* A request from SC, in task 2. The track has been examined and can be played */
-void wav_stream(u32 track, u32 first, u32 count)
+void wav_stream(u32 track, u32 first, u32 count)         /* track: with album, as in SC's request */
 {
-    struct track *t = &tracks[track];
+    struct track *t = &tracks[song_of(track)];
     u32 i;
 
     if (t->rate || t->bytes == 3)

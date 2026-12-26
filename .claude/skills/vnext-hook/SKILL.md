@@ -40,6 +40,6 @@ In `docs/modifying.md`: the table "Places changed in the original program", limi
 
 ## Stop and ask first
 
-- anything that would write to flash, to `002f0000-002fffff`, or to a card. The firmware has no card write command, on purpose;
+- anything that would write to flash or to `002f0000-002fffff`, and any new way of writing to a card. Only `mod/src/storage.c` may do that, for its own file, on cards above 2 GB;
 - anything that changes the boot loader area or the size checks in `build.py`;
 - an expected word that does not match: find out why, never just adjust it.

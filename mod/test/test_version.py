@@ -92,8 +92,8 @@ def differences():
     ok = True
     old, new = (open(os.path.join(f, "DZ12SC.DAT"), "rb").read() for f in (STOCK, OUT))
     at = [i for i in range(0, len(old), 4) if old[i:i + 4] != new[i:i + 4]]
-    ok &= expect("SC: changed words", [f"{i - 0x13CA70 + 0x900000:08x}" for i in at], ["008fba90", "008fbaa0", "008ff9d8", "00907be0", "00925128", "00927060", "009270a0", "009270c0", "009270d8", "00927108", "00927120", "00927ac0", "00927af0",
-                                                                                   "0093d5b8", "0093d5c0"])      # the first three are flash addresses: table of screens, 00238500 and 00238510; panel interrupt, 0023c448
+    ok &= expect("SC: changed words", [f"{i - 0x13CA70 + 0x900000:08x}" for i in at], ["007d3d3c", "008fb9dc", "008fb9fc", "008fba2c", "008fba90", "008fbaa0", "008fbac0", "008ff9d8", "00907be0", "009115d4", "00911610", "00925128", "00927060", "009270a0", "009270c0", "009270d8", "00927108", "00927120", "00927ac0", "00927af0",
+                                                                                   "0093d5b8", "0093d5c0", "00941e68", "00941e94", "00941ee8", "00943b90"])      # the first ones are flash addresses: size of the heap, 001107ac; table of listeners, 0023844c, 0023846c, 0023849c; table of screens, 00238500, 00238510, 00238530; panel interrupt, 0023c448
     print(f"         SC: {len(new) - len(old)} bytes behind the original program")
     ok &= expect("SC: still the same 24 sectors", (len(new) + 0xFFFF) // 0x10000, (len(old) + 0xFFFF) // 0x10000) & expect("SC: whole words", len(new) % 4, 0)
     old, new = (open(os.path.join(f, "DZ12MD.DAT"), "rb").read() for f in (STOCK, OUT))

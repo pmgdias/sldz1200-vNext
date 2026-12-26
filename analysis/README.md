@@ -62,6 +62,7 @@ afterwards.
 | `rollback_test.py` | Shows that the original firmware can be put back after a modified or interrupted update |
 | `emu_flash.py`, `emu_card.py` | Smaller experiments: the flash routines on each supported chip, and which card formats are accepted |
 | `emu_bitrate.py` | Runs the original 192 kbps check with files of different bit rates |
+| `emu_heap.py` | Runs the complete SC program through 36 scenarios and reports whether original code uses the memory that the new code takes |
 | `ui_patch.py` | Extracts and disassembles the patch for the panel processor |
 | `extract_assets.py` | Fonts and bitmaps to PNG |
 | `peek.py`, `xref.py`, `bundle.py` | Look at memory, find references, join functions into one file |
@@ -75,6 +76,7 @@ The folder [`emulators/`](emulators) holds larger models that other programs use
 | `dsp_fx.py` | SC's player program: plays audio from a simulated SDRAM at any speed, with pitch lock |
 | `dsp_mp3.py` | The MP3 decoder programs with the parts of the DSP's ROM they need; measures the load |
 | `sc_sim.py` | SC's playback program with a model of MD, for testing what SC accepts |
+| `sc_unit.py` | The complete SC program from power-on, with its kernel, all tasks and interrupts; models of the panel, the EEPROM, the DSP, and MD with a card. Keys can be pressed and the display saved as a picture |
 
 The folder [`pitchlock/`](pitchlock) compares ways of doing pitch lock by what they do to kick drums, see [Better pitch lock](../docs/pitch-lock.md): `pitchlock.py` has the methods and
 writes sound files, `compare.py` measures them and tries the new DSP code in the emulator.

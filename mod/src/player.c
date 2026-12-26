@@ -16,6 +16,7 @@ void unlock(void) { sig_sem(LOCK_SEM); }
 /* ---------------------------------------------------------------- file functions of the original player */
 u32 vn_cdf_open(u32 album, u32 track)
 {
+    u32 song = song_of((album & 0xFFF) << 12 | track);
     DSP_WORD(0x6289) = 1;               /* decoder flag "MPEG-1: two granules per frame". The decoder uses it before it sets it for the first time;
                                            with a 0 left there after power-on it loses frames of files above 128 kbps */
     vn.from_sd = album >= SD_ALBUM;
@@ -23,16 +24,16 @@ u32 vn_cdf_open(u32 album, u32 track)
         return orig_cdf_open(album, track);
     file_pos = file_len = 0;
     file_track = 0;
-    if (!vn.active || track >= vn.tracks)
+    if (!vn.active || song >= vn.tracks)
         return 0;
     lock();
-    while (vn.active && !sdplay_cancel && !track_examine(&tracks[track], main_get_ticks_2ms() + 50)) {     /* normally done before: SC asks for the length first */
+    while (vn.active && !sdplay_cancel && !track_examine(&tracks[song], main_get_ticks_2ms() + 50)) {     /* normally done before: SC asks for the length first */
         unlock();
         dly_tsk(2);
         lock();
     }
-    if (vn.active && tracks[track].length > BAD_TRACK) {
-        file_track = &tracks[track];
+    if (vn.active && tracks[song].length > BAD_TRACK) {
+        file_track = &tracks[song];
         play_open(file_track);
         file_len = file_track->end - file_track->start;
     }
@@ -71,6 +72,7 @@ char *vn_mp3l_get_title(u32 album, u32 track)
 {
     if (album < SD_ALBUM)
         return orig_mp3l_get_title(album, track);
+    track = song_of((album & 0xFFF) << 12 | track);
     return track < vn.tracks ? tracks[track].title : 0;
 }
 
@@ -113,9 +115,9 @@ u16 *audio_slot(void)
     return 0;
 }
 
-void audio_send(u32 track, u32 number)
+void audio_send(u32 word, u32 number)
 {
-    u32 header[2] = { SD_ALBUM << 12 | track | (number >= tracks[track].length ? 0x40000000 : 0), number };     /* bit 30: behind the end of the track */
+    u32 header[2] = { SD_ALBUM << 12 | word | (number >= tracks[song_of(word)].length ? 0x40000000 : 0), number };     /* bit 30: behind the end of the track */
     dsp_tx_ring_put_header(header);
     dsp_tx_ring_commit();
 }
@@ -135,9 +137,10 @@ static void send_silence(u32 track, u32 first, u32 count)
 /* a request for a WAV file. 0 = it is none */
 static int run_wav(u32 track, u32 first, u32 count)
 {
-    struct track *t = &tracks[track];
+    u32 song = song_of(track);
+    struct track *t = &tracks[song];
     u32 since = main_get_ticks_2ms();
-    if (track >= vn.tracks || !t->wav)
+    if (song >= vn.tracks || !t->wav)
         return 0;
     lock();
     if (vn.active)
@@ -189,7 +192,7 @@ void vn_sdplay_run_request(void)
     vn.streaming = 1;
     if (cdmp3_track_word != word || !file_track) {
         cd_open_track = 0xFFFF;         /* the disc player has to open its track again */
-        cdmp3_prepare(SD_ALBUM, sdplay_req_track);
+        cdmp3_prepare(SD_ALBUM | sdplay_req_track >> 12, sdplay_req_track & 0xFFF);
     }
     if (file_track && cdmp3_track_word == word && cdmp3_data_end) {
         u32 rest, first = mp3_sector_to_frame(sdplay_req_first, &rest), back = mp3_lookback_frames[mp3_rate_index] + 2;

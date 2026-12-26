@@ -1,7 +1,9 @@
 /* SD card access for cards of any size (SD, SDHC, SDXC).
 
    Register use follows the original polled driver (sdp_*, 00928de4-0092b358). New are CMD8, the high-capacity bit in ACMD41, block addresses, and
-   waiting without the original's 2 ms pauses. This file cannot write to a card: it contains no write command. */
+   waiting without the original's 2 ms pauses.
+
+   Writing follows sdp_write_blocks (00929218), which the original uses for sample pads. It is only possible at places that card_allow has opened, see storage.c. */
 #include "vnext.h"
 
 #define R(o) (*(vu16 *)(0x05100000 + (o)))
@@ -13,6 +15,8 @@ enum { CMD = 0x00, ARG0 = 0x08, ARG1 = 0x0C, STOP = 0x10, BLKCNT = 0x14, RSP = 0
 #define NO_ANSWER 0x0044                /* INFO2 */
 #define DATA_ERR 0x803E
 #define READ_READY 0x0100
+#define WRITE_READY 0x0200
+#define WRITABLE 0x0080                 /* INFO1: the switch on the card is not at LOCK */
 #define BUSY 0x4000
 #define ACMD 0x40
 #define TYPE_R1 0x0400                  /* "answer is R1" in bits 10-8; the original leaves these bits 0 and lets the controller choose by command number */
@@ -50,6 +54,7 @@ int vn_card_switch(void)
 #define REFUSED -3                      /* the card has no such sector */
 #define NO_DATA -4
 #define BAD_DATA -5
+#define PROTECTED -6
 
 static int send(u32 cmd, u32 arg)
 {
@@ -327,6 +332,92 @@ static int read_sectors(u32 sector, void *buf, u32 count)
     return -1;
 }
 
+/* ---- writing */
+
+static struct { u32 first, count; } allowed;            /* nothing outside of this can be written */
+void card_allow(u32 first, u32 count) { allowed.first = first; allowed.count = count; }
+
+/* The card may be busy for a quarter of a second after a block (SDXC: half a second). It is ready again when it says so itself: state "transfer", ready for data */
+static int wait_written(void)
+{
+    u32 t = now();
+    do {
+        if (command(13, card.rca))
+            return SILENT;
+        if (answer & 0xFDF80000)                        /* any error since the last question, among them "write protected" */
+            return failed(13, answer >> 26 & 1 ? PROTECTED : BAD_DATA);
+        if ((answer >> 9 & 15) == 4 && answer >> 8 & 1)
+            return 0;
+    } while (!late(t, 1000) && sdp_card_switch());
+    return failed(13, NO_DATA);
+}
+
+static int write_once(u32 sector, const u16 *p, u32 count)
+{
+    int r;
+    u32 t, e, i;
+    if (!(R(INFO1) & WRITABLE))
+        return PROTECTED;
+    R(STOP) = 0x100;
+    R(BLKCNT) = count;
+    R(SIZE) = 512;
+    r = command(25, card.high_capacity ? sector : sector << 9);
+    if (r)
+        return r;
+    if (answer & 0xFDF80000)
+        return failed(25, answer >> 26 & 1 ? PROTECTED : REFUSED);
+    while (count--) {
+        for (t = now(); !((e = R(INFO2)) & (WRITE_READY | DATA_ERR));)
+            if (late(t, 1000) || !sdp_card_switch())
+                return failed(25, NO_DATA);
+        if (e & DATA_ERR)
+            return failed(25, BAD_DATA);
+        CLEAR(INFO2, WRITE_READY);
+        for (i = 32; i; i--) {
+            R(DATA) = p[0]; R(DATA) = p[1]; R(DATA) = p[2]; R(DATA) = p[3];
+            R(DATA) = p[4]; R(DATA) = p[5]; R(DATA) = p[6]; R(DATA) = p[7];
+            p += 8;
+        }
+    }
+    for (t = now(); !(R(INFO1) & DATA_END);)
+        if (late(t, 1000) || R(INFO2) & DATA_ERR)
+            return failed(25, R(INFO2) & DATA_ERR ? BAD_DATA : NO_DATA);
+    CLEAR(INFO1, DATA_END);
+    R(STOP) = 0;
+    return wait_written();
+}
+
+int card_writable(void) { return card.ready && R(INFO1) & WRITABLE; }
+
+/* 0 = written. buf at an even address. An interrupted attempt is repeated with the same contents, but never on another card */
+int card_write(u32 sector, const void *buf, u32 count)
+{
+    int i, r;
+    if (!count || sector < allowed.first || sector - allowed.first >= allowed.count || count > allowed.count - (sector - allowed.first) || sector + count > card.sectors)
+        return -1;
+    for (i = 0; i < 3; i++) {
+        u32 id = card.id;
+        if (!card.ready)
+            return -1;
+        r = write_once(sector, buf, count);
+        if (r == 0)
+            return 0;
+        R(STOP) = 0;
+        if (r == PROTECTED)
+            return -1;
+        if (!sdp_card_switch()) {
+            card.ready = 0;
+            return -1;
+        }
+        card_retries++;
+        stop_transfer();
+        card_start();
+        if (card.id != id)
+            card.ready = 0;
+    }
+    return -1;
+}
+
 int card_read(u32 sector, void *buf, u32 count)
 {
     int r = read_sectors(sector, buf, count);
@@ -340,4 +431,5 @@ int card_ready(void) { return card.ready && command(13, card.rca) == 0 && (answe
 int card_is_high_capacity(void) { return card.high_capacity; }
 int card_is_standard(void) { return card.standard; }
 u32 card_sectors(void) { return card.sectors; }
+u32 card_ident(void) { return card.id | 1; }
 int card_lines(void) { return card.ready ? card.lines : 0; }

@@ -70,7 +70,7 @@ holds. It has to be 0 after reset or after the boot loader for the RAM to be rea
 | 1f0-29f | `play_info`, playback information block (semaphore 11) |
 | 2a0-313 | Playback engine state (section 4) |
 | 320-3f27 | Code |
-| 3f28-7fff | No writes found in the listing |
+| 3f28-7fff | No writes found in the listing. 4000-7bff: no access in 36 scenarios with the complete program [emu, `emu_heap.py`] |
 
 The task stacks are in SDRAM: 8192 bytes for the main task, 4096 for the other three (task table 00237c1c).
 

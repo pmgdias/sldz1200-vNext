@@ -79,7 +79,7 @@ static void reset(void)
 /* ---- the tests. SC asks for them in task 1, they run in task 2 */
 
 static volatile u8 wanted, start;       /* DECODER, CARD or PLAYING = none; start: task 2 has not begun with it yet. Only task 2 changes the variables of a test */
-static u32 test_track, test_from;       /* song and place, in 1/75 s */
+static u32 test_track, test_from;       /* song (with album, as SC writes it) and place, in 1/75 s */
 static u32 frame, first_frame, frames, position, test_ms;        /* decoder */
 static u8 opened, found;                /* found: position is valid */
 static struct mean ordered, scattered;
@@ -89,7 +89,7 @@ static u32 reads;
 static void decode_piece(void)
 {
     static u32 buffer[1444 / 4];
-    struct track *t = &tracks[test_track];
+    struct track *t = &tracks[song_of(test_track)];
     u32 since, n = 0, bad = 0;
     u8 h[4];
 
@@ -99,7 +99,7 @@ static void decode_piece(void)
     }
     if (!opened || cdmp3_track_word != (SD_ALBUM << 12 | test_track)) {        /* first piece, or SC has asked for audio in between */
         cd_open_track = 0xFFFF;
-        cdmp3_prepare(SD_ALBUM, test_track);
+        cdmp3_prepare(SD_ALBUM | test_track >> 12, test_track & 0xFFF);
         if (!cdmp3_data_end || cdmp3_dsp_begin()) {
             state = FAILED;
             return;
@@ -230,7 +230,7 @@ void measure_answer(u32 code, u32 track, u32 from, u8 *p)
         else
             start = 1;
     }
-    t = &tracks[wanted == PLAYING ? track : test_track];
+    t = &tracks[song_of(wanted == PLAYING ? track : test_track)];
     done = start ? 0 : frame - first_frame;
     percent = start ? 0 : wanted == CARD ? reads * 100 / (2 * READS) : wanted == DECODER && frames ? done * 100 / frames : 0;
     if (wanted == DECODER)                              /* playing time of the frames / time they took */

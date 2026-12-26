@@ -1,4 +1,4 @@
-"""Builds FAT12, FAT16 and FAT32 volumes of any size in memory (only the used sectors exist), with long file names and folders."""
+"""Builds FAT12, FAT16, FAT32 and exFAT volumes of any size in memory (only the used sectors exist), with long file names and folders."""
 import struct
 
 SEC = 512
@@ -162,4 +162,138 @@ class Volume:
         for i, s in fat.items():
             for k in (0, 1):
                 self.disk[self.fat0 + k * self.spf + i] = bytes(s)
+        return self.disk
+
+
+def rotate(data, total=0, bits=16, skip=()):
+    for i, x in enumerate(data):
+        if i not in skip:
+            total = ((total & 1) << bits - 1 | total >> 1) + x & (1 << bits) - 1
+    return total
+
+
+class ExVolume:
+    """exFAT, used like Volume. Files and folders in one piece are marked as such and have no entries in the FAT, as Windows writes them; with chained=True they do"""
+
+    bits = "exFAT"
+
+    def __init__(self, total, spc, start=32768, card_sectors=None, first_cluster=None, chained=False):
+        self.total, self.spc, self.start, self.chained = total, spc, start, chained
+        self.sectors = card_sectors or start + total
+        self.disk = {}
+        self.clusters = total // spc
+        self.spf = ((self.clusters + 2) * 4 + SEC - 1) // SEC
+        self.fat0 = start + 128
+        self.data = start + (128 + self.spf + spc - 1) // spc * spc
+        self.clusters = (start + total - self.data) // spc
+        self.fat, self.used = {0: 0xFFFFFFF8, 1: 0xFFFFFFFF}, set()
+        self.free = 2
+        self.bitmap = self.alloc(((self.clusters + 7) // 8 + spc * SEC - 1) // (spc * SEC))
+        self.upcase = self.alloc(1)
+        self.root = None
+        self.table = b"".join(struct.pack("<H", ord(chr(i).upper()) if len(chr(i).upper()) == 1 and ord(chr(i).upper()) < 128 else i) for i in range(128)) + struct.pack("<HH", 0xFFFF, 0xFF80)
+        self.first = first_cluster
+        self.rootdir = dict(entries=[], parent=None, name=None, attr=0x10)
+
+    def alloc(self, n, step=1):
+        c = [self.free + i * step for i in range(n)]
+        self.free += n * step
+        assert not n or c[-1] < self.clusters + 2, "volume full"
+        self.used.update(c)
+        return c
+
+    def link(self, chain):
+        for a, b in zip(chain, chain[1:] + [0xFFFFFFFF]):
+            self.fat[a] = b
+
+    sector, store = Volume.sector, Volume.store
+
+    def place(self, n, step=1):
+        """clusters for a file or folder, and whether they are marked as one piece"""
+        if self.first and self.free < self.first:
+            self.free = self.first
+        c = self.alloc(n, step)
+        whole = not self.chained and all(b == a + 1 for a, b in zip(c, c[1:]))
+        if not whole:
+            self.link(c)
+        return c, whole
+
+    def folder(self, parent, name, attr=0x10, scatter=1):
+        d = dict(entries=[], parent=parent, name=name, attr=attr, scatter=scatter)
+        parent["entries"].append(d)
+        return d
+
+    def file(self, folder, name, data, attr=0x20, scatter=1, size=None):
+        c, whole = self.place((len(data) + self.spc * SEC - 1) // (self.spc * SEC), scatter)
+        self.store(c, data)
+        folder["entries"].append(dict(name=name, attr=attr, cluster=c[0] if c else 0, size=len(data) if size is None else size, whole=whole))
+        return c
+
+    @staticmethod
+    def entry(e):
+        name = e["name"].encode("utf-16-le")
+        n = len(name) // 2
+        parts = [name[i:i + 30].ljust(30, b"\0") for i in range(0, len(name), 30)]
+        up = "".join(x.upper() if len(x.upper()) == 1 else x for x in e["name"]).encode("utf-16-le")
+        s = bytearray(struct.pack("<BBHHH", 0x85, 1 + len(parts), 0, e["attr"], 0) + bytes(24))
+        s += struct.pack("<BBBBHHQII", 0xC0, 1 | (2 if e["whole"] and e["cluster"] else 0), 0, n, rotate(up), 0, e["size"], 0, e["cluster"]) + struct.pack("<Q", e["size"])
+        for p in parts:
+            s += b"\xC1\0" + p
+        struct.pack_into("<H", s, 2, rotate(s, skip=(2, 3)))
+        return bytes(s)
+
+    def _size(self, d):
+        return sum(32 * (2 + (len(e["name"].encode("utf-16-le")) + 29) // 30) for e in d["entries"])
+
+    def finish(self):
+        todo, order = [self.rootdir], []
+        while todo:
+            d = todo.pop()
+            order.append(d)
+            size = self._size(d) + (96 if d is self.rootdir else 0) + 64 + len(d["entries"]) * 32 * d.get("deleted", 0)
+            n = (size + self.spc * SEC - 1) // (self.spc * SEC)
+            if d is self.rootdir:
+                d["chain"] = self.alloc(n)                      # the root folder always has a chain in the FAT
+                self.link(d["chain"])
+                self.root = self.sector(d["chain"][0])
+            else:
+                d["chain"], d["whole"] = self.place(n, d["scatter"])
+            d["cluster"], d["size"] = d["chain"][0], n * self.spc * SEC
+            todo += [e for e in d["entries"] if "entries" in e]
+        self.folders = [self.sector(c) + i for d in order for c in d["chain"] for i in range(self.spc)]
+        for d in order:
+            raw = b""
+            if d is self.rootdir:
+                raw = struct.pack("<BB22s", 0x83, 5, "MUSIC".encode("utf-16-le")).ljust(32, b"\0")
+                raw += struct.pack("<BB18sIQ", 0x81, 0, b"", self.bitmap[0], (self.clusters + 7) // 8)
+                raw += struct.pack("<BBHI12sIQ", 0x82, 0, 0, rotate(self.table, bits=32), b"", self.upcase[0], len(self.table))
+            for e in d["entries"]:
+                raw += (b"\x05" + bytes(31)) * d.get("deleted", 0) + self.entry(e)      # deleted entries in between
+            self.store(d["chain"], raw.ljust(len(d["chain"]) * self.spc * SEC, b"\0"))
+        bits = bytearray(max(self.used) // 8 + 1)
+        for c in self.used:
+            bits[(c - 2) >> 3] |= 1 << (c - 2 & 7)
+        self.store(self.bitmap, bytes(bits))
+        self.link(self.bitmap)
+        self.link(self.upcase)
+        self.store(self.upcase, self.table)
+        fat = {}
+        for c, v in self.fat.items():
+            struct.pack_into("<I", fat.setdefault(c // 128, bytearray(SEC)), c % 128 * 4, v)
+        for i, s in fat.items():
+            self.disk[self.fat0 + i] = bytes(s)
+        b = bytearray(SEC)
+        b[0:11] = b"\xEB\x76\x90EXFAT   "
+        struct.pack_into("<QQIIIIIIHHBBBBB", b, 64, self.start, self.total, self.fat0 - self.start, self.spf, self.data - self.start, self.clusters, self.rootdir["cluster"], 0x12345678,
+                         0x100, 0, 9, self.spc.bit_length() - 1, 1, 0x80, 0xFF)
+        b[510:512] = b"\x55\xAA"
+        area = [bytes(b)] + [bytes(510) + b"\x55\xAA"] * 8 + [bytes(SEC)] * 2
+        area.append(struct.pack("<I", rotate(b"".join(area), bits=32, skip=(106, 107, 112))) * 128)
+        for i, s in enumerate(area * 2):
+            self.disk[self.start + i] = s
+        if self.start:
+            m = bytearray(SEC)
+            struct.pack_into("<B3sB3sII", m, 446, 0, b"\xFE\xFF\xFF", 7, b"\xFE\xFF\xFF", self.start, self.total)
+            m[510:512] = b"\x55\xAA"
+            self.disk[0] = bytes(m)
         return self.disk

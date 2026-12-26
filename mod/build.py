@@ -27,7 +27,7 @@ import sys
 
 from hooks import ALBUM_TITLE, ENTRIES, SC, SC_FULL, WORDS
 
-VERSION = "1.1.004"                                                   # shown by the unit; raise it for every version that gets installed
+VERSION = "1.1.005"                                                   # shown by the unit; raise it for every version that gets installed
 ROOM = 16, 12                                                         # characters in the two lines on the display, see sc/version.c
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -152,7 +152,7 @@ class Compiler:
                          *(f"-Wl,--undefined={e[3]}" for e in ENTRIES))
 
     def sc(self, hooks):
-        needed = (f"-Wl,--undefined={h[2].lstrip('=')}" for h in hooks if isinstance(h[2], str))
+        needed = (f"-Wl,--undefined={h[2].lstrip('=@')}" for h in hooks if isinstance(h[2], str))
         return self.link(os.path.join(HERE, "sc"), sorted(glob.glob(os.path.join(HERE, "sc", "*.c"))), os.path.join(self.obj, "sc.elf"), *needed)
 
 
@@ -198,7 +198,7 @@ def main():
     blob, syms = compiler.sc(hooks)
     for ad, old, new, what in hooks:
         if isinstance(new, str):
-            new = syms[new[1:]] if new[0] == "=" else branch(ad, syms[new])
+            new = syms[new[1:]] if new[0] == "=" else branch(ad, syms[new[1:]]) | 0x01000000 if new[0] == "@" else branch(ad, syms[new])
         sc.change(ad, old, new, what)
     sc.append(syms["vn_show_version"], blob)
 

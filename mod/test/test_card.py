@@ -128,8 +128,53 @@ def many():
     u, status = start(c)
     n = u.command(9, SD)
     print(f"         1100 files in 11 folders: mounted in {u.mount_time:.0f} ms with {len(c.reads)} read commands")
-    return expect("tracks (limit 999)", n, 999) & expect("some titles", [titles(u, 999)[i] for i in (0, 99, 100, 998)],
-                                                         ["track 000 of folder 00", "track 099 of folder 00", "track 000 of folder 01", "track 098 of folder 09"])
+    ok = expect("two albums of 999 and 101", (u.command(7, SD), n, u.command(9, SD | 1 << 12), u.command(9, SD | 2 << 12)), (2, 999, 101, 0))
+    return ok & expect("some titles", [title(u, i) for i in (0, 99, 100, 998, 999, 1099)],
+                       ["track 000 of folder 00", "track 099 of folder 00", "track 000 of folder 01", "track 098 of folder 09", "track 099 of folder 09", "track 099 of folder 10"])
+
+
+def word(i):
+    return SD | i // 999 << 12 | i % 999
+
+
+def title(u, i):
+    return u.command(0x0A, word(i)).split(b"\0")[0].decode("latin1")
+
+
+def thousands():
+    """5,200 songs: 4,995 of them can be played, as five albums. Meanwhile SC must get its answers"""
+    v = Volume(32, 62325760, 64, card_sectors=62333952)
+    songs = [mp3(30, seed=1), mp3(60, seed=2)]
+    for k in range(52):
+        f = v.folder(v.rootdir, f"Folder {k:02d}")
+        for i in range(100):
+            v.file(f, f"track {i:03d} of folder {k:02d}.mp3", songs[(100 * k + i) % 2])
+    c = Card("sdhc", 62333952, v.finish())
+    u = Unit(IMAGE)
+    u.boot(c)
+    slowest = asked = 0
+    u.command(1, SD)
+    t = u.t
+    while u.command(0, SD) != 0 and u.t - t < 60e6:             # as SC does, but more often
+        slowest, asked = max(slowest, u.took), asked + 1
+        u.run(ms=50)
+    print(f"         5,200 files in 52 folders: mounted in {(u.t - t) / 1000:.0f} ms, {asked} questions meanwhile, slowest answer {slowest:.0f} ms")
+    ok = expect("albums and their tracks", (u.command(7, SD), [u.command(9, SD | a << 12) for a in range(6)]), (5, [999] * 5 + [0]))
+    ok &= expect("titles at the borders", [title(u, i) for i in (0, 998, 999, 1000, 1998, 4994)], [f"track {i % 100:03d} of folder {i // 100:02d}" for i in (0, 998, 999, 1000, 1998, 4994)])
+    ok &= expect("lengths there", [u.command(0x0B, word(i)) for i in (998, 999, 4993, 4994)], [n * 1152 // 588 for n in (30, 60, 60, 30)])
+    ok &= expect("nothing behind them", (u.command(0x0B, SD | 5 << 12), u.command(0x0B, SD | 999)), (0, 0))
+    ident = u.command(0x0C, SD)
+    ok &= expect("identity: 1023 songs, plausible time", (ident >> 22, abs((ident & 0x3FFFFF) - 4995 * 45 * 1152 / 44100) < 1200), (1023, True))
+    folder = lambda part, n: struct.unpack_from("<2s4H", u.command(0x0A, SD | n, 0, part))
+    ok &= expect("folder of song 1000, and the last one", (folder(7, 1 << 12), folder(6, 49)), ((b"F\1", 50, 9, 900, 100), (b"F\1", 50, 49, 4900, 95)))
+    for i in (998, 999, 4994):
+        u.sectors.clear()
+        u.command(5, word(i), 0, 20)
+        u.run(lambda: not u.r8(0xD82324), 9000)
+        u.run(ms=200)                                           # the last blocks are still on their way
+        got = [(s[1], s[2]) for s in u.sectors]
+        ok &= expect(f"audio of song {i + 1}: 20 blocks with the right mark", [(hex(w), k) for w, k in got], [(hex(word(i)), k) for k in range(20)])
+    return ok & expect("no answer took longer than 500 ms", slowest < 500, True)
 
 
 def uncounted():
@@ -298,7 +343,7 @@ def update_card():
 
 
 PARTS = {
-    "ordinary": ordinary, "update_card": update_card,
+    "thousands": thousands, "ordinary": ordinary, "update_card": update_card,
     "sd": lambda: simple("sd", 16, 240000, 32, 249000, 5),
     "sd2": lambda: simple("sd2", 16, 3850000, 64, 3862528, 59000),
     "sdhc": lambda: simple("sdhc", 32, 62325760, 64, 62333952, 960000),

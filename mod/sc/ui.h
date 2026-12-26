@@ -13,6 +13,7 @@ void ui_claim_lcd_keys(int on);                         /* the four keys below t
 void ui_key_repeat(u32 id);                             /* asks for the next repeat of a held key: after 1.25 s, then every 0.19 s */
 void play_req_goto_track(int album, int track);
 u32 media_get_track_title(int album, int track, char *text);    /* 33 bytes; question to MD */
+int media_get_track_count(int album);                   /* question to MD, FFFFFF = no answer */
 void lcd_clear(void);                                   /* this and the next two reserve the picture until lcd_update */
 void lcd_fill_rect(short *rect, int value);
 void lcd_draw_text(int x, int y, const char *text, int font, u32 colours);
@@ -23,7 +24,7 @@ extern u8 lcd_overlay_layer[32][128];                   /* always next to the fo
 enum { MAIN = 0x11, BROWSER = 0x15 };                   /* screens */
 enum { P_PLAY = 0, P_STATE = 1, P_MEDIUM = 2, P_MEDIUM_ID = 3, P_ALBUM = 4, P_TRACK = 5, P_FRAME = 6, P_REMAIN = 7, P_ANGLE = 0x0E, P_SD = 0x12, P_CD_PLAYER = 0x13, P_AUTO_CUE = 0x1D,
        P_ALBUMS = 0x56, P_TRACKS = 0x57, P_LENGTH = 0x58 };
-#define FREE 2092                                       /* bytes of lcd_bmp_file for the screen that is open; behind them is song_bpm, see link.ld */
+#define FREE 2020                                       /* bytes of lcd_bmp_file for the screen that is open; behind them are song_points and song_bpm, see link.ld */
 struct bpm { u32 medium; int track; u32 value; };       /* from the tag; value 0 = not there. track with album in bits 12-23 */
 extern struct bpm song_bpm;
 
@@ -33,7 +34,13 @@ enum { M_OPEN = 0x3001, M_CLOSE = 0x3002, M_TITLE = 0x300F, M_TIMEOUT = 0x300D, 
 #define BY_CONTROL 0x02000000
 #define SILENT 0x00010000
 
+/* A card with more than 999 songs is divided into albums of 999, because the original has tables of this size. The user sees one list with numbers from 0 on */
+#define BLOCK 999
+static inline int song_of(int album, int track) { return (album & 0xFFF) * BLOCK + (track & 0xFFF); }
+static inline int word_of(int song) { return song / BLOCK << 12 | song % BLOCK; }
+
 /* browser.c */
+int songs_on_card(void);                                /* asks MD if there is more than one album; 0 = not known */
 #define SMALL_WIDTH 5                                   /* of a small character with its gap */
 u32 small_glyph(char c);                                /* capitals and signs: seven rows of four dots each, top row in the highest digit */
 int browser_can_open(void);
@@ -42,6 +49,21 @@ void *window_memory(void);                              /* 1,600 bytes */
 void window_open(const char *title);                    /* empty picture with title and key legend */
 void window_line(int i, const char *text);              /* row 0 to 6: centred, small; clears the row first */
 void window_close(void);
+
+/* settings.c */
+enum { SET_BEND, SET_POINTS, SET_LOCK };                        /* lines of the page */
+u32 setting(int i);                                     /* SET_POINTS: 1 = the points belong to the song, 0 = to the card. SET_LOCK: 1 = pitch lock of the original, 0 = the new one */
+
+/* points.c */
+enum { PAGE_QUESTION = 1, PAGE_NOT_CREATED, PAGE_NOT_SAVED };
+int points_page(void);
+void points_answer(int yes);
+
+/* pitch.c */
+void pitch_step(void);
+int pitch_figures(int *late);
+void loop_pass(void);
+int loop_figures(int *longest);
 
 /* figures.c */
 extern const u8 figures_signs[4][7];                    /* for the key legend */

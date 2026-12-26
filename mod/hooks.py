@@ -3,7 +3,7 @@
 ENTRIES: the first instruction of a function is replaced by a jump to new code. If the original function is still needed, it stays
 reachable as orig_<name>: a copy of the first instruction followed by a jump to the second one.
 WORDS: single instructions or constants that get another value.
-SC, SC_FULL: a name stands for a jump to that new function, a name after = for its address (entry of a table). SC_FULL is left out by --only-bitrate.
+SC, SC_FULL: a name stands for a jump to that new function, a name after @ for a call of it, a name after = for its address (entry of a table). SC_FULL is left out by --only-bitrate.
 
 build.py refuses to work if the file does not contain the expected values at these places.
 """
@@ -49,6 +49,17 @@ SC_FULL = [
     (0x00238510, 0x00944708, "=vn_browse_screen", "table of screens, 15: empty and never opened by the original, now the browser"),
     (0x00927AC0, 0x0093621C, "=vn_main_update",   "main screen: called instead of lcd_update"),
     (0x00927AF0, 0x00924EF0, "=vn_main_screen",   "main screen: drawn again after PLEASE WAIT"),
+    (0x001107AC, 0x00030000, 0x00008000,          "size of the C heap: 32 KB instead of 192. The rest belongs to the new pitch lock"),
+    (0x00943B90, 0x009062B8, "=vn_tick",          "timer, every 1 ms: jumps of the new pitch lock, after tick_rotate_tasks"),
+    (0x00941E68, 0xEBFFFF9F, "@vn_dsp_load",      "loading a program into the DSP: the player gets 34 changed words, which do nothing until the new pitch lock is switched on"),
+    (0x00941E94, 0xEBFFFF94, "@vn_dsp_load",      "the same for the other program, which stays as it is"),
+    (0x00941EE8, 0xEBFFFF7F, "@vn_dsp_load",      "the same at the start"),
+    (0x0023844C, 0x0090EB58, "=vn_keys",          "table of listeners: keys. TYPE - and + bend the pitch if no effect is on, then the original function"),
+    (0x0023846C, 0x0090E728, "=vn_screen_events", "table of listeners: screens and timers. Every pass of the main loop: cue pads and loop follow the song, then as before"),
+    (0x0023849C, 0x0091CF00, "=vn_panel_property", "table of listeners: EEPROM. Keeps the points of a song out of it"),
+    (0x00238530, 0x0093E3A0, "=vn_function_screen", "table of screens, 1D: FUNCTION menu, now with a page for new settings"),
+    (0x009115D4, 0xE59FF9B8, "vn_tempo",          "speed for the player: tempo with pitch bend instead of prop_get(8)"),
+    (0x00911610, 0xE59FF97C, "vn_reset",          "the same: RESET, off while the pitch is bent, instead of prop_get(9)"),
     (0x00907BE0, 0x00905D78, "=vn_bpm",           "state of the player: beats per minute from the tag instead of play_get_bpm"),
     (0x00925128, 0xE3A0106C, 0xE3A0106A,          "CUE BANK= two rows higher, which makes room for the track number"),
     (0x00927060, 0xE3A0106B, 0xE3A01069,          "its number: cleared"),

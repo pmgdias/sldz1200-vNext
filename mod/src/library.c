@@ -4,14 +4,13 @@
 #include "disk.h"
 
 #define MAX_FOLDERS 1000                /* folders waiting to be read */
-#define MAX_SEEN 2000                   /* folders in all */
 
 struct track tracks[MAX_TRACKS];
 FATFS card_fs;
 
-struct folder { char name[32], parent[32]; u32 cluster; };
+struct folder { char name[32], parent[32]; struct place at; };
 static struct folder folders[MAX_FOLDERS];              /* used as a stack: the next folder to read is the last entry */
-struct group groups[MAX_TRACKS];                        /* folders that contain songs, in the order of the songs */
+struct group groups[MAX_SEEN];                          /* folders that contain songs, in the order of the songs */
 u32 group_count;
 static u32 seen[MAX_SEEN];                              /* folders found so far: on a damaged card a folder can contain itself */
 
@@ -176,6 +175,18 @@ u32 library_group_of(u32 track)
     return i;
 }
 
+/* A card with thousands of songs takes several seconds, and SC asks questions meanwhile. So the others get their turn now and then. Not with a small card: there the
+   original driver would come in between, which starts the card in its own way */
+static void breathe(void)
+{
+    static u32 entries;
+    if ((++entries & 63) || !card_is_high_capacity())
+        return;
+    unlock();
+    dly_tsk(1);
+    lock();
+}
+
 int library_scan(void)
 {
     static DIR dir;
@@ -183,36 +194,38 @@ int library_scan(void)
     static struct folder own;                           /* the one that is being read; its place on the stack is used again for the folders in it */
     static const char top[] = "NO FOLDER";
     u32 n = 0, depth = 1, count = 0, i;
-    DWORD cluster;
+    struct place at;
 
     group_count = 0;
     memset(&folders[0], 0, sizeof folders[0]);          /* cluster 0 = root folder */
     is_new(0, &count);
-    if (card_fs.fs_type == FS_FAT32)
+    if (card_fs.fs_type == FS_FAT32 || card_fs.fs_type == FS_EXFAT)
         is_new(card_fs.dirbase, &count);
     while (depth && n < MAX_TRACKS && card_errors < MAX_ERRORS) {
         u32 first_track = n, first_folder;
         own = folders[--depth];
-        if (disk_open_folder(&dir, &card_fs, own.cluster) != FR_OK)
+        if (disk_open_folder(&dir, &card_fs, &own.at) != FR_OK)
             continue;
         first_folder = depth;
-        while (disk_next(&dir, &f, &cluster) == FR_OK && f.fname[0]) {
+        while (disk_next(&dir, &f, &at) == FR_OK && f.fname[0]) {
+            breathe();
             for (i = 0; f.fname[i]; i++)
                 ;
             if (skipped(&f))
                 continue;
             if (f.fattrib & AM_DIR) {
-                if (depth < MAX_FOLDERS && is_new(cluster, &count)) {
+                if (depth < MAX_FOLDERS && is_new(at.cluster, &count)) {
                     copy_name(folders[depth].name, sizeof folders[0].name, f.fname, i);
                     memcpy(folders[depth].parent, own.name, sizeof own.name);       /* empty for the root folder */
-                    folders[depth++].cluster = cluster;
+                    folders[depth++].at = at;
                 }
-            } else if (n < MAX_TRACKS && (ends_with(f.fname, i, ".mp3") || ends_with(f.fname, i, ".wav")) && f.fsize >= 1024 && cluster) {
+            } else if (n < MAX_TRACKS && (ends_with(f.fname, i, ".mp3") || ends_with(f.fname, i, ".wav")) && f.fsize >= 1024 && f.fsize < 0xFFFFFFFF && at.cluster) {
                 memset(&tracks[n], 0, sizeof tracks[n]);
                 copy_name(tracks[n].title, sizeof tracks[0].title + sizeof tracks[0].more, f.fname, i - 4);
                 tracks[n].wav = ends_with(f.fname, i, ".wav");
-                tracks[n].cluster = cluster;
-                tracks[n++].size = f.fsize;
+                tracks[n].cluster = at.cluster;
+                tracks[n].flat = at.flat;
+                tracks[n++].size = at.size;
             }
         }
         sort((char *)tracks, sizeof tracks[0], first_track, n, 0);

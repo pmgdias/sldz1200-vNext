@@ -16,7 +16,8 @@ static struct reader player, examiner;  /* used by task 2 and task 1 */
 
 int reader_open(struct reader *r, const struct track *t)
 {
-    disk_open_file(&r->file, &card_fs, t->cluster, t->size);
+    struct place at = { t->cluster, t->size, t->flat };
+    disk_open_file(&r->file, &card_fs, &at);
     r->window_len = r->failed = 0;
     r->chunk = WINDOW;
     disk_link_map(&r->file, r->map, 2 * FRAGMENTS);     /* works without the map, too, only slower */

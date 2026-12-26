@@ -23,9 +23,11 @@ struct state {
     short folder;                                       /* that is open, by its line: 0 = all songs */
     short here;                                         /* line of the folder with the song that is loaded */
     u8 choosing;                                        /* the list of folders is shown */
+    short total;                                        /* songs on the card */
+    u8 page;                                            /* a question or message about the cue points (points.c) is shown instead of the list */
 };
 extern struct state lcd_bmp_file;                       /* 2110 bytes */
-#define FOLDER 0x1000                                   /* line n of the list of folders. Line 0 = all songs, line n = folder n - 1 of MD */
+#define FOLDER 0x4000                                   /* line n of the list of folders. Line 0 = all songs, line n = folder n - 1 of MD */
 int media_command(void *request);                       /* question to MD, 0 = answered */
 extern u32 media_selected;
 #define s lcd_bmp_file
@@ -185,13 +187,13 @@ static char *number(char *to, int v, int digits)
     return to + digits;
 }
 
-static char *short_number(char *to, int v) { return number(to, v, v > 99 ? 3 : v > 9 ? 2 : 1); }
+static char *short_number(char *to, int v) { return number(to, v, v > 999 ? 4 : v > 99 ? 3 : v > 9 ? 2 : 1); }
 
 static char *copy(char *to, const char *from) { while ((*to = *from++)) to++; return to; }
 
 /* MD knows the folders of the card (../src/commands.c): 6 = numbers of folder n, 7 = numbers of the folder with song n, 8 = name of folder n */
 enum { BY_NUMBER = 6, BY_SONG, NAME };
-static int ask_folder(int part, int n, void *answer)
+static int ask_folder(int part, int n, void *answer)     /* n: a folder, or a song as album and track */
 {
     struct { u32 code, track; void *text; u32 part, result; } request = { 0x0A, media_selected + n, answer, part, 0 };
     return media_command(&request) == 0;
@@ -202,7 +204,7 @@ static int folder(int part, int n, int *line, int *first, int *count)
 {
     u8 a[36];
     a[0] = 0;
-    if (!ask_folder(part, n, a) || a[0] != 'F' || a[1] != 1)
+    if (!ask_folder(part, part == BY_SONG ? word_of(n) : n, a) || a[0] != 'F' || a[1] != 1)
         return 0;
     *line = (a[4] | a[5] << 8) + 1;
     *first = a[6] | a[7] << 8;
@@ -222,13 +224,13 @@ static void fetch(int track)
     else if (track > FOLDER)
         ask_folder(NAME, track - FOLDER - 1, text);
     else
-        media_get_track_title(0, track, text);
+        media_get_track_title(track / BLOCK, track % BLOCK, text);
     text[32] = 0;
     for (i = 0; i < 32 && (c = (u8)text[i]); i++)
         n->text[i] = c >= 'a' && c <= 'z' ? c - 32 : c < ' ' || c > '~' ? '_' : c;
     n->text[i] = 0;
     if (i == 0)                                         /* no name or no answer. Is not asked again, because MD may need seconds to be silent */
-        number(copy(n->text, track >= FOLDER ? "FOLDER " : "TRACK "), track >= FOLDER ? track - FOLDER : track + 1, 3);
+        number(copy(n->text, track >= FOLDER ? "FOLDER " : "TRACK "), track >= FOLDER ? track - FOLDER : track + 1, track - FOLDER > 999 || (track < FOLDER && track > 998) ? 4 : 3);
     n->track = track;
 }
 
@@ -364,11 +366,31 @@ static void draw_question(void)
     lcd_update();
 }
 
+/* about the file for the cue points, see points.c */
+static void draw_page(void)
+{
+    static const char *const text[3][7] = {
+        { "", "SAVE CUE PADS AND", "LOOP FOR EACH SONG", "ON THIS CARD?", "THIS CREATES THE", "FOLDER SLDZ1200", "" },
+        { "", "", "FOLDER NOT CREATED", "CARD FULL OR LOCKED?", "", "", "" },
+        { "", "", "NOT SAVED", "POINTS OF THIS SONG", "ARE NOT ON THE CARD", "", "" },
+    };
+    int i;
+    s.ask = s.page == PAGE_QUESTION;                    /* legend with YES and NO */
+    window_open("CUE POINTS");
+    for (i = 0; i < 7; i++)
+        window_line(i, text[s.page - 1][i]);
+    lcd_update();
+}
+
 static void draw(void)
 {
     int first, count, line;
+    if (s.page) {
+        draw_page();
+        return;
+    }
     s.angle = prop_get(P_ANGLE) & 3;
-    s.current = prop_get(P_TRACK) & 0xFFF;
+    s.current = song_of(prop_get(P_ALBUM), prop_get(P_TRACK));
     if (s.choosing)
         s.here = folder(BY_SONG, s.current, &line, &first, &count) ? line : -1;
     s.seconds = remaining();
@@ -412,7 +434,7 @@ static void load(void)
         prop_set(BY_CONTROL | P_PLAY, 0);
         prop_set(BY_CONTROL | P_STATE, 1);
     }
-    play_req_goto_track(0, s.selected);
+    play_req_goto_track(s.selected / BLOCK, s.selected % BLOCK);
     if (prop_get(P_AUTO_CUE) == 1)                      /* waits at the first sound */
         prop_set(BY_CONTROL | P_PLAY, 0);
     leave();
@@ -436,7 +458,7 @@ static void back(void)
 /* the songs of the selected folder. The song that is loaded is selected if it is one of them */
 static void open_folder(void)
 {
-    int line = 0, first = 0, count = prop_get(P_TRACKS), current = prop_get(P_TRACK) & 0xFFF;
+    int line = 0, first = 0, count = s.total, current = song_of(prop_get(P_ALBUM), prop_get(P_TRACK));
     if (s.selected && !folder(BY_NUMBER, s.selected - 1, &line, &first, &count))
         return;
     s.folder = line;
@@ -450,7 +472,7 @@ static void open_folder(void)
 
 static void move(u32 key)
 {
-    int step = s.repeats > 10 ? 10 : 1, to = s.selected + (key == K_PLUS ? step : -step);
+    int step = s.repeats > 40 && s.count > 999 ? 100 : s.repeats > 10 ? 10 : 1, to = s.selected + (key == K_PLUS ? step : -step);
     ui_key_repeat(key);
     if (s.repeats < 255)
         s.repeats++;
@@ -473,7 +495,12 @@ static void key(u32 id, u32 value)
     prop_set(BY_SCREEN | M_TIMEOUT, TIMEOUT);
     if (first)
         s.repeats = 0;
-    if (id == K_EXECUTE && first)
+    if (s.page) {
+        if (!first || (id != K_MINUS && id != K_PLUS && id != K_EXECUTE))
+            return;
+        points_answer(id == K_MINUS && s.page == PAGE_QUESTION);
+        leave();
+    } else if (id == K_EXECUTE && first)
         leave();
     else if (s.ask) {
         if (id == K_MINUS && first)                     /* YES */
@@ -489,7 +516,7 @@ static void key(u32 id, u32 value)
     else if (id == K_NEXT && first && s.choosing)
         open_folder();
     else if (id == K_NEXT && first) {
-        if (s.selected == prop_get(P_TRACK))
+        if (s.selected == song_of(prop_get(P_ALBUM), prop_get(P_TRACK)))
             leave();                                    /* is loaded already */
         else if (prop_get(P_PLAY) == 1) {
             s.ask = 1;
@@ -504,7 +531,7 @@ static void tick(void)
 {
     int t = remaining(), changed = 0;
     prop_set(BY_SCREEN | M_TICK, TICK);
-    if ((prop_get(P_TRACK) & 0xFFF) != s.current) {
+    if (song_of(prop_get(P_ALBUM), prop_get(P_TRACK)) != s.current) {
         draw();
         return;
     }
@@ -552,14 +579,17 @@ int vn_browse_screen(u32 id, u32 value)
     }
     switch (id) {
     case M_OPEN:
+        if (value != BROWSER)                           /* still meant for the screen before, if two changes follow each other quickly */
+            break;
         s.figures = 0;
+        s.page = points_page();
         ui_claim_lcd_keys(1);
         for (i = 0; i < NAMES; i++)
             s.names[i].track = -1;
         s.ask = s.repeats = 0;
         s.shift = s.first = s.folder = s.choosing = 0;
-        s.count = prop_get(P_TRACKS);
-        i = prop_get(P_TRACK);
+        s.count = s.total = songs_on_card();
+        i = song_of(prop_get(P_ALBUM), prop_get(P_TRACK));
         s.selected = i >= 0 && i < s.count ? i : 0;
         s.folders = folder(BY_SONG, s.selected, &line, &first, &count);
         if (s.folders < 2)                              /* a single folder is the same as all songs */
@@ -575,19 +605,21 @@ int vn_browse_screen(u32 id, u32 value)
         prop_set(SILENT | M_TICK, 0);
         break;
     case M_TIMEOUT:
-        if (value == 0)
+        if (value == 0) {
+            points_answer(0);
             leave();
+        }
         break;
     case M_TICK:
-        if (value == 0)
+        if (value == 0 && !s.page)
             tick();
         break;
     case M_LOOP:
-        if (!s.ask)
+        if (!s.ask && !s.page)
             next_name();
         break;
     case M_HELD:                                        /* EXECUTE is still held since it has opened the browser */
-        if (value == K_EXECUTE && !s.ask) {
+        if (value == K_EXECUTE && !s.ask && !s.page) {
             prop_set(SILENT | M_TIMEOUT, 0);
             s.figures = 1;
             figures_open();
@@ -596,7 +628,11 @@ int vn_browse_screen(u32 id, u32 value)
     case P_ANGLE:
         draw();
         break;
-    case M_READY: case P_MEDIUM: case P_SD: case P_TRACKS:      /* another medium, or none */
+    case P_TRACKS:
+        if (prop_get(P_ALBUMS) > 1)                     /* the next song belongs to the next album */
+            break;
+        /* fall through */
+    case M_READY: case P_MEDIUM: case P_SD:             /* another medium, or none */
         leave();
         break;
     default:
@@ -608,9 +644,17 @@ int vn_browse_screen(u32 id, u32 value)
 
 void window_close(void) { leave(); }
 
-/* a card is selected and ready, and has one list of songs */
+int songs_on_card(void)
+{
+    int albums = prop_get(P_ALBUMS), n = prop_get(P_TRACKS);
+    if (albums > 1 && albums < 16)
+        n = (albums - 1) * BLOCK + (media_get_track_count(albums - 1) & 0xFFFFFF);
+    return n > 0 && n < 16 * BLOCK ? n : 0;
+}
+
+/* a card is selected and ready */
 int browser_can_open(void)
 {
-    int n;
-    return prop_get(P_MEDIUM) == 1 && prop_get(M_READY) == 1 && prop_get(P_ALBUMS) == 1 && (n = prop_get(P_TRACKS)) > 0 && n <= 999;
+    int n = prop_get(P_ALBUMS);
+    return prop_get(P_MEDIUM) == 1 && prop_get(M_READY) == 1 && n > 0 && n < 16 && (n = prop_get(P_TRACKS)) > 0 && n <= BLOCK && songs_on_card();
 }

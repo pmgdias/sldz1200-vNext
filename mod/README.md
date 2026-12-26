@@ -1,7 +1,7 @@
 # Modified firmware
 
-New code for the MD processor of the SL-DZ1200: MP3 up to 320 kbps, ordinary MP3 and WAV files from the SD card, and cards larger than 2 GB. SC shows the version when the unit is switched on.
-**All versions from 1.0 to 1.1.003 have been running on a real turntable; 1.1.004 has only been simulated.** What was seen there, what it does, how it works, its limits and the order in which to try it are described in
+New code for the MD processor of the SL-DZ1200: MP3 up to 320 kbps, ordinary MP3 and WAV files from the SD card, and cards larger than 2 GB with FAT32 or exFAT. SC shows the version when the unit is switched on.
+**All versions from 1.0 to 1.1.004 have been running on a real turntable; 1.1.005 has only been simulated.** What was seen there, what it does, how it works, its limits and the order in which to try it are described in
 [Changing the firmware](../docs/modifying.md). How to get back to the original: [Going back](../docs/rollback.md).
 
 ```sh
@@ -13,14 +13,15 @@ python test/run_all.py                                  # needs ffmpeg and the P
 |---|---|
 | `hooks.py` | every place that is changed in the original program, with the expected contents |
 | `build.py` | compiles, links, applies the changes, checks the result |
-| `sc/` | the new code for SC: `version.c` shows the version on the start-up screen, `browser.c` is the song browser, `figures.c` is the measurement page, `mainscreen.c` puts artist, title and beats per minute on the main screen, `platter.c` switches pitch lock off while scratching, `ui.h` is shared by all |
+| `sc/` | the new code for SC: `version.c` shows the version on the start-up screen, `browser.c` is the song browser, `figures.c` is the measurement page, `mainscreen.c` puts artist, title and beats per minute on the main screen, `platter.c` switches pitch lock off while scratching, `settings.c` is the page with new settings and the pitch bend, `points.c` changes the cue points with the song, `pitch.c` is the new pitch lock, `ui.h` is shared by all |
 | `src/boot.S` | copies the new code from flash to SDRAM at start-up |
-| `src/sdcard.c` | starts SD, SDHC and SDXC cards and reads sectors. Contains no write command |
-| `src/disk.c`, `src/fatfs/` | FatFs R0.16 by ChaN, compiled read-only ([licence](src/fatfs/LICENSE.txt)); the tables for East Asian code pages were removed |
+| `src/sdcard.c` | starts SD, SDHC and SDXC cards, reads sectors, and writes those that `storage.c` allows |
+| `src/disk.c`, `src/fatfs/` | FatFs R0.16 by ChaN, with exFAT and writing ([licence](src/fatfs/LICENSE.txt)); the tables for East Asian code pages were removed |
 | `src/library.c` | finds the MP3 and WAV files and their folders, sorts them and makes the names displayable |
 | `src/mp3file.c` | tags, length, position of every frame |
 | `src/wav.c`, `src/fast.S` | WAV files: format, length, audio; the inner loops for 24 bits and 48 kHz, which run from internal RAM |
 | `make_filter.py`, `src/filter48.h` | the filter from 48 to 44.1 kHz: how it is calculated, and the result |
+| `src/storage.c` | cue points of every song in `SLDZ1200/POINTS.DAT` on the card |
 | `src/tags.c` | artist, title and beats per minute from ID3 tags, or the file name |
 | `src/measure.c` | figures for the measurement page, decoder test, card test |
 | `src/player.c` | file functions for the original MP3 player, audio requests |

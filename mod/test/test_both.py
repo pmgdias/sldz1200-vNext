@@ -91,14 +91,45 @@ def message():
     ok = expect("SC reports ready to play", s.run(8000, lambda s: s.prop.get(0x400D) == 1), True)
     i = s.info()
     ok &= expect("tracks, total time", (i["tracks"], i["total_frames"]), (1, 750))
-    ok &= expect("title in SC's memory", b"NOT FAT32: FORMAT CARD ON A PC" in bytes(s.uc.mem_read(0x900000, 0x1000000)), True)
+    ok &= expect("title in SC's memory", b"NOT FAT32/EXFAT: FORMAT ON A PC" in bytes(s.uc.mem_read(0x900000, 0x1000000)), True)
     s.press_play()
     s.run(3000)
     print(f"         played {[(at[1], a, b) for _, at, a, b, g in s.played()]}")
     return ok & expect("no track error", s.prop.get(0x5E, 0) in (0, None), True)
 
 
+def border():
+    """1,002 songs: from song 998 over the border between the two albums to the end of the card"""
+    v = Volume(32, 62325760, 64, card_sectors=62333952, first_cluster=900000)
+    f, songs = v.folder(v.rootdir, "Set 1"), [mp3(n, 128, seed=n) for n in (50, 60, 70)]
+    for i in range(1002):
+        v.file(f, f"{i + 1:04d} track.mp3", songs[i % 3])
+    want = [(50, 60, 70)[i % 3] * 1152 // 588 for i in range(1002)]
+    u = Unit(IMAGE, decoder=FastDecoder())
+    u.boot(Card("sdhc", 62333952, v.finish()))
+    md = RealMD(u)
+    s = Sim(md, card_selected=1)
+    s.boot()
+    ok = expect("SC reports ready to play", s.run(12000, lambda s: s.prop.get(0x400D) == 1), True)
+    ok &= expect("albums, tracks in the first one", (s.info()["albums"], s.info()["tracks"]), (2, 999))
+    s.call(0x9064CC, 0, 997)                                    # play_req_goto_track, as the track keys and the browser do
+    s.run(1500)
+    s.press_play()
+    s.run(14000, lambda s: getattr(s, "ended", None))
+    played = [(at, a, b, good) for _, at, a, b, good in s.played() if b > a]
+    for at, a, b, good in played:
+        print(f"         played album {at[0]} track {at[1]} blocks {a}..{b}{'' if good else '  WRONG AUDIO'}")
+    ok &= expect("every song from its first to its last block", played, [((i // 999, i % 999), 0, want[i] - 1, True) for i in range(997, 1002)])
+    print(f"         times SC waited for audio at the border: {getattr(s, 'hold', 0)}, slowest answer {md.slowest:.0f} ms (limit 500)")
+    s.call(0x9064CC, 0, 998)
+    s.run(1500)
+    s.call(0x9064CC, 1, 0)
+    s.run(1500)
+    return ok & expect("jump from song 999 to 1000", (s.prop.get(4), s.prop.get(5)), (1, 0)) & (md.slowest < 400)
+
+
 PARTS = {
+    "border": border,
     "whole_card": lambda: play([(mp3(100, 320, tag=id3(20000), seed=1), 100), (mp3(80, 128, seed=2), 80),
                                 (mp3(90, vbr=lambda i: (128, 320, 192, 224)[i % 4], xing=90, seed=3), 90)]),
     "bad_file": lambda: play([(mp3(60, 128, seed=1), 60), (mpeg2(500), 0), (mp3(70, 128, seed=2), 70)], bad=(1,)),

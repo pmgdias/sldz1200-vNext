@@ -5,7 +5,9 @@
 #include <string.h>
 #include "fw.h"
 
-#define MAX_TRACKS 999                  /* SC has tables for 999 tracks */
+#define BLOCK 999                       /* SC has tables for 999 tracks in an album. More songs are divided into albums of this size, which nobody sees */
+#define MAX_TRACKS (5 * BLOCK)          /* the original keeps album and track of a request in 16 bits, and there is memory for a few more */
+#define MAX_SEEN 2000                   /* folders in all */
 #define MAX_ERRORS 4                    /* after so many read errors a card is not searched any further when it is mounted */
 #define SD_ALBUM 0x1000                 /* added to the album number: track word bit 24, "SD card" */
 #define LOCK_SEM 7                      /* kernel semaphore that the original program does not use */
@@ -22,8 +24,13 @@ struct track {
     u8 rate;                            /* sampling rate index: 0 = 44.1, 1 = 48, 2 = 32 kHz */
     u8 wav;                             /* 0 = MP3; WAV file: number of channels, 1 before it has been examined */
     u8 bytes;                           /* WAV file: 2 or 3 for each sample */
+    u8 flat;                            /* exFAT: in one piece, the FAT says nothing about it */
 };
 #define BAD_TRACK 1
+
+/* A song has a number from 0 on in tracks[]. SC and the original player use a word: album in bits 12-23, track in bits 0-11 */
+static inline u32 song_of(u32 word) { return (word & 0xFFF) < BLOCK ? (word >> 12 & 0xFFF) * BLOCK + (word & 0xFFF) : 0xFFFFFFFF; }
+static inline u32 word_of(u32 song) { return song / BLOCK << 12 | song % BLOCK; }
 
 struct vn {
     u8 active;                          /* a card with plain MP3 files is mounted */
@@ -49,6 +56,10 @@ int card_is_high_capacity(void);        /* 1 = SDHC or SDXC, as found by the las
 int card_is_standard(void);             /* 1 = SD card up to 2 GB; both are 0 if the card did not get that far */
 int card_lines(void);                   /* 1 or 4 data lines, 0 = no card */
 u32 card_sectors(void);
+u32 card_ident(void);                   /* tells cards apart; never 0 */
+int card_writable(void);                /* 0 = no card, or its switch is at LOCK */
+void card_allow(u32 first, u32 count);  /* the only sectors that card_write accepts */
+int card_write(u32 sector, const void *buf, u32 count);     /* 0 = written */
 extern u32 card_errors;                 /* reads that failed for good, */
 extern u32 card_retries;                /* and attempts that had to be repeated */
 
@@ -57,7 +68,7 @@ int library_mount(void);                /* 0 = file system readable, else the er
 int library_has_sd_audio(void);
 int library_scan(void);                 /* number of MP3 and WAV files */
 struct group { char name[32]; u16 first, count; };      /* a folder with songs: number of its first song, how many there are */
-extern struct group groups[MAX_TRACKS];
+extern struct group groups[MAX_SEEN];
 extern u32 group_count;
 u32 library_group_of(u32 track);
 char plain(u32 c);                      /* Unicode to the characters of the display */
@@ -82,12 +93,12 @@ int play_index_more(void);              /* one step of indexing in the backgroun
 /* player.c: audio that needs no decoder. Task 2 */
 void audio_begin(void);
 u16 *audio_slot(void);
-void audio_send(u32 track, u32 number);
+void audio_send(u32 word, u32 number);
 
 /* wav.c */
 u32 wav_chunk(struct reader *r, u32 file_size, const char *name, u32 *size);
 void wav_examine(struct track *t);
-void wav_stream(u32 track, u32 first, u32 count);
+void wav_stream(u32 word, u32 first, u32 count);
 
 /* measure.c */
 void measure_wait(void);
@@ -96,7 +107,13 @@ void measure_read(u32 bytes, u32 since);                /* since = main_get_tick
 void measure_request(u32 blocks, u32 since);
 int measure_step(void);
 void measure_forget(void);
-void measure_answer(u32 code, u32 track, u32 from, u8 *p);
+void measure_answer(u32 code, u32 word, u32 from, u8 *p);
+
+/* storage.c: what the unit remembers on the card, in the folder SLDZ1200 */
+void storage_open(void);                /* looks for the file, and creates it if SC has asked for that. Before the songs are searched */
+void storage_close(void);               /* the card is gone, or shows only a message */
+void storage_answer(u32 code, u32 word, u32 value, u8 *p);
+void storage_work(void);                /* after an answer: what takes longer */
 
 /* tags.c */
 #define NAME_SIZE 65                    /* of artist and title, with the 0 at the end */

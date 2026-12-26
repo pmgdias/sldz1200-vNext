@@ -21,6 +21,8 @@ int sda_get_status(void);                           /* answer to command 00 for 
 void sdp_ack_media_change(int which);              /* 1 = flag of the polled driver */
 extern u8 sdp_changed;                         /* 1 = new card that the polled driver has not started yet */
 extern volatile u32 sdp_detect_state;               /* bit 31 card in, bit 30 card out; bits 3-0 count samples that say otherwise */
+void sda_request_remount(void);                         /* loads the card, if it is selected and sda_state is not 4 or 5 */
+extern u16 sda_state;                                   /* 0 idle, 1 no card, 2 nothing on it, 4 loaded, 5 with a track */
 extern u16 sda_request;                             /* 1 mount, 2 unmount, 3 load track; cleared by sda_manager_poll when done */
 extern u32 sda_track_count, sda_total_seconds;      /* of an SD-Audio card */
 extern u16 sda_track_table[999];

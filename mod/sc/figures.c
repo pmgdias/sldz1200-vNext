@@ -18,6 +18,8 @@ struct page {
     u8 counting;
     u8 silent;                                          /* MD does not answer: it is not asked again, because that takes seconds */
     u8 answer[36];
+    int turn;
+    char last[24];                                      /* the last row while a song plays */
 };
 #define p (*(struct page *)window_memory())
 _Static_assert(sizeof(struct page) <= 1600, "too large");
@@ -51,6 +53,22 @@ static char *decimals(char *to, u32 v, u32 one)
 }
 
 static u32 figure(int i) { return p.answer[2 * i] | p.answer[2 * i + 1] << 8; }
+
+/* While a song plays, the last row takes turns: how long SC needs for one pass of its main loop, which serves keys, display and platter; and with the new pitch lock
+   (pitch.c) its jumps in two seconds and those that came too late. If the processor is too slow, it shows here first */
+static void own_figures(void)
+{
+    int most, late, n;
+    if (p.turn++ & 3)
+        return;
+    if (p.turn & 4) {
+        n = loop_figures(&most);
+        put(number(put(decimals(put(p.last, "LOOP "), n, 10), " MAX "), most), " MS");
+    } else if ((n = pitch_figures(&late)) >= 0)
+        number(put(number(put(p.last, "JUMPS "), n), " LATE "), late);
+    else
+        put(p.last, "PAUSE FOR TESTS");
+}
 
 /* ---- the page */
 
@@ -126,7 +144,7 @@ static void draw(void)
     if (state == DECODER || state == CARD)
         put(number(put(t, "RUNNING "), figure(1)), "%");
     else
-        put(t, state == NO_MP3 ? "NOT AN MP3 FILE" : state == FAILED ? "FAILED" : state != PLAYING ? "DONE" : prop_get(P_PLAY) == 1 ? "PAUSE FOR TESTS" : "D=DECODER C=CARD");
+        put(t, state == NO_MP3 ? "NOT AN MP3 FILE" : state == FAILED ? "FAILED" : state != PLAYING ? "DONE" : prop_get(P_PLAY) == 1 ? p.last : "D=DECODER C=CARD");
     window_line(6, t);
     lcd_update();
 }
@@ -161,6 +179,8 @@ void figures_open(void)
 {
     p.silent = 0;
     p.track = -1;
+    p.turn = 0;
+    own_figures();
     begin_again();
     show();
     prop_set(BY_SCREEN | M_TICK, TICK);
@@ -195,6 +215,7 @@ void figures_event(u32 id, u32 value)
             break;
         prop_set(BY_SCREEN | M_TICK, TICK);
         ask(ASK);
+        own_figures();
         draw();
         break;
     case P_ANGLE:

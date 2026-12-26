@@ -46,11 +46,17 @@ def titles(names):
 def numbers(groups, part, n):
     """what MD answers about the folders: 6 = folder n, 7 = folder of song n, 8 = name of folder n"""
     if part == 7:
+        n = song(n)
         n = next((i for i, (_, first, count) in enumerate(groups) if first <= n < first + count), len(groups))
     if n >= len(groups):
         return bytes(32)
     name, first, count = groups[n]
     return (name.encode() if part == 8 else struct.pack("<2s4H", b"F\1", len(groups), n, first, count)).ljust(32, b"\0")
+
+
+def song(word):
+    """number of a song from the album and track that SC sends: more than 999 songs are divided into albums of 999"""
+    return (word >> 12 & 0xFFF) * 999 + (word & 0xFFF)
 
 
 class Browser(Screens):
@@ -63,24 +69,35 @@ class Browser(Screens):
         self.stubs[self.at["play_req_goto_track"]] = self.goto  # one of the functions that are replaced already
         self.run(9500)
         self.uc.mem_write(self.at["media_selected"], struct.pack("<I", 0x1000000))
-        for p, v in ((0x12, 1), (2, medium), (3, 0x1234), (0x56, 1), (0x57, len(names)), (4, 0), (5, track), (6, 75 * 73), (0x58, 75 * 375), (0x4010, 1), (0x400B, 1)):
+        for p, v in ((0x12, 1), (2, medium), (3, 0x1234), (0x56, (len(names) + 998) // 999), (0x57, self.tracks(track // 999)), (4, track // 999), (5, track % 999), (6, 75 * 73), (0x58, 75 * 375), (0x4010, 1), (0x400B, 1)):
             self.set(p, v)
         self.run(3000)
-        for p, v in ((5, track), (6, 75 * 73), (1, 1), (0, playing)):
+        for p, v in ((4, track // 999), (5, track % 999), (6, 75 * 73), (1, 1), (0, playing)):
             self.set(p, v)
         self.run(100)
         self.loads.clear()
+
+    def tracks(self, album):
+        return max(0, min(999, len(self.names) - 999 * album))
 
     def goto(self, album, track, *_):
         self.loads.append((album, track))
 
     def answer(self, code, a):
+        if code == 0x0A and 0x20 <= self.part & 0xFF <= 0x2E:
+            return self.storage(self.part & 0xFF, a & 0xFFFFFF, self.part >> 8)
         if code == 0x0A and self.part & 0xFF in (6, 7, 8):
-            return numbers(self.groups, self.part, a & 0xFFF)
+            return numbers(self.groups, self.part, a & 0xFFFFFF)
         if code == 0x0A:
-            self.asked.append(a & 0xFFF)
-            return self.names[a & 0xFFF].encode("latin-1")[:32].ljust(32, b"\0")
+            self.asked.append(song(a))
+            return self.names[song(a)].encode("latin-1")[:32].ljust(32, b"\0")
+        if code == 9:
+            return self.tracks(a >> 12 & 0xFFF)
         return 0
+
+    def storage(self, code, word, value):
+        """what the card remembers, see test_points.py. Here: nothing, and it is not possible"""
+        return b"S\1".ljust(32, b"\0")
 
     def set(self, p, v):
         self.call(self.at["prop_set"], 0x02000000 | p, v)
@@ -262,7 +279,7 @@ def folders():
     b.shot("folders")
     ok &= expect("back: the folders, that of the selected song first", (b.screen, seen(b, "choosing", "selected", "count", "here")), (BROWSER, (1, 3, 8, 3)))
     b.run(500)
-    ok &= expect("  their names", {k - 0x1000: v for k, v in shown_names(b).items() if k >= 0x1000}, dict(enumerate(["ALL SONGS"] + [n.upper() for n, *_ in GROUPS[:6]])))
+    ok &= expect("  their names", {k - 0x4000: v for k, v in shown_names(b).items() if k >= 0x4000}, dict(enumerate(["ALL SONGS"] + [n.upper() for n, *_ in GROUPS[:6]])))
     b.press(NEXT)
     b.shot("folder")
     ok &= expect("load opens the folder, with the loaded song selected", (b.screen, seen(b, "choosing", "folder", "first", "count", "selected"), b.loads), (BROWSER, (0, 3, 5, 2, 6), []))
@@ -364,7 +381,7 @@ def others():
         b, old = Browser(NAMES, medium=medium), Browser(NAMES, medium=medium, sc=os.path.join(STOCK, "DZ12SC.DAT"))
         b.press(EXECUTE)
         old.press(EXECUTE)
-        ok &= expect(f"EXECUTE with {what}: like the original", (b.screen, b.picture[128 * 44:128 * 105] == old.picture[128 * 44:128 * 105]), (MAIN, True))
+        ok &= expect(f"EXECUTE with {what}: like the original", (b.screen, b.picture[128 * 81:128 * 105] == old.picture[128 * 81:128 * 105]), (MAIN, True))
     b = Browser(NAMES)
     b.set(0x400B, 0)
     b.press(EXECUTE)
@@ -393,6 +410,7 @@ def others():
     b.run(6000)
     ok &= expect("and the main screen follows", b.screen, MAIN)
     b = Browser(NAMES, ask=lambda code, a: None)
+    b.run(6000)                                                # every question takes seconds, so the main screen comes later
     b.press(EXECUTE)
     b.run(40000)
     ok &= expect("MD does not answer: numbers instead of names, and it closes", (b.screen, shown_names(b)[0]), (MAIN, "TRACK 001"))
@@ -405,8 +423,8 @@ def surroundings():
     a, b = Browser(NAMES, track=5), Browser(NAMES, track=5, groups=[("Alpha", 0, 4), ("Beta", 4, 3), ("Gamma", 7, 2)])
     old = Browser(NAMES, track=5, sc=os.path.join(STOCK, "DZ12SC.DAT"))
     def rest(p):                                               # what the main screen with artist and title (test_names.py) leaves as it was
-        return p[:128 * 19] + p[128 * 44:128 * 105]
-    ok &= expect("main screen looks as in the original, except for artist, title, track number and CUE BANK", rest(a.picture) == rest(old.picture), True)
+        return p[:128 * 19] + p[128 * 81:128 * 105]
+    ok &= expect("main screen looks as in the original, except for artist, title, time box, track number and CUE BANK", rest(a.picture) == rest(old.picture), True)
     old.press(EXECUTE)
     a.run(310)
     ok &= expect("EXECUTE does nothing there in the original", (old.screen, rest(old.picture) == rest(a.picture)), (MAIN, True))
@@ -425,9 +443,9 @@ def surroundings():
     ok &= expect("main screen after the browser as after an original screen", (a.screen, pictures[0] == pictures[1]), (MAIN, True))
     a.shot("main")
     new, stock = table(os.path.join(OUT, "DZ12SC.DAT")), table(os.path.join(STOCK, "DZ12SC.DAT"))
-    ok &= expect("changed screens", [hex(i) for i in range(32) if new[i] != stock[i]], ["0x11", "0x15"])
+    ok &= expect("changed screens", [hex(i) for i in range(32) if new[i] != stock[i]], ["0x11", "0x15", "0x1d"])
 
-    allowed = [(b.at["lcd_bmp_file"], 2110), (b.at["lcd_base_layer"], 0x4000), (b.at["lcd_overlay_layer"], 0x1000), (0x17C0000 - 0x2000, 0x2000)]
+    allowed = [(b.at["lcd_bmp_file"], 2110), (b.at["lcd_base_layer"], 0x4000), (b.at["lcd_overlay_layer"], 0x1000), (0x17C0000 - 0x2000, 0x2000), (0x18D4B40, 0x28000)]
     wrong, b.lowest = set(), 0x17C0000
 
     def written(uc, access, address, size, value, _):
@@ -512,7 +530,46 @@ def playing():
     return ok & expect("no track error", s.prop.get(0x5E, 0) in (0, None), True)
 
 
-PARTS = dict(names=names, keys=keys, folders=folders, loading=loading, others=others, surroundings=surroundings, playing=playing)
+def thousands():
+    """more than 999 songs: SC gets them as albums of 999, the user sees one list"""
+    names = [f"{i + 1:04d} Song number {i + 1}" for i in range(4995)]
+    groups = [("First", 0, 900), ("Across the border", 900, 600), ("Last", 1500, 3495)]
+    b = Browser(names, track=1200, groups=groups)
+    b.press(EXECUTE)
+    b.shot("thousands")
+    ok = expect("opens at song 1201", (b.screen, shown_names(b).get(1200)), (BROWSER, "1201 SONG NUMBER 1201"))
+    b.press(MINUS, NEXT, MINUS)
+    ok &= expect("  loads song 1200 as album 1, track 200", b.loads, [(1, 200)])
+    b = Browser(names, track=998, playing=0, groups=groups)
+    b.press(EXECUTE, PLUS)
+    ok &= expect("over the border", shown_names(b).get(999), "1000 SONG NUMBER 1000")
+    b.press(NEXT)
+    ok &= expect("  song 1000 is album 1, track 0", b.loads, [(1, 0)])
+    b = Browser(names, track=998, groups=groups)
+    b.press(EXECUTE)
+    b.set(4, 1)
+    b.set(0x57, 999)
+    b.set(5, 0)
+    b.run(600)
+    ok &= expect("the next song is in the next album: stays open, marks it", (b.screen, struct.unpack_from("<h", bytes(b.uc.mem_read(b.at["lcd_bmp_file"], 16)), 8)[0]), (BROWSER, 999))
+    b.press(PREVIOUS)
+    b.press(MINUS, NEXT)
+    ok &= expect("folders: the first one", {k: v for k, v in shown_names(b).items() if k in (0, 1)}, {0: "0001 SONG NUMBER 1", 1: "0002 SONG NUMBER 2"})
+    b = Browser(names, track=0)
+    b.press(EXECUTE)
+    t = b.t
+    b.call(b.at["prop_set"], 0x04000000 | PLUS, 1)
+    while b.t - t < 30000 and 4994 not in shown_names(b):
+        b.run(500)
+    b.call(b.at["prop_set"], 0x04000000 | PLUS, 0)
+    b.run(300)
+    b.shot("last of thousands")
+    print(f"         through 4995 songs with a held key in {(b.t - t) / 500:.0f} s")
+    ok &= expect("  arrives at the last song", (shown_names(b).get(4994), (b.t - t) / 500 < 30), ("4995 SONG NUMBER 4995", True))
+    return ok
+
+
+PARTS = dict(names=names, keys=keys, thousands=thousands, folders=folders, loading=loading, others=others, surroundings=surroundings, playing=playing)
 
 if __name__ == "__main__":
     args = sys.argv[1:]

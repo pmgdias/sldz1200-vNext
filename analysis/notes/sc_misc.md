@@ -254,7 +254,8 @@ The empty hooks are single `bx lr` instructions. Replacing that word by a branch
 
 The code is identical to MD's; `md_kernel.md` describes it, section 17 there lists the pairs. Only for SC:
 
-* The heap is 192 KiB (`_memory_size` 018ccb14 = 30000 hex) at 018ccb40-018fcb3f. Its only users are the EEPROM self test (4 bytes, never freed) and the printf engine (0093505c).
+* The heap is 192 KiB (`_memory_size` 018ccb14 = 30000 hex) at 018ccb40-018fcb3f. Its only users are the EEPROM self test (4 bytes, never freed) and the printf engine (0093505c),
+  which asks for the length of a `%s` text + 1 and gives it back. At most 48 bytes were in use in 36 scenarios with the complete program, and nothing behind them was touched, up to the end of the SDRAM [emu, `emu_heap.py`].
 * `sprintf` is safe in one task only: `sprintf_out_ptr` (018ccb28) is a single variable outside the library lock. All callers are screens, so all run in the main task.
 * 25 of the 28 interrupt handlers are empty functions (0094470c-0094476c, `inh_unused_intNN`). They do not acknowledge the interrupt.
 * No code uses event flags or mailboxes.

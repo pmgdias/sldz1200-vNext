@@ -6,9 +6,9 @@
 
 static u32 arg(const u8 *m, int i) { m += 1 + 4 * i; return m[0] | m[1] << 8 | m[2] << 16 | (u32)m[3] << 24; }
 
-static u32 track_length(u32 track)
+static u32 track_length(u32 word)
 {
-    u32 r;
+    u32 r, track = song_of(word);
     if (track >= vn.tracks)
         return 0;
     lock();
@@ -20,7 +20,7 @@ static u32 track_length(u32 track)
 /* commands 00-03, 05, 07, 09, 0B-0D, 11. Runs in task 1 */
 u32 vn_media_cmd_dispatch(const u8 *msg)
 {
-    u32 a = arg(msg, 0), b = arg(msg, 1), c = arg(msg, 2), album = a >> 12 & 0xFFF, track = a & 0xFFF, word = a & 0x1FFFFFF;
+    u32 a = arg(msg, 0), b = arg(msg, 1), c = arg(msg, 2), album = a >> 12 & 0xFFF, word = a & 0x1FFFFFF;
 
     if (msg[0] == 0x09 && (a & SD_BIT))
         vn.told = vn.active && vn.message;
@@ -35,16 +35,16 @@ u32 vn_media_cmd_dispatch(const u8 *msg)
             media_cur_sd_track = word;
         }
         if (msg[0] == 0x05)
-            sdplay_request(track, b, c & 0xFFFF);
+            sdplay_request(a & 0xFFFF, b, c & 0xFFFF);
         return 0;
     case 0x07:
-        return 1;
+        return (vn.tracks + BLOCK - 1) / BLOCK;
     case 0x09:
-        return album == 0 ? vn.tracks : 0;
+        return album * BLOCK >= vn.tracks ? 0 : vn.tracks - album * BLOCK < BLOCK ? vn.tracks - album * BLOCK : BLOCK;
     case 0x0B:
-        return album == 0 ? track_length(track) : 0;
-    case 0x0C:
-        return (u32)vn.tracks << 22 | (vn.seconds & 0x3FFFFF);
+        return track_length(a & 0xFFFFFF);
+    case 0x0C:                                          /* only 10 bits for the number of songs */
+        return (u32)(vn.tracks > 1023 ? 1023 : vn.tracks) << 22 | (vn.seconds & 0x3FFFFF);
     }
     return orig_media_cmd_dispatch(msg);                /* 00 status, 01 select, 02 stop, 03 type: as for SD-Audio */
 }
@@ -89,25 +89,37 @@ static void folder_answer(u32 part, u32 n, char *to)
 /* Commands 08 and 0A: titles. The original SC always sends 0 as the third argument of 0A. The main screen of the modified SC (../sc/mainscreen.c) asks for
    1, 2 = artist and 3, 4 = title, first and second 32 characters, taken from the tag. Without a tag, and for SD-Audio, it gets what there is.
    5 = beats per minute from the tag, as the text BPM:128, or nothing. The browser (../sc/browser.c) asks for the folders: 6 = numbers of folder n, 7 = numbers of the
-   folder with song n, 8 = name of folder n. 10 to 13 (hexadecimal) = measurements, see measure.c; bits 8-31 are a position in the song. */
+   folder with song n, 8 = name of folder n. 10 to 13 (hexadecimal) = measurements, see measure.c; bits 8-31 are a position in the song.
+   20 to 2E = what is stored on the card, see storage.c. */
 u32 vn_media_cmd_title(const u8 *msg)
 {
     static u8 reply[0x25];
-    u32 a = arg(msg, 0), more = msg[0] == 0x0A ? arg(msg, 2) : 0, part = more & 0xFF, i;
+    u32 a = arg(msg, 0), more = msg[0] == 0x0A ? arg(msg, 2) : 0, part = more & 0xFF, song = song_of(a & 0xFFFFFF), i;
     static char copy[NAME_SIZE];
     const char *text = 0;
 
     if (!(a & SD_BIT) || (!vn.active && (part == 0 || part == 3)))
         return orig_media_cmd_title(msg);
-    if (part >= 0x10 && part <= 0x13 && vn.active && (a & 0xFFF) < vn.tracks) {
+    if (part >= 0x10 && part <= 0x13 && vn.active && song < vn.tracks) {
         for (i = 0; i < 5; i++)
             reply[i] = msg[i];
-        measure_answer(part, a & 0xFFF, more >> 8, reply + 5);
+        measure_answer(part, a & 0xFFFFFF, more >> 8, reply + 5);
         link_send_packet(reply, sizeof reply);
         return 0;
     }
+    if (part >= 0x20 && part <= 0x2E) {
+        storage_answer(part, a & 0xFFFFFF, more >> 8, (u8 *)copy);
+        if (!vn.active || vn.message)
+            memset(copy, 0, 32);
+        for (i = 0; i < 5; i++)
+            reply[i] = msg[i];
+        memcpy(reply + 5, copy, 32);
+        link_send_packet(reply, sizeof reply);
+        storage_work();
+        return 0;
+    }
     if (part >= 6 && part <= 8 && vn.active && !vn.message) {
-        folder_answer(part, a & 0xFFF, copy);
+        folder_answer(part, part == 7 ? song : a & 0xFFF, copy);
         for (i = 0; i < 5; i++)
             reply[i] = msg[i];
         memcpy(reply + 5, copy, 32);
@@ -118,17 +130,17 @@ u32 vn_media_cmd_title(const u8 *msg)
         text = "";
     else if (msg[0] == 0x08)
         text = "SD CARD";
-    else if ((a >> 12 & 0xFFF) == 0 && (a & 0xFFF) < vn.tracks) {
-        text = tracks[a & 0xFFF].title;
+    else if (song < vn.tracks) {
+        text = tracks[song].title;
         if (part && vn.message)
             text = part == 3 ? text : "";
         else if (part) {
             lock();
             copy[0] = 0;
             if (vn.active && part == 5)
-                bpm_text(copy, track_bpm(&tracks[a & 0xFFF]));
+                bpm_text(copy, track_bpm(&tracks[song]));
             else if (vn.active)
-                memcpy(copy, track_name(&tracks[a & 0xFFF], part < 3), sizeof copy);
+                memcpy(copy, track_name(&tracks[song], part < 3), sizeof copy);
             unlock();
             text = part & 1 ? copy : strlen(copy) > 32 ? copy + 32 : "";
         }
@@ -200,7 +212,7 @@ static int start_card(int again)
    buttons would no longer behave as usual for somebody who uses the card for sample pads. */
 static int show_error(int answered)
 {
-    static const char format[] = "NOT FAT32: FORMAT CARD ON A PC", own[] = "NO FILE SYSTEM: USE SD FORMAT", none[] = "NO MP3 FILES ON THIS CARD";
+    static const char format[] = "NOT FAT32/EXFAT: FORMAT ON A PC", own[] = "NO FILE SYSTEM: USE SD FORMAT", none[] = "NO MP3 FILES ON THIS CARD";
     int faulty = card_error || card_errors || !answered;
     if (!faulty && !file_error && card_is_standard())
         return -1;
@@ -255,6 +267,7 @@ static int mount(void)
         play_forget();
         tags_forget();
         measure_forget();
+        storage_open();
         vn.tracks = library_scan();
         vn.seconds = total_seconds();
         t = main_get_ticks_2ms();
@@ -282,6 +295,7 @@ int vn_sda_mount_and_index(void)
 
     lock();
     vn.active = vn.message = 0;
+    storage_close();
     unlock();
     sd_audio = 0;
     if (sda_request != MOUNT || !sdp_card_switch()) {   /* the card has been released or is gone */

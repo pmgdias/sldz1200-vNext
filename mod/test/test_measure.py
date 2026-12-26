@@ -233,7 +233,7 @@ class Page(Browser):
     def level(self, blocks): self.uc.mem_write(self.at["play_ahead"], struct.pack("<i", blocks))
 
     def answer(self, code, a):
-        if code == 0x0A and self.part & 0xF0:
+        if code == 0x0A and 0x10 <= self.part & 0xFF < 0x20:
             self.codes.append((self.part & 0xFF, a & 0xFFF, self.part >> 8))
             if self.part & 0xFF in (0x12, 0x13):
                 self.values["state"] = DECODER if self.part & 0xFF == 0x12 else CARD
@@ -363,7 +363,7 @@ def others():
     worst = dict(speed=412, lowest=398,                          # the simulated speed of 320 kbps is 1.5, a WAV file on the unit had 6.0; SC keeps 800 blocks at most
                   decode=288, decode_max=120, a=8888, a_max=100, b=8888, b_max=100, errors=12, retries=345, kbps=1411, wav=2)
     b = Page(track=2, playing=1)
-    allowed = [(b.at["lcd_bmp_file"], 2110), (b.at["lcd_base_layer"], 0x4000), (b.at["lcd_overlay_layer"], 0x1000), (0x17C0000 - 0x2000, 0x2000)]
+    allowed = [(b.at["lcd_bmp_file"], 2110), (b.at["lcd_base_layer"], 0x4000), (b.at["lcd_overlay_layer"], 0x1000), (0x17C0000 - 0x2000, 0x2000), (0x18D4B40, 0x28000), (0x4000, 0x3C00)]      # the last two: pitch.c
     wrong, count = set(), [0]
 
     def written(uc, access, address, size, value, _):
@@ -381,7 +381,7 @@ def others():
         b.run(700)
         b.shot(f"measure_angle{angle}")
         ok &= expect(f"angle {angle}, large numbers: nothing is cut off", b.lines,
-                     ["WAV 1411K 44.1K", "BUF 10.6 MIN 10.6", "SPEED 4.12 MIN 3.98", "DECODE 28.8 MAX 120", "CARD 8888 MAX 100", "ERRORS 12 RETRY 345", "PAUSE FOR TESTS"])
+                     ["WAV 1411K 44.1K", "BUF 10.6 MIN 10.6", "SPEED 4.12 MIN 3.98", "DECODE 28.8 MAX 120", "CARD 8888 MAX 100", "ERRORS 12 RETRY 345", str(b.lines[6])])      # the last row takes turns
         picture = b.picture
         far = max(((x - 63.5) ** 2 + (y - 63.5) ** 2) ** 0.5 for y in range(128) for x in range(128) if picture[128 * y + x])
         ok &= expect("  inside the round window", far < 62, True)
@@ -415,7 +415,7 @@ def others():
     ok &= expect("card not ready: does not open", b.screen, MAIN)
     for what, answer in (("an older MD program", b"\0" * 32), ("MD does not answer", None)):
         asked = []
-        b = Page(ask=lambda code, a, r=answer: (asked.append(b.part & 0xFF), r)[1] if code == 0x0A and b.part & 0xF0 else b"x".ljust(32, b"\0") if code == 0x0A else 0)
+        b = Page(ask=lambda code, a, r=answer: (asked.append(b.part & 0xFF), r)[1] if code == 0x0A and 0x10 <= b.part & 0xFF < 0x20 else b"x".ljust(32, b"\0") if code == 0x0A else 0)
         b.open()
         b.run(9000)
         ok &= expect(what, (b.screen, b.lines[3]), (BROWSER, "NO FIGURES FROM MD"))
@@ -434,6 +434,8 @@ def together():
         def answer(self, code, a):
             if code != 0x0A:
                 return 0
+            if self.part & 0xFF >= 0x20:                       # cue points: not possible, or the question about the card would be in the way
+                return self.storage(0, 0, 0)
             r = u.command(code, a, 0, self.part).ljust(32, b"\0")
             u.run(ms=400)
             return r

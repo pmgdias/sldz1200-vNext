@@ -380,7 +380,7 @@ def unreadable():
         u.command(1, SD)
         ok &= expect(f"{kind}: the card manager finishes", u.run(lambda: u.r16(0xA3DC8A) == 0, 5000), True)
         ok &= expect(f"{kind}: original mount function called", len(called) >= 1, kind == "sd")
-        ok &= expect(f"{kind}: message instead of tracks", titles(u, u.command(9, SD)), ["NO FILE SYSTEM: USE SD FORMAT" if kind == "sd" else "NOT FAT32: FORMAT CARD ON A PC"])
+        ok &= expect(f"{kind}: message instead of tracks", titles(u, u.command(9, SD)), ["NO FILE SYSTEM: USE SD FORMAT" if kind == "sd" else "NOT FAT32/EXFAT: FORMAT ON A PC"])
     return ok
 
 

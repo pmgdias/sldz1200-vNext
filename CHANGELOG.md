@@ -2,9 +2,24 @@
 
 Versions of the modified SL-DZ1200 firmware. The number is `VERSION` in `mod/build.py`; from 1.1 on the unit shows it when it is switched on. What has been confirmed on a real turntable is listed in [docs/modifying.md](docs/modifying.md#what-is-known-from-the-real-unit).
 
-## 1.1.004
+## 1.1.005
 
 Only simulated so far. Replace both `.DAT` files.
+
+This is the first version that writes to the music card. It only does so on cards above 2 GB, and only after you have said YES. **For the first try, use a card whose music you also have elsewhere.**
+
+- **Cue pads and loop for each song.** When a card above 2 GB is inserted and nothing plays, the display asks whether to save them on this card. YES creates the folder `SLDZ1200`. From then on every song brings its own cue pads and loop, also after its name, tags or folder have been changed on a PC, and after songs were added or removed. A pad can then no longer jump to another song; the ten places of the cue bank still can. After NO, everything is as before. See [Cue points for each song](docs/modifying.md#cue-points-for-each-song).
+- **The time box is a progress bar**, for the card and for audio CDs: what has been played is dark. Below it are marks for the cue pads and the loop. See [Time box as progress bar](docs/modifying.md#time-box-as-progress-bar).
+- **Pitch bend:** TYPE - and + slow the song down and speed it up while they are held, by 2 %. Only while no effect is on. See [Settings and pitch bend](docs/modifying.md#settings-and-pitch-bend).
+- **Settings page** in the FUNCTION menu, below AUTO CUE LEVEL: size of the pitch bend, cue pads for each song or for the whole card, pitch lock.
+- **New pitch lock, off at first.** Set PITCH LOCK to NEW (TEST) in the menu. It leaves kick drums whole and puts them at their exact place. In the simulation 4 % of the kicks are damaged, with the original half of them. Whether the processor is fast enough can only be seen on the turntable: the last row of the measurement page shows it. See [New pitch lock](docs/modifying.md#new-pitch-lock).
+- **exFAT cards**, so SDXC cards work as sold. Microsoft holds patents on exFAT: check the terms before giving this version to anybody else.
+- **Up to 4,995 songs** on a card instead of 999. With more than 999 songs there can be a short pause between songs 999 and 1,000, and at every further 999.
+- The message for a card with an unknown file system is now `NOT FAT32/EXFAT: FORMAT ON A PC`.
+
+## 1.1.004
+
+Runs on a real turntable since 26 December 2026. Everything that is new was tried there and works. Replace both `.DAT` files.
 
 - **WAV files with 24 bits and with 48 kHz**, stereo or mono, also both together. SC only takes 16 bits and 44.1 kHz, so the lowest 8 of 24 bits are left out, and 48 kHz is converted. See [WAV files](docs/modifying.md#wav-files).
   - If a card already contains such files, the unit may take it for another card once, and cue points that were stored for it are not found any more. Other cards keep theirs.

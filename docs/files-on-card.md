@@ -56,3 +56,16 @@ So a plain WAV file made on a PC should load as a pad if it has the right name a
 | A4 + 4n | 32 bit | for MP3 discs: place in the file for each cue pad, cue bank entry and loop in; 0 = unknown |
 
 A point consists of album (16 bit), track (16 bit) and position in 1/75 s (32 bit). The data are used only if the medium **and** its identity number match.
+
+## Cue points of the modified firmware: `SLDZ1200\POINTS.DAT`
+
+Only on cards above 2 GB, from version 1.1.005 on ([description](modifying.md#cue-points-for-each-song), [`storage.c`](../mod/src/storage.c)). Always 2,097,152 bytes: 2,048 buckets, each as two blocks of 512 bytes. The block with the higher number and the right checksum counts. Contents without a right checksum are left over from older files and mean nothing. **[run]**
+
+| Offset | Type | Meaning |
+|---|---|---|
+| 00 | 4 bytes | text `DZPT` |
+| 04 | 16 bit | version, 1 |
+| 08 | 32 bit | number, one more with every change |
+| 0C | 32 bit | bucket = first word of the key modulo 2,048 |
+| 3C | 32 bit | CRC-32 of the block without this word |
+| 40 + 40n | 64 bytes | song n (0 to 6), the one that was stored last comes first: key (2 x 32 bit), cue pads 1 to 4, beginning and end of the loop (32 bit each, in 1/75 s, FFFFFF = not set), 32 bytes for later |

@@ -28,9 +28,14 @@ The IDs in this document (A1 to E2) are its own. The backlog also has numbers su
 | Song browser, opened with EXECUTE | track skipping only | 1.1.001 | yes, also loading while a song plays |
 | Artist and title from ID3 tags or file names | large track number, title shown once | 1.1.002 | yes, looks right |
 | WAV files, 16 bits and 44.1 kHz | none | 1.1.003 | yes |
-| WAV files with 24 bits and with 48 kHz | none | 1.1.004 | not yet |
-| Folders in the song browser | none | 1.1.004 | not yet |
-| Pitch lock steps aside while scratching | same pitch at every speed | 1.1.004 | not yet |
+| WAV files with 24 bits and with 48 kHz | none | 1.1.004 | yes, also at +16 %, at 1.93 times real time or more |
+| Folders in the song browser | none | 1.1.004 | yes |
+| Pitch lock steps aside while scratching | same pitch at every speed | 1.1.004 | yes |
+| exFAT cards, up to 4,995 songs | FAT32 since 1.0; 999 songs | 1.1.005 | not yet |
+| Time box as progress bar | scale with a triangle | 1.1.005 | not yet |
+| Settings page, pitch bend with TYPE - and + | none | 1.1.005 | not yet |
+| Cue pads and loop for each song, stored on the card | for the whole card, in the unit | 1.1.005 | not yet |
+| New pitch lock, off at first | jumps without listening to the music | 1.1.005 | not yet |
 
 ### 2.1 Hardware reference
 
@@ -39,14 +44,14 @@ Summary of what matters for the proposals. Details: [overview](docs/overview.md)
 | Area | Finding | Relevant to |
 |---|---|---|
 | Processors | SC and MD are TI TMS320DSC25 chips, each with an ARM processor and a DSP. MD reads disc and card and decodes. SC plays, scratches, runs effects, pads and display. The panel processor (UI, M30622) reads keys, tempo slider and platter | all |
-| New code | Runs on the ARM processors of MD and SC. No DSP program has been changed so far | B1, D1, D2 |
+| New code | Runs on the ARM processors of MD and SC. The DSP program of SC's player is changed in 34 words since 1.1.005 | B1, D1, D2 |
 | Panel processor | Its own program is not in the update files. SC sends it a patch of 4,944 bytes at every start. The patch handles tempo slider, platter speed and the speed reference of the platter | A1, B4 |
 | Memory of SC | 16 MB, about 95 % used by audio: 20 s playback buffer, cue buffers of 6 s for each point, 32 s of sample pads | A3, E2 |
 | Memory of MD | 8 MB, about 1.5 MB free | C6, E1 |
 | Settings memory | 8 KB EEPROM on SC. Full except for a few bytes; one 32-bit word of the settings block is unused and left alone by v2.3 | A2, C4 |
 | Display | 128 x 128 dots, black or white, behind a round window. SC always sends the whole picture | E1, E2 |
 | Audio output | One converter (PCM1734) and a digital output, fed by one stream from SC | E2 |
-| Card | The original file code writes at most about 245 KB/s and reads at 250 to 500 KB/s **[run]**, for cards up to 2 GB. The new driver for large cards can only read; its speed on the real unit is not known | A4, C6, E2 |
+| Card | The original file code writes at most about 245 KB/s and reads at 250 to 500 KB/s **[run]**, for cards up to 2 GB. The new driver for large cards reads 1,066 KB/s on the real unit. It can write since 1.1.005, which has only been simulated | A4, C6, E2 |
 | Platter | Speed arrives about every 12 ms. No touch sensor was found: a hand on the platter shows only as a change of speed | B2, B5 |
 
 ## 3. Summary
@@ -56,21 +61,21 @@ Value: high, medium, low. Effort: S, M, L. Both are estimates.
 | ID | Feature | Value | Effort | Needs | Backlog |
 |---|---|---|---|---|---|
 | A1 | Wider tempo ranges for MP3, depending on bit rate | H | S to M | measurement with E1 | F17 |
-| A2 | Cue points and loops stored for each song | H | M | C6, a decision | F20 |
+| A2 | Cue points and loops stored for each song | H | M | | done in 1.1.005 |
 | A4 | WAV files as songs | M | M | read speed, E1 | F25 |
 | A4 | AAC and M4A, with limits | L | M to L | | F29 |
 | B1 | Loop editing: move the end, halve, double | H | M | finer loop points | F22 |
 | B2 | Slip mode | H | M | | F21 |
 | B3 | Selectable cue behaviour, stutter cue | M | S | C4 | F18 |
-| B4 | Pitch bend with keys | M | S | free keys | F12 |
-| B5 | Pitch lock off while scratching | H | S | | F11 |
+| B4 | Pitch bend with keys | M | S | | done in 1.1.005 |
+| B5 | Pitch lock off while scratching | H | S | | done in 1.1.004 |
 | C1 | BPM from the tag | M | S | | F16 |
-| C2 | M3U playlists | M | M | folders in the browser (F8) | F26 |
+| C2 | M3U playlists | M | M | | F26 |
 | C2 | Play history on the card | L | S | C6 | F27 |
-| C4 | Memory for new settings | M | S | | F15 |
+| C4 | Memory for new settings | M | S | | done in 1.1.005 |
 | C5 | Check of the update card, check of the installed firmware | H | S to M | | F13, F14 |
-| C6 | Safe writing to the music card | H | M | | F19 |
-| D1 | Better sound with pitch lock | H | L | free time on SC's ARM processor, new DSP code | F28 |
+| C6 | Safe writing to the music card | H | M | | done in 1.1.005 |
+| D1 | Better sound with pitch lock | H | L | free time on SC's ARM processor | done in 1.1.005, off at first |
 | D2 | Key shift | L | L | new DSP code | F30 |
 | E1 | Measurement page and decoder stress test | H | S to M | | D3 |
 | E2 | Sampler screen, loading single pads from the browser | H | M to L | | F23, F24 |
@@ -94,6 +99,7 @@ Value: high, medium, low. Effort: S, M, L. Both are estimates.
 
 #### A2. Cue points and loops for each song
 
+- **Done in 1.1.005, only simulated:** [how it works](docs/modifying.md#cue-points-for-each-song).
 - **Stock behaviour:** The unit remembers the points of 50 media, and a whole card counts as one medium: 4 cue pads, 10 places of the cue bank and one loop for all songs together. The card is recognised by its number of tracks and total playing time, and the points refer to track numbers. **After a song has been added or removed, the points are no longer found.**
 - **Proposal:** Store points and BPM for each song on the card.
 - **Notes:**
@@ -101,7 +107,7 @@ Value: high, medium, low. Effort: S, M, L. Both are estimates.
   - Give the format a version number, so that it can grow.
   - Write when the user stores a point or the song changes, not continuously.
   - All of this depends on C6.
-- **Open decision:** Today a cue pad can jump to another song. If points are loaded with each song, this is lost, unless it stays available as a setting (C4).
+- **Decided on 26 December 2026:** Cue pads and loop follow the song, the cue bank stays for the whole card. Today a cue pad can jump to another song; this stays available as a setting (C4). See the [backlog](docs/backlog.md#f12-f15-f19-f20-and-f28-decisions-for-11005).
 
 #### A4. More formats
 
@@ -149,18 +155,19 @@ MP3 with variable bit rate has worked since version 1.0: length headers, tags at
 
 #### B4. Pitch bend with keys
 
+- **Done in 1.1.005, only simulated:** [how it works](docs/modifying.md#settings-and-pitch-bend).
 - **Stock behaviour:** Pitch bend only by touching the platter.
 - **Proposal:** Two keys that raise or lower the speed a little while they are held.
 - **Notes:**
   - It adds something the platter cannot do. Once the platter runs steadily, SC ignores deviations between about -11 and +7 % in the ±16 % range and plays at exactly the set tempo **[run]**. Small corrections by hand have no lasting effect.
   - The bend can be added to the set tempo inside SC. Up to a few percent it stays within this window, so the platter does not interfere.
-  - Which keys are free is not known yet.
+  - Decided on 26 December 2026: TYPE - and +. On the main screen they do nothing unless an effect is on **[run]**. The same is true of TRIM - and + unless a loop is set.
 
 #### B5. Pitch lock off while scratching
 
 - **Stock behaviour:** With PITCH LOCK on, the pitch stays the same while scratching, and the normal scratch sound is lost.
 - **Proposal:** Switch pitch lock off while the platter is away from its normal speed, and on again when it is back.
-- **Done in 1.1.004.** A plain change turned out to be a loud click, so the sound pauses for 12 ms first; see [how it works](docs/modifying.md#pitch-lock-while-scratching).
+- **Done in 1.1.004, and works on the turntable.** A plain change turned out to be a loud click, so the sound pauses for 12 ms first; see [how it works](docs/modifying.md#pitch-lock-while-scratching).
 - **Notes:**
   - Pitch lock is a single word that SC sends to its DSP, and SC already knows when the platter leaves the window around normal speed. No DSP code has to be changed.
   - Pitch lock always starts its pieces at the current play position, so there is no delay between the two ways of playing that would have to be compensated.
@@ -176,11 +183,12 @@ MP3 with variable bit rate has worked since version 1.0: length headers, tags at
 
 #### C2. Playlists and play history
 
-- **Playlists:** Read M3U and M3U8 files in the browser. Folders in the browser (backlog F8) come first; a playlist can then be shown in the same way.
+- **Playlists:** Read M3U and M3U8 files in the browser. A playlist can be shown in the same way as the folders since 1.1.004.
 - **History:** Add every song that was played for a minimum time to a file on the card. No clock was found in the unit, so sessions are numbered. Depends on C6.
 
 #### C4. Memory for new settings
 
+- **Done in 1.1.005, only simulated:** [how it works](docs/modifying.md#settings-and-pitch-bend).
 - **Proposal:** Keep new settings (cue behaviour, pitch bend, slip and so on) in the unused 32-bit word of the settings memory, and offer them in a menu.
 - **Notes:**
   - It needs no writing to the card, and the settings survive going back to the original firmware, which keeps the word as it is.
@@ -197,6 +205,7 @@ MP3 with variable bit rate has worked since version 1.0: length headers, tags at
 
 #### C6. Safe writing to the music card
 
+- **Done in 1.1.005, only simulated:** [how it works](docs/modifying.md#storing-on-the-card).
 - **Why:** A2, the play history, a log for E1 and saving in E2 all need it. The new card driver contains no write command, on purpose, and the original file code only knows cards up to 2 GB.
 - **Proposal:** Write only inside one file of fixed size that already exists on the card.
   - Creating it is a separate step, on a PC or once in the unit.
@@ -204,12 +213,13 @@ MP3 with variable bit rate has worked since version 1.0: length headers, tags at
   - Every record exists twice, with a number and a checksum. If the power fails while writing, the older copy is still valid.
 - **Risks:** An error in the driver can damage the card, so it needs the same tests as the read path, and its first trials on the turntable should use a card with copies. While a song plays, writing and reading share the card.
 - **Difference to backlog F6:** That is saving sample pads and panel data as ordinary files on large cards, which needs a file system with full write support.
-- **Decided on 25 December 2026:** The firmware may write to the music card, in a folder `SLDZ1200`. Still open: how the folder and its files get onto the card, from a PC or made by the unit. The first is safer, because the firmware then never changes the file system.
+- **Decided on 25 December 2026:** The firmware may write to the music card, in a folder `SLDZ1200`. Decided on 26 December 2026: the unit creates the folder and its files itself, after a question when the card is inserted. Copying them from a PC would have been safer, because the firmware would then never change the file system.
 
 ### Group D: Larger projects
 
 #### D1. Better sound with pitch lock
 
+- **Done in 1.1.005, only simulated:** [how it works](docs/modifying.md#new-pitch-lock).
 - **Stock behaviour:** The DSP plays pieces of 50 to 200 ms and cross-fades between them over 23 ms. It joins them where the two waveforms cross, without comparing them any further. Panasonic says itself that the result sounds unnatural to some degree. An owner also reports delay and distortion within the ±8 % range, which should be tried on the unit.
 - **Proposal:** SC's ARM processor looks ahead in the audio, chooses places where the waveform repeats itself, and puts every kick drum at its exact place. This needs 34 words of changed DSP code, which this project has not done yet, and enough free time on the ARM processor. Methods, results and open questions: [Better pitch lock](docs/pitch-lock.md).
 - **Tried in the simulation and dropped:** another length of the cross-fade does not help the kick drums. Pieces twice as long halve the damage, but the kicks then land within 16 to 18 ms instead of 7 to 10.
@@ -278,7 +288,7 @@ A3, C3 and D3 are dropped completely, and their IDs are not used again. Of the o
 
 1. **Tests that need no new code:** T4 and T9 in the backlog.
 2. **Small and independent:** B5, B4, C5, C4, C1, E1.
-3. **With numbers from the turntable:** A1; also B3 and folders in the browser (F8).
+3. **With numbers from the turntable:** A1; also B3.
 4. **Card writing:** C6, then A2.
 5. **Larger work:** B2, B1, E2 stage 1, WAV.
 6. **Perhaps:** the rest.
@@ -293,10 +303,8 @@ The priorities that count now are those in the [backlog](docs/backlog.md#feature
 |---|---|
 | How fast is the decoder on the real unit? | T4, then E1 |
 | How fast does the new driver read from the card? | E1 |
-| Which keys or combinations are free for pitch bend, slip and loops? | analysis of the main screen's key handling |
+| Which keys or combinations are free for slip and loops? (pitch bend: TYPE - and +) | analysis of the main screen's key handling |
 | Does a WAV file from a PC load as a pad? | T11 |
-| How do the folder `SLDZ1200` and its files get onto the card? (C6) | decision of the user |
-| What should the cue pads do when the song changes? (A2) | decision of the user |
 
 ### Answered since revision 2
 
@@ -305,6 +313,8 @@ The priorities that count now are those in the [backlog](docs/backlog.md#feature
 | Size and division of the memory | SC 16 MB, about 95 % audio buffers; MD 8 MB, about 1.5 MB free |
 | Can the firmware write to the card? | Not to large cards; see C6 |
 | May the firmware write to the music card? (C6) | Yes, in a folder `SLDZ1200` |
+| How do the folder `SLDZ1200` and its files get onto the card? (C6) | The unit creates them, after a question |
+| What should the cue pads do when the song changes? (A2) | They follow the song; the cue bank stays for the whole card |
 | Display | 1 bit per dot; the whole picture of 2,048 bytes is sent every time. The time this takes is not known |
 | Is the panel processor's program replaced? | No, but SC sends it a patch at every start |
 | Update path and recovery | the original boot loader; can be repeated after a failure. See [firmware update](docs/firmware-update.md#recovery) |

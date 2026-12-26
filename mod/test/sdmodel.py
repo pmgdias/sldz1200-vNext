@@ -13,6 +13,9 @@ class Card:
         self.kind, self.sectors, self.disk, self.ready_after, self.one_bit, self.bad, self.ident = kind, sectors, disk, ready_after, one_bit, bad, ident
         self.reads = []
         self.writes = self.starts = 0
+        self.written = []                       # sectors in the order in which they were written
+        self.power_left = None                  # so many sectors can still be written, then the power fails
+        self.locked = False                     # the switch on the card
         self.reset()
 
     def reset(self):
@@ -56,7 +59,7 @@ class Host:
             return 0x480
         if self.unit.t < self.open_until:
             return 0x480
-        return 0x4A0 if self.card else 0                      # card present, DAT3 high, not write-protected
+        return (0x420 if self.card.locked else 0x4A0) if self.card else 0                      # card present, DAT3 high, not write-protected
 
     def read(self, off):
         u = self.unit
@@ -95,7 +98,11 @@ class Host:
             s = self.sink
             s[2] += (v & 0xFFFF).to_bytes(2, "little")
             if len(s[2]) == 512:
-                self.card.disk[s[0]] = s[2]
+                if self.card.power_left != 0:
+                    self.card.disk[s[0]] = s[2]
+                    self.card.written.append(s[0])
+                    if self.card.power_left:
+                        self.card.power_left -= 1
                 s[0], s[1], s[2] = s[0] + 1, s[1] - 1, b""
                 if s[1]:
                     self.r[0x3C] |= TX_READY
