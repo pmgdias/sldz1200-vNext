@@ -456,6 +456,8 @@ class CPU:
             acc(f"s.{sr}-s.shl({rs},{shn})")
         elif F == "ADD {X},{sf},{a}":
             acc(f"s.{d}+((s16(rd(x)) if s.SXM else rd(x))<<{sf})")
+        elif F == "SUB {X},{sf},{a}":
+            acc(f"s.{d}-((s16(rd(x)) if s.SXM else rd(x))<<{sf})")
         elif F == "SUBC {S},{a}":
             A(f"v=s.{d}-({rs}<<15)")
             A(f"s.{d}=s40((v<<1)+1) if v>=0 else s40(s.{d}<<1)")
@@ -508,6 +510,12 @@ class CPU:
         elif F == "MAS {X},{Y},{s},{d}":
             A("v=rd(x); u=rd(y); D[14]=v")
             acc(f"s.{sr}-((s16(v)*s16(u))<<s.FRCT)")
+        elif F == "MASR {X},{Y},{s},{d}":
+            A("v=rd(x); u=rd(y); D[14]=v")
+            acc(f"s.{sr}-((s16(v)*s16(u))<<s.FRCT)+0x8000")
+            A(f"s.{d}&=~0xFFFF")
+        elif F == "DELAY {S}":
+            A("wr(a+1&0xFFFF,rd(a))")
         elif F == "SQURA {S},{a}":
             A("v=D[14]=rd(a)")
             acc(f"s.{d}+((s16(v)*s16(v))<<s.FRCT)")
@@ -516,6 +524,28 @@ class CPU:
             A("t=((s16(s.A>>16&0xFFFF)*s16(D[14]))<<s.FRCT)+s.B+0x8000")
             A("s.A=s.fin(t&~0xFFFF,0)")
             A("s.B=s40((s16(v) if s.SXM else v)<<16)")
+        elif F.startswith("ST {s},{Y} || ") or F.startswith("LD {X},{a} || "):
+            # two operations at a time: both use the values from before
+            part, store = F.split("|| ")[1].split()[0], F.startswith("ST")
+            A("v=s16(D[x]) if s.SXM else D[x]")
+            A("p=(s16(D[14])*s16(D[%s]))<<s.FRCT" % ("x" if store else "y"))
+            if store:
+                A(f"t=s.store(s.sh(s.{sr},s.ASM))>>16&0xFFFF")
+            to, k = (d, di) if store else (oth, 1 - di)
+            if F.endswith("{X},T"):
+                A("D[14]=v&0xFFFF")
+            elif part == "LD":
+                A(f"s.{d}=v<<16")
+            elif part == "ADD":
+                A(f"s.{d}=s.fin(s.{oth}+(v<<16),{di})")
+            elif part == "SUB":
+                A(f"s.{d}=s.fin((v<<16)-s.{oth},{di})")
+            elif part == "MPY":
+                A(f"s.{d}=s.fin(p,{di})")
+            else:                                                # MAC, MACR, MAS, MASR
+                x = f"s.{to}{'+' if part[:3] == 'MAC' else '-'}p"
+                A(f"s.{to}=s.fin({x},{k})" if part[-1] != "R" else f"s.{to}=s.fin({x}+0x8000,{k})&~0xFFFF")
+            A("D[y]=t" if store else f"s.{d}=v<<16")
         elif F == "MPYA {a}":
             acc("(s16(D[14])*s16(s.A>>16&0xFFFF))<<s.FRCT")
         elif F == "MPYA {S}":

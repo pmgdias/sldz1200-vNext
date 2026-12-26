@@ -27,6 +27,10 @@ The IDs in this document (A1 to E2) are its own. The backlog also has numbers su
 | Version and card messages on the display | none; NO SD AUDIO TRACK | 1.1 | version yes, messages not reported |
 | Song browser, opened with EXECUTE | track skipping only | 1.1.001 | yes, also loading while a song plays |
 | Artist and title from ID3 tags or file names | large track number, title shown once | 1.1.002 | yes, looks right |
+| WAV files, 16 bits and 44.1 kHz | none | 1.1.003 | yes |
+| WAV files with 24 bits and with 48 kHz | none | 1.1.004 | not yet |
+| Folders in the song browser | none | 1.1.004 | not yet |
+| Pitch lock steps aside while scratching | same pitch at every speed | 1.1.004 | not yet |
 
 ### 2.1 Hardware reference
 
@@ -156,6 +160,7 @@ MP3 with variable bit rate has worked since version 1.0: length headers, tags at
 
 - **Stock behaviour:** With PITCH LOCK on, the pitch stays the same while scratching, and the normal scratch sound is lost.
 - **Proposal:** Switch pitch lock off while the platter is away from its normal speed, and on again when it is back.
+- **Done in 1.1.004.** A plain change turned out to be a loud click, so the sound pauses for 12 ms first; see [how it works](docs/modifying.md#pitch-lock-while-scratching).
 - **Notes:**
   - Pitch lock is a single word that SC sends to its DSP, and SC already knows when the platter leaves the window around normal speed. No DSP code has to be changed.
   - Pitch lock always starts its pieces at the current play position, so there is no delay between the two ways of playing that would have to be compensated.

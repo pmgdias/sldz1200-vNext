@@ -16,6 +16,7 @@ import test_events
 import test_files
 import test_measure
 import test_names
+import test_pitchlock
 import test_play
 import test_version
 import test_wav
@@ -26,6 +27,7 @@ STOCK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "fi
 JOBS = [("test_stress.py", str(seed)) for seed in range(1, 5)] + [("test_both.py", p) for p in test_both.PARTS] + [("test_disc.py", "")] + [("test_play.py", p) for p in test_play.PARTS]       # long ones first
 JOBS += [("test_controller.py", p) for p in test_controller.PARTS] + [("test_files.py", p) for p in test_files.PARTS] + [("test_damage.py", first) for first in ("0", "100", "200", "300")]
 JOBS += [("test_browse.py", p) for p in test_browse.PARTS] + [("test_names.py", p) for p in test_names.PARTS]
+JOBS += [("test_pitchlock.py", p) for p in test_pitchlock.PARTS]
 JOBS += [("test_wav.py", p) for p in test_wav.PARTS] + [("test_measure.py", p) for p in test_measure.PARTS]
 JOBS += [("test_events.py", p) for p in test_events.PARTS] + [("test_card.py", p) for p in test_card.PARTS] + [("test_version.py", p) for p in test_version.PARTS]
 JOBS += [("../../analysis/scripts/simulate_update.py", "--card", os.path.join(OUT, folder, "update-card.img"), "--card-mb", "128", "--md", os.path.join(files, "DZ12MD.DAT"),

@@ -43,11 +43,21 @@ def titles(names):
     return u
 
 
+def numbers(groups, part, n):
+    """what MD answers about the folders: 6 = folder n, 7 = folder of song n, 8 = name of folder n"""
+    if part == 7:
+        n = next((i for i, (_, first, count) in enumerate(groups) if first <= n < first + count), len(groups))
+    if n >= len(groups):
+        return bytes(32)
+    name, first, count = groups[n]
+    return (name.encode() if part == 8 else struct.pack("<2s4H", b"F\1", len(groups), n, first, count)).ljust(32, b"\0")
+
+
 class Browser(Screens):
     """switched on, with a card that is ready and has these songs; a song is playing"""
 
-    def __init__(self, names, track=0, playing=1, sc=None, ask=None, medium=1):
-        self.names, self.loads, self.asked = names, [], []
+    def __init__(self, names, track=0, playing=1, sc=None, ask=None, medium=1, groups=()):
+        self.names, self.loads, self.asked, self.groups = names, [], [], groups     # groups = folders: [(name, first song, number of songs)]
         self.reads = {}
         super().__init__(sc or os.path.join(OUT, "DZ12SC.DAT"), self.answer if ask is None else ask)
         self.stubs[self.at["play_req_goto_track"]] = self.goto  # one of the functions that are replaced already
@@ -65,6 +75,8 @@ class Browser(Screens):
         self.loads.append((album, track))
 
     def answer(self, code, a):
+        if code == 0x0A and self.part & 0xFF in (6, 7, 8):
+            return numbers(self.groups, self.part, a & 0xFFF)
         if code == 0x0A:
             self.asked.append(a & 0xFFF)
             return self.names[a & 0xFFF].encode("latin-1")[:32].ljust(32, b"\0")
@@ -203,6 +215,118 @@ def keys():
     return ok
 
 
+TREE = {"": ["Loose One", "Loose Two"], "Alpha": ["A1", "A2", "A3"], "Beta": [], "Beta/CD 1": ["B1", "B2"], "Beta/CD 2": ["B3"], "Empty": [], "Empty/Deeper": [],
+        "Long Name Of A Compilation Vol 12": ["L1", "L2", "L3", "L4"], "Long Name Of A Compilation Vol 12/Extra": ["X1"], "Zulu": ["Z1"]}
+GROUPS = [("NO FOLDER", 0, 2), ("Alpha", 2, 3), ("CD 1 (Beta)", 5, 2), ("CD 2 (Beta)", 7, 1), ("Long Name Of A Compilation Vol 1", 8, 4), ("Extra (Long Name Of A Compilati)", 12, 1), ("Zulu", 13, 1)]
+SONGS = [n for f in TREE.values() for n in f]
+
+
+def tree_card(tree):
+    v = Volume(32, 62325760, 64, card_sectors=62333952, first_cluster=900000)
+    at = {"": v.rootdir}
+    data = mp3(30, 128, seed=1)
+    for path in reversed(tree):                                # the order on the card does not matter
+        for i in range(len(path.split("/")) if path else 0):
+            p = "/".join(path.split("/")[:i + 1])
+            if p not in at:
+                at[p] = v.folder(at[p.rpartition("/")[0]], p.rpartition("/")[2])
+        for n in tree[path]:
+            v.file(at[path], n + ".mp3", data)
+    u = Unit(IMAGE, decoder=FastDecoder())
+    u.boot(Card("sdhc", 62333952, v.finish()))
+    u.select_card()
+    return u
+
+
+def folders():
+    """the list of folders"""
+    sd = 0x1000000
+    u = tree_card(TREE)
+    ok = expect("songs on the card, folder by folder", [u.command(0x0A, sd | i)[:32].rstrip(b"\0").decode() for i in range(u.command(9, sd))], SONGS)
+    ok &= expect("MD: name, first song and number of songs of every folder with songs", [u.command(0x0A, sd | i, 0, part) for part in (6, 8) for i in range(8)],
+                 [numbers(GROUPS, part, i) for part in (6, 8) for i in range(8)])
+    ok &= expect("MD: folder of every song", [u.command(0x0A, sd | i, 0, 7) for i in range(len(SONGS))], [numbers(GROUPS, 7, i) for i in range(len(SONGS))])
+
+    def state(b):
+        raw = bytes(b.uc.mem_read(b.at["lcd_bmp_file"], 2110))
+        return dict(zip(("selected", "count"), struct.unpack_from("<2h", raw, 4)), **dict(zip(("first", "folders", "folder", "here", "choosing"), struct.unpack_from("<4hB", raw, 272 + 46 * 36))))
+
+    def seen(b, *k):
+        x = state(b)
+        return tuple(x[i] for i in k)
+    b = Browser(SONGS, track=6)
+    b.ask = lambda code, a: u.command(code, a, 0, b.part if code == 0x0A else 0)     # MD's real program
+    b.press(EXECUTE)
+    ok &= expect("EXECUTE opens all songs, as before", (b.screen, seen(b, "choosing", "selected", "count", "folders")), (BROWSER, (0, 6, 14, 7)))
+    b.press(PREVIOUS)
+    b.shot("folders")
+    ok &= expect("back: the folders, that of the selected song first", (b.screen, seen(b, "choosing", "selected", "count", "here")), (BROWSER, (1, 3, 8, 3)))
+    b.run(500)
+    ok &= expect("  their names", {k - 0x1000: v for k, v in shown_names(b).items() if k >= 0x1000}, dict(enumerate(["ALL SONGS"] + [n.upper() for n, *_ in GROUPS[:6]])))
+    b.press(NEXT)
+    b.shot("folder")
+    ok &= expect("load opens the folder, with the loaded song selected", (b.screen, seen(b, "choosing", "folder", "first", "count", "selected"), b.loads), (BROWSER, (0, 3, 5, 2, 6), []))
+    b.press(PLUS, PLUS)
+    ok &= expect("  the list ends with the folder", seen(b, "selected"), (6,))
+    b.press(MINUS, MINUS, MINUS)
+    ok &= expect("  and begins with it", seen(b, "selected"), (5,))
+    b.press(NEXT)
+    ok &= expect("  asks before loading", (b.screen, b.loads), (BROWSER, []))
+    b.press(PLUS)
+    ok &= expect("  NO: the same folder again", seen(b, "choosing", "folder", "first", "count", "selected"), (0, 3, 5, 2, 5))
+    b.press(PREVIOUS)
+    ok &= expect("back again: the folder that was open is selected", seen(b, "choosing", "selected"), (1, 3))
+    b.press(MINUS, NEXT)
+    ok &= expect("another folder: its first song is selected", seen(b, "folder", "first", "count", "selected"), (2, 2, 3, 2))
+    b.press(PLUS, NEXT, MINUS)
+    ok &= expect("YES: loads the song by its number on the card", (b.screen, b.loads), (MAIN, [(0, 3)]))
+    b.press(EXECUTE, PREVIOUS)
+    b.press(*[MINUS] * 8)
+    ok &= expect("first line: all songs", seen(b, "choosing", "selected"), (1, 0))
+    b.press(NEXT)
+    ok &= expect("  opens them", seen(b, "choosing", "folder", "first", "count", "selected"), (0, 0, 0, 14, 6))
+    b.press(PREVIOUS)
+    b.press(*[PLUS] * 8)
+    ok &= expect("last folder", seen(b, "selected"), (7,))
+    b.set(5, 8)                                                # the next song begins, in another folder
+    b.run(700)
+    ok &= expect("the mark follows the song, the selection stays", seen(b, "here", "selected"), (5, 7))
+    b.press(PREVIOUS)
+    ok &= expect("back from the folders: main screen", b.screen, MAIN)
+    b.press(EXECUTE, PREVIOUS, EXECUTE)
+    ok &= expect("EXECUTE closes from there, too", b.screen, MAIN)
+    b.press(EXECUTE, PREVIOUS)
+    b.run(16500)
+    ok &= expect("closes after 15 s without a key", b.screen, MAIN)
+    b.press(EXECUTE, PREVIOUS)
+    b.set(0x400B, 0)
+    b.run(300)
+    ok &= expect("card removed: closes", b.screen != BROWSER, True)
+    for a in range(4):
+        c = Browser(SONGS, track=9, groups=GROUPS)
+        c.set(0x0E, a)
+        c.press(EXECUTE, PREVIOUS)
+        c.run(700)
+        c.shot(f"folders-angle{a}")
+        p = c.picture
+        bar = range(64, 75) if a == 2 else range(53, 64)
+        far = max(((x - 63.5) ** 2 + (y - 63.5) ** 2) ** 0.5 for y in range(128) for x in range(128) if p[128 * y + x] and y not in bar)
+        ok &= expect(f"angle {a}: inside the round window", far < 62, True)
+    for what, groups in (("a card with a single folder", [("Set 1", 0, len(SONGS))]), ("an MD program without folders", ())):
+        c = Browser(SONGS, groups=groups)
+        c.press(EXECUTE, PREVIOUS)
+        ok &= expect(f"{what}: back closes, as before", c.screen, MAIN)
+    c = Browser(SONGS, groups=GROUPS)
+    c.press(EXECUTE, PREVIOUS)
+    c.ask = lambda code, a: None
+    c.press(PLUS, NEXT)
+    ok &= expect("MD does not answer any more: the list stays", (c.screen, state(c)["choosing"]), (BROWSER, 1))
+    u = tree_card({f"Folder {i:03d}": [f"Song {i:03d}"] for i in range(999)})
+    ok &= expect("999 folders", [u.command(0x0A, sd | n, 0, part) for n in (0, 500, 998) for part in (6, 7, 8)],
+                 [numbers([(f"Folder {i:03d}", i, 1) for i in range(999)], part, n) for n in (0, 500, 998) for part in (6, 7, 8)])
+    return ok
+
+
 def loading():
     ok = True
     b = Browser(NAMES, track=5)
@@ -278,7 +402,7 @@ def others():
 def surroundings():
     """the original program around it"""
     ok = True
-    a, b = Browser(NAMES, track=5), Browser(NAMES, track=5)
+    a, b = Browser(NAMES, track=5), Browser(NAMES, track=5, groups=[("Alpha", 0, 4), ("Beta", 4, 3), ("Gamma", 7, 2)])
     old = Browser(NAMES, track=5, sc=os.path.join(STOCK, "DZ12SC.DAT"))
     def rest(p):                                               # what the main screen with artist and title (test_names.py) leaves as it was
         return p[:128 * 19] + p[128 * 44:128 * 105]
@@ -315,7 +439,7 @@ def surroundings():
         b.set(0x0E, angle)
         b.press(EXECUTE, MINUS, MINUS, MINUS, MINUS, MINUS, MINUS, PLUS, NEXT, PLUS)
         b.run(3000)
-        b.press(PLUS, PLUS, PLUS, PLUS, PLUS, PLUS, PLUS, PLUS, PLUS, EXECUTE)
+        b.press(PLUS, PLUS, PLUS, PLUS, PLUS, PLUS, PLUS, PLUS, PLUS, PREVIOUS, PLUS, NEXT, PLUS, PREVIOUS, MINUS, NEXT, EXECUTE)
     ok &= expect("writes outside its own memory, the picture and the stack", wrong, set())
     print(f"         {0x17C0000 - b.lowest} bytes of the stack used")
     ok &= expect("less than 2 KB of the stack used (8 KB are there)", b.lowest > 0x17C0000 - 2048, True)
@@ -388,7 +512,7 @@ def playing():
     return ok & expect("no track error", s.prop.get(0x5E, 0) in (0, None), True)
 
 
-PARTS = dict(names=names, keys=keys, loading=loading, others=others, surroundings=surroundings, playing=playing)
+PARTS = dict(names=names, keys=keys, folders=folders, loading=loading, others=others, surroundings=surroundings, playing=playing)
 
 if __name__ == "__main__":
     args = sys.argv[1:]

@@ -8,7 +8,7 @@ How to change the v2.3 firmware, shown with three changes that already exist as 
 
 The display shows [which firmware is running](#which-firmware-is-running) when the unit is switched on.
 
-> **Status: all versions from 1.0 to 1.1.003, the one described here, have been running on a real turntable** (December 2026). In 1.1.003 the [measurement page](#measurement-page) has given its first figures there; [WAV files](#wav-files) and songs of 320 kbps at +16 % play cleanly; the [song browser](#song-browser) and [artist and title](#artist-and-title) are readable, and [beats per minute](#beats-per-minute) from the tag appear. What was seen, and which points are still open, is listed under [What is known from the real unit](#what-is-known-from-the-real-unit).
+> **Status: this page describes version 1.1.004, which has only been simulated. All versions from 1.0 to 1.1.003 have been running on a real turntable** (December 2026). In 1.1.003 the [measurement page](#measurement-page) has given its first figures there; [WAV files](#wav-files) and songs of 320 kbps at +16 % play cleanly; the [song browser](#song-browser) and [artist and title](#artist-and-title) are readable, and [beats per minute](#beats-per-minute) from the tag appear. What was seen, and which points are still open, is listed under [What is known from the real unit](#what-is-known-from-the-real-unit).
 > Everything else has only been simulated. The simulation runs the unit's real programs, not a rewrite of them. Read [Going back to the original firmware](rollback.md) before installing anything.
 
 **[run]** marks results from the simulation.
@@ -32,14 +32,15 @@ This is possible because
 | Card formats | SD-Audio only | SD-Audio as before, or plain MP3 files |
 | Card size | up to 1 GB for SD-Audio (2 GB fails because of an error), 2 GB for the unit's own files | 2 GB, 32 GB and 128 GB cards tested |
 | File systems | FAT12, FAT16 | also FAT32 |
-| WAV files from the card | | 16 bits, 44.1 kHz |
+| WAV files from the card | | 16 or 24 bits, 44.1 or 48 kHz |
+| Scratching with pitch lock | same pitch at every speed | sounds like a record |
 | Track names on the display | from SD-Audio | file names |
 | A card that cannot be played | NO SD AUDIO TRACK | says why, see [below](#what-the-display-says-about-a-card) |
 | Start-up screen | DZ1200 | DZ1200 and the version |
 | Discs up to 192 kbps, sample pads, panel data | | unchanged |
 | SD-Audio | | goes to the original code, which is not changed. Playing it was not simulated, because its copy protection was left out |
 
-All of this happens in `DZ12MD.DAT`. SC asks for the number of tracks, their lengths and titles, and then for audio, and does not care what kind of file is behind them. `DZ12SC.DAT` is changed only for the version on the start-up screen, the song browser with the measurement page, and artist, title and beats per minute on the main screen.
+All of this happens in `DZ12MD.DAT`. SC asks for the number of tracks, their lengths and titles, and then for audio, and does not care what kind of file is behind them. `DZ12SC.DAT` is changed only for the version on the start-up screen, the song browser with the measurement page, artist, title and beats per minute on the main screen, and pitch lock while scratching.
 
 ### Which firmware is running
 
@@ -66,7 +67,7 @@ From version 1.1.001 on, EXECUTE on the main screen opens a list of all songs on
 |---|---|---|
 | EXECUTE | closes the browser | same |
 | - and + below the display | up and down; hold to scroll, after ten steps ten songs at a time | YES and NO |
-| previous track | closes the browser | - |
+| previous track | to the folders; closes the browser if there are none | - |
 | next track | loads the selected song | - |
 
 * The selected song is in the middle. `>` marks the one that is loaded, and the time on top is what remains of it.
@@ -74,6 +75,9 @@ From version 1.1.001 on, EXECUTE on the main screen opens a list of all songs on
 * It closes by itself after 15 seconds without a key, and when the card is removed or CD is selected. All other keys work as usual.
 * It works for a card only. With a disc, EXECUTE does nothing, as before.
 * Names are shown in capitals and with their first 32 characters.
+* **Folders**, from version 1.1.004 on: if there are songs in more than one folder, "previous track" leads from the songs to a list of the folders, and "next track" opens the selected one. The first line, ALL SONGS, is the complete list, and `>` marks the folder of the loaded song.
+  * A folder that lies in another one is shown with it: `CD 1 (ALBUM)`. Songs outside of all folders are under NO FOLDER. Folders without songs are not shown.
+  * The folder only limits what the list shows. After the last song of a folder, the next one on the card plays, as before.
 * The key legend follows DISPLAY ANGLE. The keys keep their function in every position.
 
 ### Artist and title
@@ -92,11 +96,13 @@ From version 1.1.002 on, the main screen shows artist and title of the song when
 
 From version 1.1.003 on, the card can also contain WAV files. **[run]**
 
-* They have to be uncompressed, with **16 bits and 44.1 kHz**, stereo or mono. Files with 24 bits, 48 kHz or floating point stay in the list and are skipped, like MPEG-2 files.
+* They have to be uncompressed, with **16 or 24 bits and 44.1 or 48 kHz**, stereo or mono; before 1.1.004 only 16 bits and 44.1 kHz. Files with other sampling rates, 32 bits or floating point stay in the list and are skipped, like MPEG-2 files.
+* SC plays 16 bits and 44.1 kHz. Of 24 bits the lowest 8 are left out. 48 kHz is converted: flat up to 15 kHz, 1.4 dB less at 18 kHz, false tones at least 58 dB below the music. The way in which the original converts MP3 files with 48 kHz leaves them only 22 dB below at 10 kHz. **[run]**
 * They are in the same list as the MP3 files, sorted by name, and can be used in the same way: cue points, search, tempo up to ±16 %.
 * Artist, title and beats per minute come from an ID3 tag in the file (a part named `id3 `), if there is one. Otherwise the file name counts. The older `LIST` information is not read.
-* A WAV file needs 176 KB per second from the card, 205 KB at +16 %; an MP3 file of 320 kbps needs 40. The first card that was measured in a real unit gave [1028 KB](#what-is-known-from-the-real-unit); the [measurement page](#measurement-page) shows it for others. A WAV file was delivered there at 5.8 to 6 times real time and sounded clean.
+* A WAV file needs 176 KB per second from the card, 205 KB at +16 %, and with 24 bits and 48 kHz 288 and 334; an MP3 file of 320 kbps needs 40. The first card that was measured in a real unit gave [1028 KB](#what-is-known-from-the-real-unit); the [measurement page](#measurement-page) shows it for others. A WAV file was delivered there at 5.8 to 6 times real time and sounded clean. With 24 bits and 48 kHz, 1.4 times is expected (calculated), so the measurement page is worth a look there.
 * **If there were WAV files on a card before, its track numbers and its identity change.** Cue points that were stored for this card are not found any more. Cards without WAV files keep theirs.
+* The same can happen once more with version 1.1.004 if there are files with 24 bits or 48 kHz on the card, because their playing time now counts. The track numbers do not change.
 
 ### Beats per minute
 
@@ -105,6 +111,16 @@ From version 1.1.003 on, the main screen shows the BPM from the ID3 tag (`TBPM`)
 * The original folds what it measures into 76 to 150, so 170 appears as 85. The value from the tag is shown as it is.
 * Whole numbers from 40 to 250 count; 127.95 becomes 128.
 * While the browser or another screen is open, MD is not asked about the next song. Until the main screen is back, the measured value is used.
+
+### Pitch lock and scratching
+
+In the original, PITCH LOCK keeps the pitch at every speed, so scratching does not sound like a record. From version 1.1.004 on, pitch lock steps aside while the platter is moved by hand. **[run]**
+
+* It goes off when the speed of the platter is more than 25 % of normal speed away from the tempo that is set, and comes back when the platter has run steadily for half a second. The lamp stays on.
+* So the platter also sounds like a record while it starts and while it runs down. With INSTANT CHANGE the pitch is right from the beginning, as before.
+* Smaller corrections by hand, the tempo slider and RESET (up to ±16 %) keep the pitch, as before.
+* The sound pauses for about 12 ms when it goes off. A plain change would be a loud click, because pitch lock plays from a place that is up to 40 ms away.
+* With PITCH LOCK off, nothing changes. There is no setting for the old behaviour yet.
 
 ### Measurement page
 
@@ -116,7 +132,7 @@ The simulation cannot tell how fast the decoder and the card are on a real unit.
 |---|---|
 | arrow | closes the page, and ends a test. EXECUTE does the same |
 | D | decoder test: decodes 30 seconds of the current song as fast as possible, without sound. Only in pause |
-| C | card test: 64 reads of 32 KB in order and 64 all over the card. Only in pause. Nothing is written |
+| C | card test: 64 reads of 32 KB in order and 64 all over the card. Only in pause. Nothing is written. From version 1.1.004 on, the first line says how many data lines the card uses: `CARD, 4 LINES` or `CARD, 1 LINE` |
 | R | begins to count again |
 
 | Line | While a song plays |
@@ -132,7 +148,7 @@ In the decoder test, `SPEED` is the speed of the decoder alone. While a song pla
 
 ### Limits of this version
 
-* At most 999 tracks. They appear as one list: folder by folder, alphabetically. The browser does not show folders, and SC has no album selection for cards.
+* At most 999 tracks. They play as one list: folder by folder, alphabetically. SC has no album selection for cards.
 * Only MPEG-1 layer III (32, 44.1 and 48 kHz), like the original. 320 kbps at 32 kHz is refused, because two such frames do not fit into the decoder's memory.
 * SDXC cards are sold with exFAT and have to be formatted as FAT32 first. Windows only offers this for small cards; other tools do it for any size.
 * **Sample pads and panel data cannot be saved to or loaded from SDHC and SDXC cards.** That part of the firmware has its own FAT12/FAT16 code. It works as before with cards up to 2 GB, but not if they are formatted as FAT32. SD FORMAT in the unit formats them correctly.
@@ -235,6 +251,9 @@ the edge as the lowest line of the original main screen.
 | the smallest font of the unit has 6 x 8 dots | an own font with 4 x 7 dots, capitals only |
 | the legend has to stay next to the keys when the display is turned | it is drawn into the overlay layer, which is never turned |
 
+For the folders, MD notes the first song and the number of songs of every folder while it searches the card ([`library.c`](../mod/src/library.c)). The browser asks for them with command 0A and three new values of its third argument, see
+[`commands.c`](../mod/src/commands.c). An older MD program answers with nothing, and then there is no list of folders.
+
 A song is loaded with `play_req_goto_track`, the function behind the track keys. Track numbers do not change, so stored cue points stay valid.
 
 ### Artist and title on the main screen
@@ -256,10 +275,26 @@ The variables lie in the same buffer as those of the song browser, because only 
 
 A WAV file needs no decoder. [`wav.c`](../mod/src/wav.c) copies its samples into the same blocks in which the original sends an audio CD, with the DSP program for CDs. SC sees no difference. For a change between WAV and MP3 the DSP program has to be loaded again, as between CD and MP3.
 
+For 24 bits and 48 kHz there is work to do for the ARM processor: a filter with 12 factors for every sample ([`make_filter.py`](../mod/make_filter.py)). From SDRAM that would take too long, so the inner loops
+([`fast.S`](../mod/src/fast.S)), the factors and the samples of one block lie in internal RAM, in a part that the original only clears at start-up. The simulator reports it if anything else ever uses it. A block of 1/75 s has exactly 640 samples at 48 kHz, so
+every block can be calculated from its place in the file.
+
 For the beats per minute, one address in SC's program is changed: where it asks its beat detector, it now asks `vn_bpm` in [`mainscreen.c`](../mod/sc/mainscreen.c), which knows the value from the tag. The correction by the tempo and the drawing are the original's.
 
 The [measurement page](#measurement-page) consists of [`measure.c`](../mod/src/measure.c) in MD and [`figures.c`](../mod/sc/figures.c) in SC. While a song plays, MD takes the times along the way. The two tests run in task 2 while SC wants nothing, in pieces of at most 0.3 s, so that a request
 is always served first. For the decoder test the frames are marked as "before the beginning of the request": the original then throws their sound away itself, and nothing reaches SC.
+
+### Pitch lock while scratching
+
+The panel processor sends the speed of the platter every 12 ms, and SC's interrupt passes it to `platter_speed_update`. [`platter.c`](../mod/sc/platter.c) comes in between.
+
+| Problem | Solution |
+|---|---|
+| with pitch lock the DSP plays from a second place, so switching over jumps in the music | first the volume of the DSP is set to 0. The original does that itself when the platter changes its direction, and turns it up again with the next message |
+| below half speed the DSP takes up to 90 ms to fade, which would swallow the beginning of a scratch | for the two messages in question the speed is at least half |
+| the player may want silence itself, in a pause or without audio | its own variables decide about volume and highest speed; the new code only reads them |
+
+SC's program and its DSP program were run together for this ([`test_pitchlock.py`](../mod/test/test_pitchlock.py)): the largest jump in the sound is smaller than that of the original's own fading. **[run]**
 
 ### Messages about a card
 
@@ -300,15 +335,17 @@ In `sc_app`:
 | `00925128`, `00927060`, `009270a0`, `009270c0`, `009270d8`, `00927108`, `00927120` | main screen, row of CUE BANK and its number | two rows higher |
 | `00238510` | table of screens, 15 | was empty; the browser |
 | `00907be0` | `play_publish_state`, address of `play_get_bpm` | beats per minute from the tag |
+| `0023c448` (runs at `00003908`) | `uart0_rx_isr`, address of `platter_speed_update` | pitch lock while scratching |
 
 | Memory of MD | Range |
 |---|---|
 | Name of the firmware in flash | from `0016e830`, 44 bytes |
-| New code in flash | from `00170000`, 32 KB used; the limit is `002effff` |
-| New code and variables in SDRAM | `00e00000-00f869fc`; free up to `010fffff` |
+| New code in flash | from `00170000`, 42 KB used; the limit is `002effff` |
+| New code and variables in SDRAM | `00e00000-00f9c1e4`; free up to `010fffff` |
+| Internal RAM, only while a WAV file with 24 bits or 48 kHz plays | `00003400-0000685b`; reserved up to `000073ff` |
 | Semaphore | 7 (unused by the original) |
 
-New code of SC lies in its flash from `002811e0` to `0028439f`; its variables are at `018a2fd0-018a3807`. The version with the bit-rate change only contains neither the browser nor artist and title.
+New code of SC lies in its flash from `002811e0` to `0028498b`; its variables are at `018a2fd0-018a3807`. The version with the bit-rate change only contains neither the browser nor artist and title, and does not change pitch lock.
 
 ## What was tested
 
@@ -323,9 +360,10 @@ New code of SC lies in its flash from `002811e0` to `0028439f`; its variables ar
 | [`test_stress.py`](../mod/test/test_stress.py) | random commands and card changes, with tasks interrupted at arbitrary points: in the end everything works, and an SDHC card never gets to the original start-up |
 | [`test_events.py`](../mod/test/test_events.py) | quick cueing, pulling the card while playing, a loose card contact, cue points in other tracks, changing to CD and back, saving pads while a card is selected, a decoder that does not answer, SD-Audio cards and unreadable small cards going to the original code, but never an SDHC card, not even if cards are exchanged while the unit is busy |
 | [`test_version.py`](../mod/test/test_version.py) | the start-up screen, drawn by SC's original code, shows the text of the MD program; it also tells when the MD file is the original or does not answer; everything else on the way to the main screen is as before |
-| [`test_browse.py`](../mod/test/test_browse.py) | the song browser together with SC's original screens and MD's names: keys, 999 songs, question, pause, auto cue, display angles, card removed, MD silent; it writes only to its own memory; browsing while a song plays leaves no gap, and the chosen song starts with its first block |
+| [`test_browse.py`](../mod/test/test_browse.py) | the song browser together with SC's original screens and MD's names: keys, folders, 999 songs, 999 folders, question, pause, auto cue, display angles, card removed, MD silent; it writes only to its own memory; browsing while a song plays leaves no gap, and the chosen song starts with its first block |
 | [`test_names.py`](../mod/test/test_names.py) | artist and title: tags of all versions and encodings, also damaged ones and with pictures, and file names; SC's original main screen with the new lines: running text, remaining time, quick changes, browser, PLEASE WAIT, card removed or changed, CD, 999 songs, MD silent or older; everything else on the screen is as in the original; reading tags while a song plays leaves no gap |
-| [`test_wav.py`](../mod/test/test_wav.py) | WAV files of all accepted kinds: every sample arrives at SC unchanged, also from a fragmented file; files that cannot be used are refused; changes between WAV and MP3, also in the middle of a request; unreadable sectors, card pulled out; SC's original player plays a card with both kinds without a gap; the identity of a card without WAV files is the same as in 1.1.002 |
+| [`test_wav.py`](../mod/test/test_wav.py) | WAV files of all accepted kinds: every sample arrives at SC as expected, also from a fragmented file; tones and speed with 48 kHz; files that cannot be used are refused; changes between WAV and MP3, also in the middle of a request; unreadable sectors, card pulled out; SC's original player plays a card with both kinds without a gap; the identity of a card without WAV files is the same as in 1.1.002, and with files of 16 bits and 44.1 kHz as in 1.1.003 |
+| [`test_pitchlock.py`](../mod/test/test_pitchlock.py) | scratching with pitch lock, with SC's real DSP program: no click, pitch like a record, return after half a second; corrections by hand, tempo RESET, INSTANT CHANGE, pause, saving pads and pitch lock off give the same values for the DSP as the original |
 | [`test_measure.py`](../mod/test/test_measure.py) | the figures agree with times taken from outside; both tests, also interrupted by requests, with a decoder that hangs and a card that is pulled out; nothing of the decoder test reaches SC; the page at all display angles, with large numbers, with MD silent or older |
 | [`test_both.py`](../mod/test/test_both.py) | SC's original program and the modified MD program together: SC finds the tracks, plays a whole card without a gap and skips a file that cannot be played |
 | [`simulate_update.py`](../analysis/scripts/simulate_update.py), [`rollback_test.py`](../analysis/scripts/rollback_test.py) | the file is accepted by the updater, and the original can be put back |
@@ -360,6 +398,7 @@ original driver.
 | Question | Why the simulation cannot answer it | What happens if it goes badly |
 |---|---|---|
 | Is the SD clock right for every card? | The input clock of the controller is inferred (27 MHz). The new code uses the original's settings. | Read errors; the driver repeats and falls back to one data line. |
+| Is the processor fast enough for WAV files with 24 bits and 48 kHz? | The simulation counts instructions, but does not know how long the memory makes them wait. Calculated: 1.4 times as fast as at normal tempo; +16 % needs 1.16. | Dropouts with such files, first at +16 %. `SPEED` on the measurement page shows it. |
 | Is the decoder fast enough at 320 kbps? | The estimate is 55 % load on average and 63 % at most, but it assumes memory without wait states. Measured with one song of 320 kbps: audio arrives at least 1.34 times as fast as at normal tempo, and +16 % needs 1.16. Playing at +16 % was clean, for a time that was not reported. Other songs can be heavier. | Dropouts at 320 kbps, first with tempo at +16 %. |
 | Does SD-Audio still play? | Its copy protection is not part of the simulation. What was checked is that such cards get to the original code. | Step 3 below shows it, before you depend on the new version. |
 | Do real cards show delays the model does not have? | Models are polite. | Short waits; SC has several seconds of audio in reserve. |

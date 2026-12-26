@@ -32,6 +32,10 @@ Order and procedure: [Trying it on the turntable, in small steps](modifying.md#t
 | T12 | 1 | open | [WAV files](modifying.md#wav-files) of 1.1.003: 16 bits and 44.1 kHz, also at +16 %, with cue points and in turns with MP3 files | clean sound, both channels in the right place, no dropouts; `BUF` stays well above 0 on the measurement page. First report: clean sound, both channels right, `BUF 9.6 MIN 8.4`, `SPEED 6.0 MIN 5.78`. Still missing: +16 %, cue points and changes to MP3 |
 | T13 | 2 | open | [BPM from the tag](modifying.md#beats-per-minute) in 1.1.003: a song with a value in its tag, also with changed tempo, and one without. Confirmed: the value appears. Missing: changed tempo, a song without a value | the value of the tag appears at once and follows the tempo; without one the unit measures as before |
 | T14 | 1 | open | [Measurement page](modifying.md#measurement-page) of 1.1.003: decoder test with a song of 320 kbps, card test, and the lines while such a song plays at +16 %. A first decoder test gave [13.5 ms, 20 at most, card 1028 KB/s](modifying.md#what-is-known-from-the-real-unit), the card test 1066 KB/s in order and 1064 scattered. Ten minutes of 320 kbps: `SPEED 1.36 MIN 1.34`, `BUF 8.6 MIN 8.4`, no errors. Missing: the tempo that was set, and the same for 128, 192 and 256 kbps | the numbers are written down; `SPEED` stays above 1.16 |
+| T15 | 1 | open | [Folders in the song browser](modifying.md#song-browser) of 1.1.004: from the songs to the folders with the left key, open one, load a song from it, back again, ALL SONGS | names are readable; the right songs are in every folder; the chosen song starts; no dropouts |
+| T16 | 1 | open | [Pitch lock and scratching](modifying.md#pitch-lock-and-scratching) of 1.1.004: PITCH LOCK on, tempo about +6 %, scratch, let go; then only nudge the platter | scratching sounds like a record; no click when it begins or ends; the pitch is right again about half a second after letting go; it stays the same when nudging |
+| T17 | 1 | open | [WAV files](modifying.md#wav-files) with 24 bits and with 48 kHz in 1.1.004, most of all both together at +16 %, with the measurement page open | clean sound, right pitch and length, no dropouts; `SPEED` stays above 1.16 |
+| T18 | 2 | open | Card test of the [measurement page](modifying.md#measurement-page) in 1.1.004: what the first line says about the data lines | `CARD, 4 LINES` or `CARD, 1 LINE` is written down; decides about F33 |
 
 ## Features
 
@@ -42,11 +46,11 @@ Order and procedure: [Trying it on the turntable, in small steps](modifying.md#t
 | F3 | 2 | open | More than 999 tracks, folders as albums | medium |
 | F4 | 1 | open | exFAT, so that SDXC cards work as sold. More than switching on the option of FatFs: the new code opens files and folders by their first cluster and follows the FAT, but exFAT has no entries there for files in one piece, and its folder entries look different ([`disk.c`](../mod/src/disk.c), [`library.c`](../mod/src/library.c)). The tests need exFAT card images. Check the patent terms before distributing it | medium |
 | F5 | 3 | open | SD-Audio on 2 GB cards | one instruction |
-| F8 | 1 | open | Folders in the song browser. MD can answer command 08 for the card with name, first track and number of songs of a folder; track numbers, and with them the stored cue points, stay the same | medium |
+| F8 | 1 | simulated | Folders in the song browser. Track numbers, and with them the stored cue points, stay the same. To be tried: T15 | done in 1.1.004 |
 | F9 | 1 | confirmed | Artist and title on the main screen, track number below CUE BANK, see [layout](#f9-artist-and-title-on-the-main-screen). Looks right on the unit; the rest is T9 | done in 1.1.002 |
 | F10 | 3 | open | Titles from ID3 tags in the song browser, too. All tags would have to be read before sorting, or the list would stay in the order of the file names | medium |
 | F6 | 3 | open | Saving sample pads and panel data to large cards. Writes to cards; there is an unfinished [draft](../mod/drafts/README.md) | large |
-| F11 | 1 | open | Pitch lock switches off while scratching and on again at normal speed ([B5](../SL-DZ1200-feature-proposals.md#b5-pitch-lock-off-while-scratching)) | small |
+| F11 | 1 | simulated | Pitch lock switches off while scratching and on again at normal speed. To be tried: T16 ([B5](../SL-DZ1200-feature-proposals.md#b5-pitch-lock-off-while-scratching)) | done in 1.1.004 |
 | F12 | 1 | open | Pitch bend with two keys. Open: which keys ([B4](../SL-DZ1200-feature-proposals.md#b4-pitch-bend-with-keys)) | small |
 | F13 | 3 | open | Check of the update card by the running firmware, before the update is started. Also finds a cut-off file, which could destroy the boot loader ([C5](../SL-DZ1200-feature-proposals.md#c5-safer-updates)) | small to medium |
 | F14 | 3 | open | Checksum of the installed firmware at start-up, for MD and SC ([C5](../SL-DZ1200-feature-proposals.md#c5-safer-updates)) | small |
@@ -66,9 +70,10 @@ Order and procedure: [Trying it on the turntable, in small steps](modifying.md#t
 | F28 | 3 | open | Better sound with pitch lock. First step: other lengths of cross-fade and pieces, without new DSP code ([D1](../SL-DZ1200-feature-proposals.md#d1-better-sound-with-pitch-lock)) | small for the first step, then large |
 | F29 | 3 | open | AAC and M4A files. Files that use PNS cannot be decoded ([A4](../SL-DZ1200-feature-proposals.md#a4-more-formats)) | medium to large |
 | F30 | 3 | open | Key shift. Needs new DSP code; after F28 ([D2](../SL-DZ1200-feature-proposals.md#d2-key-shift)) | large |
-| F31 | 1 | open | WAV files with 24 bits, 44.1 kHz: the lowest 8 bits are left out. Needs 265 KB/s from the card, 307 at +16 %; [1066 were measured](modifying.md#what-is-known-from-the-real-unit). See [WAV files](modifying.md#wav-files) | small |
-| F32 | 1 | open | WAV files with 48 kHz, converted to 44.1 kHz by new code in MD, because SC only takes 44.1. Every block of 1/75 s is exactly 640 samples at 48 kHz and 588 at 44.1, so a jump can begin at any block. For MP3 files the original converts by [linear interpolation](../analysis/notes/dsp_aac.md#9-output). **Open: how much better than that the ARM processor can do it while music plays;** first to be tried in the simulation. Together with F31 also for 24 bits | medium |
+| F31 | 1 | simulated | WAV files with 24 bits: the lowest 8 bits are left out. To be tried: T17. See [WAV files](modifying.md#wav-files) | done in 1.1.004 |
+| F32 | 1 | simulated | WAV files with 48 kHz, converted to 44.1 kHz by new code in MD, also with 24 bits. A filter with 12 factors, much better than the [linear interpolation](../analysis/notes/dsp_aac.md#9-output) of the original for MP3. **Open: the speed on the real unit,** 1.4 times real time is calculated for 24 bits. To be tried: T17 | done in 1.1.004 |
 | F33 | 3 | open | Faster reading from the card. Not needed for playing; the first step, a smaller read after a jump, shortens cueing. Causes and possible changes: [Reading speed of the SD card](card-speed.md) | small for the first steps, then medium |
+| F34 | 1 | open | Track progress: the time box on the main screen becomes the progress bar, with marks for the cue pads and the loop below it, see [layout](#f34-time-box-as-progress-bar). Chosen by the owner on 26 December 2026 for the next release. Changes SC only. **Open: audio CDs, too, or only the card?** | small to medium |
 
 Details: [Possible next steps](modifying.md#possible-next-steps) for F2 to F6 and F10, [feature proposals](../SL-DZ1200-feature-proposals.md) for F11 to F30. The IDs in brackets are those of the proposals and have nothing to do with the numbers of this page. What was dropped is listed [there](../SL-DZ1200-feature-proposals.md#5-dropped-or-already-there), too.
 
@@ -90,6 +95,32 @@ The word TRACK and the large track number disappear. Decided:
 * The original's own running title is switched off for the card. The indicator for card access lies in the corners and does not touch the new lines.
 * From 100 tracks on, the number has no leading zeros: `6/123`.
 
+### F34: time box as progress bar
+
+Chosen from five mockups on 26 December 2026. Rows and columns are counted from 0 at the top left of the 128 x 128 picture; everything not listed stays where it is.
+
+| Rows | Columns | Contents |
+|---|---|---|
+| 44 to 68 | 5 to 122 | the time box. What has been played is dark with bright digits, what is left stays bright with dark digits, so the box drains from left to right. A frame of one dot always stays bright |
+| 45 to 67 | 6 to 121 | the part that is inverted: 116 steps, one every 3.2 s in a song of 6:15. The original scale has 88 |
+| 70 to 71 | same scale | one dot wide for every cue pad, a line from the beginning to the end of the loop |
+| 73 to 77 | same scale | numbers 1 to 4 of the cue pads, 3 x 5 dots, centred below their marks |
+
+The scale from S to E with its triangle (rows 70 to 80) disappears. In the mockup:
+
+* The box also drains from left to right when the remaining time is shown.
+* The digits flash in the last 30 seconds, as in the original.
+* Only cue points and loops in the current song are shown. The original main screen does not show them at all **[run]**.
+
+To watch out for:
+
+* The original draws only the digits that have changed. So the inversion has to be undone before the original draws, and done again before the picture is shown (`vn_main_update` in [`mainscreen.c`](../mod/sc/mainscreen.c)).
+* PLEASE WAIT and NO SD CARD appear in the same rows and must not be inverted.
+* A simple loop, byte by byte, takes up to 26,900 instructions for every picture (prototype in the emulator); the test allows 60,000 for one pass of the main loop. Whole words should need about a quarter (estimated).
+* Two cue points less than about 13 s apart (in a song of 6:15) have no room for two numbers. What is shown then is not decided.
+* An MP3 disc keeps the original display, because the lengths of its songs are not known in advance.
+* Only the turntable can show whether the digit at the edge, half bright and half dark, can be read well.
+
 ## Development tools
 
 | ID | Priority | Status | Task |
@@ -97,7 +128,7 @@ The word TRACK and the large track number disappear. Decided:
 | D1 | 2 | open | Capture the card messages (`NO MP3 FILES ON THIS CARD`, `NO FILE SYSTEM`, `READ ERROR`) as pictures in the emulator |
 | D2 | 3 | open | Capture the menus and a playing track. `scscreen.py` replaces the player and the panel today |
 | D3 | 1 | confirmed | Measurements on the turntable: a page with buffer level, decode time and read errors, a decoder stress test and a card speed test ([E1](../SL-DZ1200-feature-proposals.md#e1-measurement-page-and-decoder-stress-test)). Done in 1.1.003, see [measurement page](modifying.md#measurement-page); page, decoder test and card test work on the unit. The remaining numbers come from T14, and F17 depends on them |
-| D4 | 1 | open | Show on the measurement page whether the card uses one data line or four. Decides which changes of F33 make sense ([why](card-speed.md#open-question-one-data-line-or-four)). Small |
+| D4 | 1 | simulated | Show on the measurement page whether the card uses one data line or four. Decides which changes of F33 make sense ([why](card-speed.md#open-question-one-data-line-or-four)). Done in 1.1.004; to be tried: T18 |
 
 ## Keeping it up to date
 

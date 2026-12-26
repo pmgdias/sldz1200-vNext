@@ -27,3 +27,17 @@ ui_main_remain          = 0x018cc9ba;
 lcd_font_table          = 0x001d0a00;
 main_get_ticks          = 0x0093c50c;
 media_selected          = 0x012eaaa0;
+
+platter_speed_update    = 0x00001e1c;
+platter_follow          = 0x012ea980;
+platter_nominal_speed   = 0x012ea990;
+platter_speed           = 0x012ea994;
+platter_lock_count      = 0x012ea9d0;
+play_speed_max          = 0x012ea998;
+play_speed_min          = 0x012ea99c;
+dsp_program             = 0x018ccb24;
+dsp_mb_pitch_lock       = 0x00040158;
+dsp_mb_speed            = 0x0004015a;
+dsp_mb_deck_gain        = 0x0004015c;
+dsp_mb_deck_gain_now    = 0x0004016e;
+prop_values             = 0x018c514c;

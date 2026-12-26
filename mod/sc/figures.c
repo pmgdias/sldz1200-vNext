@@ -93,7 +93,7 @@ static void draw(void)
             decimals(put(e, " MIN "), p.lowest * 10 / 75, 10);
         window_line(1, t);
     } else
-        window_line(0, card ? "CARD TEST" : "DECODER TEST");
+        window_line(0, !card ? "DECODER TEST" : figure(14) == 1 ? "CARD, 1 LINE" : figure(14) == 4 ? "CARD, 4 LINES" : "CARD TEST");    /* data lines in use */
     if (card)
         speed_line(1, figure(8), figure(9));            /* in order */
 

@@ -61,9 +61,35 @@ static void bpm_text(char *to, u32 bpm)
     to[7] = 0;
 }
 
+/* Answers about the folders, 32 bytes. Numbers: 'F', 1, then number of folders, number of this one, first song, number of songs, low byte first. Zeros = there is none */
+static void folder_answer(u32 part, u32 n, char *to)
+{
+    u32 v[4], i;
+    memset(to, 0, 32);
+    if (part == 7)
+        n = n < vn.tracks ? library_group_of(n) : group_count;
+    if (n >= group_count)
+        return;
+    if (part == 8) {
+        memcpy(to, groups[n].name, 32);
+        return;
+    }
+    v[0] = group_count;
+    v[1] = n;
+    v[2] = groups[n].first;
+    v[3] = groups[n].count;
+    to[0] = 'F';
+    to[1] = 1;
+    for (i = 0; i < 4; i++) {
+        to[2 + 2 * i] = v[i];
+        to[3 + 2 * i] = v[i] >> 8;
+    }
+}
+
 /* Commands 08 and 0A: titles. The original SC always sends 0 as the third argument of 0A. The main screen of the modified SC (../sc/mainscreen.c) asks for
    1, 2 = artist and 3, 4 = title, first and second 32 characters, taken from the tag. Without a tag, and for SD-Audio, it gets what there is.
-   5 = beats per minute from the tag, as the text BPM:128, or nothing. 10 to 13 (hexadecimal) = measurements, see measure.c; bits 8-31 are a position in the song. */
+   5 = beats per minute from the tag, as the text BPM:128, or nothing. The browser (../sc/browser.c) asks for the folders: 6 = numbers of folder n, 7 = numbers of the
+   folder with song n, 8 = name of folder n. 10 to 13 (hexadecimal) = measurements, see measure.c; bits 8-31 are a position in the song. */
 u32 vn_media_cmd_title(const u8 *msg)
 {
     static u8 reply[0x25];
@@ -77,6 +103,14 @@ u32 vn_media_cmd_title(const u8 *msg)
         for (i = 0; i < 5; i++)
             reply[i] = msg[i];
         measure_answer(part, a & 0xFFF, more >> 8, reply + 5);
+        link_send_packet(reply, sizeof reply);
+        return 0;
+    }
+    if (part >= 6 && part <= 8 && vn.active && !vn.message) {
+        folder_answer(part, a & 0xFFF, copy);
+        for (i = 0; i < 5; i++)
+            reply[i] = msg[i];
+        memcpy(reply + 5, copy, 32);
         link_send_packet(reply, sizeof reply);
         return 0;
     }

@@ -2,6 +2,16 @@
 
 Versions of the modified SL-DZ1200 firmware. The number is `VERSION` in `mod/build.py`; from 1.1 on the unit shows it when it is switched on. What has been confirmed on a real turntable is listed in [docs/modifying.md](docs/modifying.md#what-is-known-from-the-real-unit).
 
+## 1.1.004
+
+Only simulated so far. Replace both `.DAT` files.
+
+- **WAV files with 24 bits and with 48 kHz**, stereo or mono, also both together. SC only takes 16 bits and 44.1 kHz, so the lowest 8 of 24 bits are left out, and 48 kHz is converted. See [WAV files](docs/modifying.md#wav-files).
+  - If a card already contains such files, the unit may take it for another card once, and cue points that were stored for it are not found any more. Other cards keep theirs.
+- **Folders in the song browser:** the left key leads from the list of songs to a list of the folders. It only does so if there are songs in more than one folder. EXECUTE still closes the browser. See [Song browser](docs/modifying.md#song-browser).
+- **Scratching with PITCH LOCK on** sounds like a record: pitch lock steps aside while the platter is far from its speed, and comes back when it has run steadily for half a second. See [Pitch lock and scratching](docs/modifying.md#pitch-lock-and-scratching).
+- The card test of the measurement page shows whether the card uses one data line or four.
+
 ## 1.1.003
 
 Runs on a real turntable since 25 December 2026, and the measurement page with both tests works there. WAV files and 320 kbps at +16 % play cleanly, and the BPM from the tag appears. The slower running text has not been reported yet. Replace both `.DAT` files.

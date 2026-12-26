@@ -9,8 +9,10 @@
 struct track tracks[MAX_TRACKS];
 FATFS card_fs;
 
-struct folder { char name[32]; u32 cluster; };
+struct folder { char name[32], parent[32]; u32 cluster; };
 static struct folder folders[MAX_FOLDERS];              /* used as a stack: the next folder to read is the last entry */
+struct group groups[MAX_TRACKS];                        /* folders that contain songs, in the order of the songs */
+u32 group_count;
 static u32 seen[MAX_SEEN];                              /* folders found so far: on a damaged card a folder can contain itself */
 
 static char lower(char c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
@@ -146,20 +148,52 @@ static int is_new(u32 cluster, u32 *count)
     return 1;
 }
 
+/* the name of a folder for the browser. If it lies in another one, that one is added, because names like CD 1 say little: CD 1 (ALBUM) */
+static void add_group(const struct folder *f, u32 first, u32 count)
+{
+    struct group *g = &groups[group_count++];
+    u32 n = 0, i;
+    memset(g, 0, sizeof *g);
+    g->first = first;
+    g->count = count;
+    while (n < 32 && f->name[n])
+        g->name[n] = f->name[n], n++;
+    if (!f->parent[0] || n > 25)                        /* no room for anything useful */
+        return;
+    g->name[n++] = ' ';
+    g->name[n++] = '(';
+    for (i = 0; n < 31 && i < 32 && f->parent[i]; i++)
+        g->name[n++] = f->parent[i];
+    g->name[n] = ')';
+}
+
+/* the folder of a song */
+u32 library_group_of(u32 track)
+{
+    u32 i = 0;
+    while (i + 1 < group_count && groups[i + 1].first <= track)
+        i++;
+    return i;
+}
+
 int library_scan(void)
 {
     static DIR dir;
     static FILINFO f;
+    static struct folder own;                           /* the one that is being read; its place on the stack is used again for the folders in it */
+    static const char top[] = "NO FOLDER";
     u32 n = 0, depth = 1, count = 0, i;
     DWORD cluster;
 
-    folders[0].cluster = 0;                             /* 0 = root folder */
+    group_count = 0;
+    memset(&folders[0], 0, sizeof folders[0]);          /* cluster 0 = root folder */
     is_new(0, &count);
     if (card_fs.fs_type == FS_FAT32)
         is_new(card_fs.dirbase, &count);
     while (depth && n < MAX_TRACKS && card_errors < MAX_ERRORS) {
         u32 first_track = n, first_folder;
-        if (disk_open_folder(&dir, &card_fs, folders[--depth].cluster) != FR_OK)
+        own = folders[--depth];
+        if (disk_open_folder(&dir, &card_fs, own.cluster) != FR_OK)
             continue;
         first_folder = depth;
         while (disk_next(&dir, &f, &cluster) == FR_OK && f.fname[0]) {
@@ -170,6 +204,7 @@ int library_scan(void)
             if (f.fattrib & AM_DIR) {
                 if (depth < MAX_FOLDERS && is_new(cluster, &count)) {
                     copy_name(folders[depth].name, sizeof folders[0].name, f.fname, i);
+                    memcpy(folders[depth].parent, own.name, sizeof own.name);       /* empty for the root folder */
                     folders[depth++].cluster = cluster;
                 }
             } else if (n < MAX_TRACKS && (ends_with(f.fname, i, ".mp3") || ends_with(f.fname, i, ".wav")) && f.fsize >= 1024 && cluster) {
@@ -182,6 +217,11 @@ int library_scan(void)
         }
         sort((char *)tracks, sizeof tracks[0], first_track, n, 0);
         sort((char *)folders, sizeof folders[0], first_folder, depth, 1);       /* last one on the stack comes first */
+        if (n > first_track) {
+            if (!own.name[0])
+                memcpy(own.name, top, sizeof top);
+            add_group(&own, first_track, n - first_track);
+        }
     }
     return n;
 }

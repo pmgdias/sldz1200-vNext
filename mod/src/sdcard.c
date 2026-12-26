@@ -19,6 +19,7 @@ enum { CMD = 0x00, ARG0 = 0x08, ARG1 = 0x0C, STOP = 0x10, BLKCNT = 0x14, RSP = 0
 
 static struct {
     u8 ready, standard, high_capacity, form;            /* form of CMD8 that was answered: 0 none, 1 or 2 */
+    u8 lines;                                           /* data lines in use */
     u32 rca, sectors, id;                               /* id: made from the card's serial number and maker */
 } card;
 static struct { int command, code; } fault;             /* the last command that failed, for the message on the display */
@@ -250,6 +251,7 @@ static int start(int wide)
         return -4;
     if (wide)
         set_bus(1);
+    card.lines = R(OPTION) & 0x8000 ? 1 : 4;
     return read_once(0, first, 1) ? -5 : 0;             /* proves that addressing and data lines work */
 }
 
@@ -338,3 +340,4 @@ int card_ready(void) { return card.ready && command(13, card.rca) == 0 && (answe
 int card_is_high_capacity(void) { return card.high_capacity; }
 int card_is_standard(void) { return card.standard; }
 u32 card_sectors(void) { return card.sectors; }
+int card_lines(void) { return card.ready ? card.lines : 0; }

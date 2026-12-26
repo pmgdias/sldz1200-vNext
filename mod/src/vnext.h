@@ -21,6 +21,7 @@ struct track {
     u16 kbps;                           /* constant bit rate, 0 = variable */
     u8 rate;                            /* sampling rate index: 0 = 44.1, 1 = 48, 2 = 32 kHz */
     u8 wav;                             /* 0 = MP3; WAV file: number of channels, 1 before it has been examined */
+    u8 bytes;                           /* WAV file: 2 or 3 for each sample */
 };
 #define BAD_TRACK 1
 
@@ -46,6 +47,7 @@ int card_ready(void);
 int card_read(u32 sector, void *buf, u32 count);
 int card_is_high_capacity(void);        /* 1 = SDHC or SDXC, as found by the last card_start */
 int card_is_standard(void);             /* 1 = SD card up to 2 GB; both are 0 if the card did not get that far */
+int card_lines(void);                   /* 1 or 4 data lines, 0 = no card */
 u32 card_sectors(void);
 extern u32 card_errors;                 /* reads that failed for good, */
 extern u32 card_retries;                /* and attempts that had to be repeated */
@@ -54,6 +56,10 @@ extern u32 card_retries;                /* and attempts that had to be repeated 
 int library_mount(void);                /* 0 = file system readable, else the error code of FatFs */
 int library_has_sd_audio(void);
 int library_scan(void);                 /* number of MP3 and WAV files */
+struct group { char name[32]; u16 first, count; };      /* a folder with songs: number of its first song, how many there are */
+extern struct group groups[MAX_TRACKS];
+extern u32 group_count;
+u32 library_group_of(u32 track);
 char plain(u32 c);                      /* Unicode to the characters of the display */
 
 /* mp3file.c */

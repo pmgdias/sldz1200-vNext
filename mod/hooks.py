@@ -44,6 +44,7 @@ SC = [
 ]
 
 SC_FULL = [
+    (0x0023C448, 0x00001E1C, "=vn_platter",       "interrupt of the panel processor (runs at 000036f8): pitch lock off while the platter is moved by hand, then platter_speed_update as before"),
     (0x00238500, 0x00924EF0, "=vn_main_screen",   "table of screens, 11: main screen, now with artist and title; EXECUTE opens the browser"),
     (0x00238510, 0x00944708, "=vn_browse_screen", "table of screens, 15: empty and never opened by the original, now the browser"),
     (0x00927AC0, 0x0093621C, "=vn_main_update",   "main screen: called instead of lcd_update"),

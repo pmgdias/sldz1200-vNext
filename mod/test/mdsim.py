@@ -20,6 +20,8 @@ from unicorn.arm_const import (UC_ARM_REG_CPSR, UC_ARM_REG_LR, UC_ARM_REG_PC, UC
                                UC_ARM_REG_R11, UC_ARM_REG_R12, UC_ARM_REG_SP)
 
 STOP = 0x30000000
+RESERVED = 0x3400, 0x7400                                      # FAST in wav.c: internal RAM
+FAST_CPI = 3.6                                                 # clocks per instruction there: one for the instruction, three more for a multiplication, one for every word
 REGS = [UC_ARM_REG_CPSR, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_R6, UC_ARM_REG_R7,
         UC_ARM_REG_R8, UC_ARM_REG_R9, UC_ARM_REG_R10, UC_ARM_REG_R11, UC_ARM_REG_R12, UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC]     # CPSR first: it selects the bank
 R0, SP, LR, PC = 1, 14, 15, 16
@@ -132,9 +134,12 @@ class Unit:
         for a in self.stops:
             uc.hook_add(UC_HOOK_CODE, self._stop, begin=a, end=a)
         self.us = cpi / 54.0 / 4
+        self.us_fast = FAST_CPI / 54.0 / 4
         self.cut = False                                       # the running task has used up its millisecond
         self.switches = 0
         uc.hook_add(UC_HOOK_BLOCK, self._block)
+        self.intruder = None
+        uc.hook_add(UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE, self._reserved, begin=RESERVED[0], end=RESERVED[1] - 1)
 
     def peripheral(self, o, v):
         if o in (0x588, 0x58A):                                # writing sets output pins; reading gives the state of the pins, which are all high here
@@ -149,9 +154,16 @@ class Unit:
         self.per[o] = v
 
     def _block(self, uc, a, n, _):
-        self.t += n * self.us
+        self.t += n * (self.us_fast if RESERVED[0] <= a < RESERVED[1] else self.us)
         if self.t >= self.next_ms and not self.in_irq and not self.cut:
             self.cut = True
+            uc.emu_stop()
+
+    def _reserved(self, uc, kind, a, n, v, _):
+        """internal RAM that the new code uses for WAV files, because the original only clears it at start-up: nobody else may touch it"""
+        pc = uc.reg_read(UC_ARM_REG_PC)
+        if not (0xE00000 <= pc < 0x1000000 or RESERVED[0] <= pc < RESERVED[1]):
+            self.intruder = pc, a
             uc.emu_stop()
 
     def _stop(self, uc, a, n, _):
@@ -197,6 +209,8 @@ class Unit:
                 uc.emu_start(task.regs[PC], STOP, timeout=self.guard)
             except UcError as e:
                 raise RuntimeError(f"task {task.name}: {e} at {uc.reg_read(UC_ARM_REG_PC):08x}, lr {uc.reg_read(UC_ARM_REG_LR):08x}") from None
+            if self.intruder:
+                raise RuntimeError("task %s: %08x uses internal RAM at %08x, which the new code takes for its own" % (task.name, *self.intruder))
             task.regs = [uc.reg_read(r) for r in REGS]
             pc = task.regs[PC]
             task.low = min(task.low, task.regs[SP])

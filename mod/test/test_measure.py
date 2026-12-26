@@ -16,12 +16,12 @@ from test_events import FastDecoder, busy
 from test_wav import get, noise, unit, wav
 
 PLAYING, DECODER, DECODER_DONE, NO_MP3, CARD, CARD_DONE, FAILED = range(7)
-NAMES = "mark state percent kbps rate wav speed lowest decode decode_max a a_max b b_max errors retries"
+NAMES = "mark state percent kbps rate wav speed lowest decode decode_max a a_max b b_max errors retries lines"
 
 
 def figures(u, code=0x10, track=0, place=0):
     r = u.command(0x0A, SD | track, 0, code | place << 8)
-    return dict(zip(NAMES.split(), struct.unpack("<BBHHBB10H", r[:28])))
+    return dict(zip(NAMES.split(), struct.unpack("<BBHHBB11H", r[:30])))
 
 
 def wait(u, state, ms=60000):
@@ -186,6 +186,7 @@ def card():
     f, slowest = wait(u, CARD)
     print(f"         {f}")
     ok = expect("finished, without errors, nothing written", (f["state"], f["percent"], f["errors"], f["retries"], c.writes), (CARD_DONE, 100, 0, 0, 0))
+    ok &= expect("four data lines", f["lines"], 4)
     big = [s for s, n in c.reads if n == 64]
     ok &= expect("64 reads of 32 KB in order, 64 all over the card", (len(big), [b - a for a, b in zip(big, big[1:64])] == [64] * 63, max(big) > 40000000, min(big[64:]) < 10000000), (128, True, True, True))
     want = 32000 / (0.3 + 64 * 1044 / 13.5e3)                  # the model: 0.3 ms until the card answers, four data lines at 13.5 MHz; the program needs time, too
@@ -198,6 +199,10 @@ def card():
     figures(u, 0x13)
     f, _ = wait(u, CARD)
     ok &= expect("one bad sector: counted, the test goes on", (f["state"], f["errors"], f["retries"]), (CARD_DONE, 1, 3))
+    u, _ = unit([("1.mp3", mp3(500, 320))], one_bit=True)
+    figures(u, 0x13)
+    f, _ = wait(u, CARD)
+    ok &= expect("a card with only one working line", (f["state"], f["lines"]), (CARD_DONE, 1))
     u, _ = unit([("1.mp3", mp3(500, 320))], bad=set(range(first + 700, first + 4096)))
     figures(u, 0x13)
     f, _ = wait(u, CARD)
@@ -221,7 +226,7 @@ class Page(Browser):
     """SC's screens with an MD that gives fixed figures"""
 
     def __init__(self, songs=6, **k):
-        self.codes, self.values = [], dict(state=PLAYING, percent=0, kbps=320, rate=0, wav=0, speed=146, lowest=131, decode=142, decode_max=17, a=812, a_max=45, b=0, b_max=0, errors=0, retries=0)
+        self.codes, self.values = [], dict(state=PLAYING, percent=0, kbps=320, rate=0, wav=0, speed=146, lowest=131, decode=142, decode_max=17, a=812, a_max=45, b=0, b_max=0, errors=0, retries=0, lines=4)
         super().__init__([f"Song {i}" for i in range(songs)], **k)
         self.level(720)
 
@@ -234,7 +239,7 @@ class Page(Browser):
                 self.values["state"] = DECODER if self.part & 0xFF == 0x12 else CARD
             elif self.part & 0xFF == 0x11:
                 self.values["state"] = PLAYING
-            return struct.pack("<BBHHBB10H", 77, *(self.values[k] for k in NAMES.split()[1:])).ljust(32, b"\0")
+            return struct.pack("<BBHHBB11H", 77, *(self.values[k] for k in NAMES.split()[1:])).ljust(32, b"\0")
         return super().answer(code, a)
 
     def open(self):
@@ -336,7 +341,11 @@ def page():
     b.press(PLUS)
     b.run(700)
     b.shot("card")
-    ok &= expect("card test", b.lines, ["CARD TEST", "6123 MAX 8 MS", "KB/S IN ORDER", "5011 MAX 120 MS", "KB/S SCATTERED", "ERRORS 2 RETRY 14", "RUNNING 45%"])
+    ok &= expect("card test", b.lines, ["CARD, 4 LINES", "6123 MAX 8 MS", "KB/S IN ORDER", "5011 MAX 120 MS", "KB/S SCATTERED", "ERRORS 2 RETRY 14", "RUNNING 45%"])
+    for lines, text in ((1, "CARD, 1 LINE"), (0, "CARD TEST")):      # 0: an MD program from before 1.1.004
+        b.values.update(lines=lines)
+        b.run(700)
+        ok &= expect("  data lines", b.lines[0], text)
     b.codes.clear()
     b.press(PREVIOUS)
     ok &= expect("closes, and ends the test", (b.screen, b.codes[-1][0]), (MAIN, 0x11))
@@ -379,7 +388,7 @@ def others():
         b.set(0, 0)
         b.press(PLUS)
         b.run(700)
-        ok &= expect("  card test", b.lines, ["CARD TEST", "8888 MAX 100 MS", "KB/S IN ORDER", "8888 MAX 100 MS", "KB/S SCATTERED", "ERRORS 12 RETRY 345", "RUNNING 0%"])
+        ok &= expect("  card test", b.lines, ["CARD, 4 LINES", "8888 MAX 100 MS", "KB/S IN ORDER", "8888 MAX 100 MS", "KB/S SCATTERED", "ERRORS 12 RETRY 345", "RUNNING 0%"])
         b.press(NEXT)
     b.set(0x0E, 0)
     b.press(ANGLE)
@@ -443,7 +452,7 @@ def together():
         if b.lines[6] == "DONE":
             break
     print("         " + " / ".join(b.lines))
-    return ok & expect("card test on the page", (b.lines[0], int(b.lines[1].split()[0].replace("O", "0")) > 1000, b.lines[5]), ("CARD TEST", True, "ERRORS 0 RETRY 0"))
+    return ok & expect("card test on the page", (b.lines[0], int(b.lines[1].split()[0].replace("O", "0")) > 1000, b.lines[5]), ("CARD, 4 LINES", True, "ERRORS 0 RETRY 0"))
 
 
 PARTS = dict(playing=playing, decoder=decoder, interrupted=interrupted, songs=songs, stuck=stuck, card=card, page=page, others=others, together=together)

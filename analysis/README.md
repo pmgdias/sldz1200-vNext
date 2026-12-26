@@ -72,6 +72,7 @@ The folder [`emulators/`](emulators) holds larger models that other programs use
 | Module | Purpose |
 |---|---|
 | `c54emu.py` | TMS320C54x emulator for the DSP programs |
+| `dsp_fx.py` | SC's player program: plays audio from a simulated SDRAM at any speed, with pitch lock |
 | `dsp_mp3.py` | The MP3 decoder programs with the parts of the DSP's ROM they need; measures the load |
 | `sc_sim.py` | SC's playback program with a model of MD, for testing what SC accepts |
 

@@ -1,6 +1,6 @@
 # Reading speed of the SD card
 
-What limits the new card driver ([`sdcard.c`](../mod/src/sdcard.c)), and what could make it faster. Researched on 25 December 2026. Nothing on this page has been built yet.
+What limits the new card driver ([`sdcard.c`](../mod/src/sdcard.c)), and what could make it faster. Researched on 25 December 2026. Only the display of the data lines has been built, in version 1.1.004.
 
 **In short:** the card is fast enough for everything that is planned. Faster reading would mainly shorten cueing. If it is ever needed, first find out [how many data lines are in use](#open-question-one-data-line-or-four), because the right change depends on that.
 
@@ -48,7 +48,7 @@ Two explanations fit the measured 30 ms. The driver starts a card with four data
 | KB per second if copying takes half the time (change 5 or 6) | about 2,000 to 2,150 | about 1,200 |
 | KB per second with both | about 3,800 to 4,100 | about 1,600 |
 
-**How to find out:** show bit 15 of the controller's register `50` (1 = one line) on the [measurement page](modifying.md#measurement-page). The answer of MD still has two unused fields for it. This is D4 in the [backlog](backlog.md#development-tools). With one line, the first
+**How to find out:** from version 1.1.004 on, the card test of the [measurement page](modifying.md#measurement-page) says `CARD, 4 LINES` or `CARD, 1 LINE`. It is test T18 in the [backlog](backlog.md#tests-on-the-turntable). With one line, the first
 question is why the four do not work.
 
 ## Possible changes
@@ -61,7 +61,7 @@ In the order in which they are worth trying. F33 in the [backlog](backlog.md#fea
 | 2 | Read clusters that follow each other with one command. The list of cluster runs is already there (`map` in [`mp3file.c`](../mod/src/mp3file.c)) | only for cards with small clusters. Without new code: format the card as FAT32 with clusters of 32 KB, which erases it | small | |
 | 3 | Raise the priority of task 2 during a read (`chg_pri`) | 1.5 to 2 times (estimated) | small | Task 1 stands still meanwhile, and SC expects answers within 500 ms. So only for one read at a time, and back to normal before an error is handled: that can take several times 300 ms. `dly_tsk` also ends the raised priority |
 | 4 | Get four data lines to work, if only one is in use | large | not known | see above |
-| 5 | Run the copy loop from internal RAM, and write 4 bytes or more at a time | up to about 2 times with four lines (estimated) | small to medium | `00003250-00007fff` (19 KB) seems to be free: the original program contains no address in it, except for the clearing at start-up **[code]**. To be confirmed in the simulation with `watch_memory` |
+| 5 | Run the copy loop from internal RAM, and write 4 bytes or more at a time | up to about 2 times with four lines (estimated) | small to medium | `00003250-00007fff` (19 KB) is free: the original program contains no address in it, except for the clearing at start-up **[code]**, and none of the tests touches it **[run]**. Since 1.1.004, WAV files use `00003400-000073ff` while they play |
 | 6 | Let the DMA engine copy, as the original does for the CD drive (`atapi_dma_setup`, `atapi_read_data_block`) | similar to 5 (estimated) | medium | Not known to work with this controller. The CD drive uses the value `45` for the device, SC uses `55` for SDRAM to SDRAM; `35` for the card is inferred. The engine has to be shared with the CD driver, including the change of register `309A8` |
 | 7 | Raise the SD clock | none before 5 or 6, unless only one line is in use | not known | The input clock (27 MHz) is inferred, and the registers that seem to set it (`30898` to `3089C`) are not understood. Too fast a clock means read errors |
 

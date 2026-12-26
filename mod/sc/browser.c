@@ -1,4 +1,5 @@
-/* SC processor: the song browser. EXECUTE on the main screen opens a list of all songs on the card, and one of them can be loaded.
+/* SC processor: the song browser. EXECUTE on the main screen opens a list of all songs on the card, and one of them can be loaded. If the songs lie in several
+   folders, the key "back" leads from there to a list of the folders, and "load" opens one of them.
 
    It is number 15 in the original table of screens, an empty screen that the original never opens (see ../hooks.py). mainscreen.c opens it. Everything runs in
    the main task and must not wait. The code lies in flash. Its variables use the buffer of a screenshot function that nothing in the original program can
@@ -10,15 +11,23 @@
 #define WIDTH SMALL_WIDTH
 #define NAMES 46
 
-struct name { short track; char text[33]; };            /* track -1 = empty */
+struct name { short track; char text[33]; };            /* track -1 = empty; from FOLDER on: lines of the list of folders */
 struct state {
     u8 ask, angle, repeats, figures;                    /* figures: the measurement page is shown instead of the list */
-    short selected, count, current, shift;
+    short selected, count, current, shift;              /* selected: a song, or in the list of folders a line. count = lines of the list */
     int seconds;                                        /* remaining time on the display */
     u8 left[128], right[128];                           /* first and last dot of every row that is inside the round window and clear of the key legend */
     struct name names[NAMES];
+    short first;                                        /* song in the first line: 0, or the first one of a folder */
+    short folders;                                      /* on the card; 0 = the list of folders is not offered */
+    short folder;                                       /* that is open, by its line: 0 = all songs */
+    short here;                                         /* line of the folder with the song that is loaded */
+    u8 choosing;                                        /* the list of folders is shown */
 };
 extern struct state lcd_bmp_file;                       /* 2110 bytes */
+#define FOLDER 0x1000                                   /* line n of the list of folders. Line 0 = all songs, line n = folder n - 1 of MD */
+int media_command(void *request);                       /* question to MD, 0 = answered */
+extern u32 media_selected;
 #define s lcd_bmp_file
 _Static_assert(sizeof(struct state) <= FREE, "the variables do not fit into the buffer");
 
@@ -163,8 +172,8 @@ static void legend(void)
 
 static struct name *find(int track)
 {
-    struct name *n = &s.names[track % NAMES];
-    return n->track == track ? n : 0;
+    struct name *n = &s.names[track < 0 ? 0 : track % NAMES];
+    return track >= 0 && n->track == track ? n : 0;
 }
 
 static char *number(char *to, int v, int digits)
@@ -180,6 +189,27 @@ static char *short_number(char *to, int v) { return number(to, v, v > 99 ? 3 : v
 
 static char *copy(char *to, const char *from) { while ((*to = *from++)) to++; return to; }
 
+/* MD knows the folders of the card (../src/commands.c): 6 = numbers of folder n, 7 = numbers of the folder with song n, 8 = name of folder n */
+enum { BY_NUMBER = 6, BY_SONG, NAME };
+static int ask_folder(int part, int n, void *answer)
+{
+    struct { u32 code, track; void *text; u32 part, result; } request = { 0x0A, media_selected + n, answer, part, 0 };
+    return media_command(&request) == 0;
+}
+
+/* line, first song and number of songs of a folder. Returns the number of folders, 0 = MD does not know any */
+static int folder(int part, int n, int *line, int *first, int *count)
+{
+    u8 a[36];
+    a[0] = 0;
+    if (!ask_folder(part, n, a) || a[0] != 'F' || a[1] != 1)
+        return 0;
+    *line = (a[4] | a[5] << 8) + 1;
+    *first = a[6] | a[7] << 8;
+    *count = a[8] | a[9] << 8;
+    return a[2] | a[3] << 8;
+}
+
 /* Asks MD for one name. Never more than one in a pass of the main loop: a few milliseconds, but the keys and the platter wait for it */
 static void fetch(int track)
 {
@@ -187,25 +217,37 @@ static void fetch(int track)
     char text[36];
     int i, c;
     text[0] = 0;
-    media_get_track_title(0, track, text);
+    if (track == FOLDER)
+        copy(text, "ALL SONGS");
+    else if (track > FOLDER)
+        ask_folder(NAME, track - FOLDER - 1, text);
+    else
+        media_get_track_title(0, track, text);
     text[32] = 0;
     for (i = 0; i < 32 && (c = (u8)text[i]); i++)
         n->text[i] = c >= 'a' && c <= 'z' ? c - 32 : c < ' ' || c > '~' ? '_' : c;
     n->text[i] = 0;
     if (i == 0)                                         /* no name or no answer. Is not asked again, because MD may need seconds to be silent */
-        number(copy(n->text, "TRACK "), track + 1, 3);
+        number(copy(n->text, track >= FOLDER ? "FOLDER " : "TRACK "), track >= FOLDER ? track - FOLDER : track + 1, 3);
     n->track = track;
 }
 
 /* ---- the list. Rows from the middle outwards; if the legend is above, everything is mirrored except the order of the names */
 
 static const u8 rows[7] = { 26, 35, 44, 55, 66, 75, 84 };
+/* the entry i lines below the selected one: number for find and fetch, -1 = the list ends before */
+static int entry(int i)
+{
+    int line = s.selected + i - s.first;
+    return line < 0 || line >= s.count ? -1 : s.choosing ? FOLDER + line : s.first + line;
+}
+
 static int turned(int y, int height) { return s.angle == 2 ? 128 - y - height : y; }
 static int row_of(int i) { return s.angle == 2 ? turned(rows[6 - i], 7) : rows[i]; }
 
 static void draw_name(int i)
 {
-    int track = s.selected + i - 3, y = row_of(i), x, n, k;
+    int track = entry(i - 3), y = row_of(i), x, n, k;
     struct name *e;
     char line[36];
 
@@ -216,11 +258,11 @@ static void draw_name(int i)
                 lcd_base_layer[k][x] = 1;
     } else
         clear(0, y, 127, y + 6);
-    if (track < 0 || track >= s.count)
+    if (track < 0)
         return;
     e = find(track);
     k = 0;
-    if (track == s.current)
+    if (track == (s.choosing ? FOLDER + s.here : s.current))
         line[k++] = '>';
     copy(line + k, e ? e->text : "...");
     n = room(y, 7, WIDTH, &x);
@@ -260,7 +302,7 @@ static void draw_names(void)
     int i, y = turned(97, 7);
     for (i = 0; i < 7; i++)
         draw_name(i);
-    p = short_number(line, s.selected + 1);
+    p = short_number(line, s.selected - s.first + 1);
     *p++ = '/';
     short_number(p, s.count);
     clear(40, y, 87, y + 6);
@@ -281,7 +323,9 @@ static void draw_head(const char *title)
 
 static void draw_list(void)
 {
-    draw_head("ALL SONGS");
+    if (!s.choosing && s.folder && !find(FOLDER + s.folder))        /* MD is asked before the picture is reserved */
+        fetch(FOLDER + s.folder);
+    draw_head(s.choosing ? "FOLDERS" : s.folder ? find(FOLDER + s.folder)->text : "ALL SONGS");
     draw_time(time_row());
     draw_names();
 }
@@ -322,8 +366,11 @@ static void draw_question(void)
 
 static void draw(void)
 {
+    int first, count, line;
     s.angle = prop_get(P_ANGLE) & 3;
     s.current = prop_get(P_TRACK) & 0xFFF;
+    if (s.choosing)
+        s.here = folder(BY_SONG, s.current, &line, &first, &count) ? line : -1;
     s.seconds = remaining();
     measure();
     if (s.ask)
@@ -371,16 +418,46 @@ static void load(void)
     leave();
 }
 
+/* back from the songs: the list of folders, or the main screen if there is no such list */
+static void back(void)
+{
+    int line, first, count;
+    if (s.choosing || !s.folders) {
+        leave();
+        return;
+    }
+    s.selected = s.folder ? s.folder : folder(BY_SONG, s.selected, &line, &first, &count) ? line : 0;
+    s.choosing = 1;
+    s.first = s.shift = 0;
+    s.count = s.folders + 1;
+    draw();
+}
+
+/* the songs of the selected folder. The song that is loaded is selected if it is one of them */
+static void open_folder(void)
+{
+    int line = 0, first = 0, count = prop_get(P_TRACKS), current = prop_get(P_TRACK) & 0xFFF;
+    if (s.selected && !folder(BY_NUMBER, s.selected - 1, &line, &first, &count))
+        return;
+    s.folder = line;
+    s.choosing = 0;
+    s.shift = 0;
+    s.first = first;
+    s.count = count;
+    s.selected = current >= first && current < first + count ? current : first;
+    draw();
+}
+
 static void move(u32 key)
 {
     int step = s.repeats > 10 ? 10 : 1, to = s.selected + (key == K_PLUS ? step : -step);
     ui_key_repeat(key);
     if (s.repeats < 255)
         s.repeats++;
-    if (to < 0)
-        to = 0;
-    if (to >= s.count)
-        to = s.count - 1;
+    if (to < s.first)
+        to = s.first;
+    if (to >= s.first + s.count)
+        to = s.first + s.count - 1;
     if (to == s.selected)
         return;
     s.selected = to;
@@ -408,7 +485,9 @@ static void key(u32 id, u32 value)
     } else if (id == K_MINUS || id == K_PLUS)
         move(id);
     else if (id == K_PREVIOUS && first)
-        leave();
+        back();
+    else if (id == K_NEXT && first && s.choosing)
+        open_folder();
     else if (id == K_NEXT && first) {
         if (s.selected == prop_get(P_TRACK))
             leave();                                    /* is loaded already */
@@ -435,8 +514,8 @@ static void tick(void)
         changed = 1;
     }
     if (!s.ask) {
-        struct name *e = find(s.selected);
-        if (e && length(e->text) + (s.selected == s.current) > 20) {
+        struct name *e = find(entry(0));
+        if (e && length(e->text) + (s.selected == (s.choosing ? s.here : s.current)) > 20) {
             s.shift++;
             draw_name(3);
             changed = 1;
@@ -452,8 +531,8 @@ static void next_name(void)
     static const u8 order[7] = { 3, 4, 2, 5, 1, 6, 0 };
     int i;
     for (i = 0; i < 7; i++) {
-        int track = s.selected + order[i] - 3;
-        if (track >= 0 && track < s.count && !find(track)) {
+        int track = entry(order[i] - 3);
+        if (track >= 0 && !find(track)) {
             fetch(track);
             draw_name(order[i]);
             lcd_update();
@@ -465,7 +544,7 @@ static void next_name(void)
 /* screen 15 */
 int vn_browse_screen(u32 id, u32 value)
 {
-    int i;
+    int i, line, first, count;
     id &= 0xFFFF;
     if (s.figures && id != M_OPEN && id != M_CLOSE && id != M_READY && id != P_MEDIUM && id != P_SD && id != P_TRACKS) {
         figures_event(id, value);
@@ -478,10 +557,13 @@ int vn_browse_screen(u32 id, u32 value)
         for (i = 0; i < NAMES; i++)
             s.names[i].track = -1;
         s.ask = s.repeats = 0;
-        s.shift = 0;
+        s.shift = s.first = s.folder = s.choosing = 0;
         s.count = prop_get(P_TRACKS);
         i = prop_get(P_TRACK);
         s.selected = i >= 0 && i < s.count ? i : 0;
+        s.folders = folder(BY_SONG, s.selected, &line, &first, &count);
+        if (s.folders < 2)                              /* a single folder is the same as all songs */
+            s.folders = 0;
         draw();
         prop_set(BY_SCREEN | M_TIMEOUT, TIMEOUT);
         prop_set(BY_SCREEN | M_TICK, TICK);

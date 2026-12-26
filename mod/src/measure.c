@@ -259,5 +259,5 @@ void measure_answer(u32 code, u32 track, u32 from, u8 *p)
     }
     p = put(p, card_errors - errors_before);
     p = put(p, card_retries - retries_before);
-    put(put(p, 0), 0);
+    put(put(p, card_lines()), 0);
 }
