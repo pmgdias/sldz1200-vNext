@@ -85,8 +85,8 @@ static void draw_lines(void)
     int i;
     for (i = 0; i < LINES; i++) {
         const char *value = settings[i].values[get(i)];
-        int y = 48 + 22 * i, on = ui_function_row == FIRST + i, n = 0;
-        short r[4] = { 24, y - 2, 103, y + 18 };
+        int y = 44 + 20 * i, on = ui_function_row == FIRST + i, n = 0;          /* from the title bar (row 41) down to the key legend, which begins in row 105 at the sides */
+        short r[4] = { 24, y - 1, 103, y + 18 };
         while (value[n])
             n++;
         lcd_fill_rect(r, on);

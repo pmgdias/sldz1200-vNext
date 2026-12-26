@@ -1,6 +1,6 @@
 # Better pitch lock
 
-How pitch lock works today, why it damages kick drums, and what could replace it. Researched on 25 and 26 December 2026. **Method D is part of version 1.1.005, switched off at first. In the first test on the turntable it came too late and sounded worse than the original ([B6](backlog.md#bugs)).**
+How pitch lock works today, why it damages kick drums, and what could replace it. Researched on 25 and 26 December 2026. **Method D has been in the firmware since version 1.1.005, switched off at first. In the first test on the turntable it came too late and sounded worse than the original ([B6](backlog.md#bugs)). Version 1.1.006 corrects that, only simulated so far.**
 
 **In short:** the original jumps about four times per second without looking at the music, and damages about half of all kick drums. With look-ahead, the unit could play nearly all kicks undamaged and place them more exactly than today. This is method D below, [F28](backlog.md#features) in the backlog. It needs 34 words of changed DSP code and new C code in SC.
 
@@ -75,11 +75,19 @@ The code is [`pitch.c`](../mod/sc/pitch.c). It works with whole numbers, but oth
 * The exact place is always looked for with 512 samples from the middle of the fade.
 * While everything goes well, the timer sets the counter of the DSP back, so that it never jumps by itself. If sound and platter are more than 45 ms apart, the timer orders a plain jump to the platter.
 
-**[run]** Results of SC's compiled code with 19 songs ([`test_pitch.py`](../mod/test/test_pitch.py)): 12 of 296 kicks damaged (4 %). In 17 songs they land within 0 to 4.4 ms, in the two difficult ones (808 at +6 %, hard breakbeat at +6 %) within 13 and 15 ms. It needs 6 to 7.5 million instructions a second from internal RAM, and up to 110,000 in one pass of the main loop.
+**[run]** Results of SC's compiled code with 19 songs ([`test_pitch.py`](../mod/test/test_pitch.py)): 12 of 296 kicks damaged (4 %). In 17 songs they land within 0 to 4.4 ms, in the two difficult ones (808 at +6 %, hard breakbeat at +6 %) within 13 and 15 ms. The version in 1.1.005 needed 6 to 7.5 million instructions a second from internal RAM, and up to 110,000 in one pass of the main loop. The one in 1.1.006 needs 3.2 to 3.7 million for the same result.
+
+**[run]** With the complete SC program in real time ([`test_whole.py`](../mod/test/test_whole.py)), main screen, +7 %, 25 kicks after the first two seconds:
+
+| | Kicks damaged | Kicks land within |
+|---|---|---|
+| Original | all | 4 to 8 ms |
+| 1.1.005 | 5 | 40 ms |
+| **1.1.006** | **0** | **3 to 5 ms** |
 
 ## Open questions
 
-1. **Has SC's ARM processor enough time?** The last row of the [measurement page](modifying.md#measurement-page) shows it. The search for matching places takes about 1 million multiplications per second, if every second to third moment is tried (`step=440, near=330`; the results stay the same). Estimated: 9 million clock cycles, a sixth of the processor. How much is free is not known. This has to be measured first.
+1. **Has SC's ARM processor enough time?** In 1.1.005 it had not. [What was wrong, and what was changed](modifying.md#the-new-pitch-lock). In the simulation, 1.1.006 needs about 15 % of the time. `NEW` and `LOAD` on the [measurement page](modifying.md#measurement-page) show it on the turntable.
 2. **May the ARM write into the variables of the DSP while it runs?** It reads received audio there all the time **[code]**, but it is not known whether the original ever writes outside the mailbox while the DSP runs. The DSP counts `70B1` up at every sample, so a value written at the same moment can be lost. The ARM has to check that the splice has begun.
 3. **How long does the DSP wait for the SDRAM?** In the emulator, pitch lock takes about 1,000 of 2,143 clock cycles per sample, without these waits.
 4. The end of the ring in SDRAM, playing backwards, loops and cue jumps have not been tried with the new code. Scratching is no problem: pitch lock is [off](modifying.md#pitch-lock-and-scratching) then.

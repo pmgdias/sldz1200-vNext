@@ -28,6 +28,7 @@ ENTRIES = [
     (0x0092B358, 0xE3A0C038, "sdp_card_switch",        "vn_card_switch",           False),   # contact that reports a card in the slot
     (0x0091FE74, 0xE92D43F0, "usr_pnl_create",         "vn_usr_pnl_create",        True),    # no panel data for a card that only shows a message
     (0x00920E2C, 0xE92D4070, "usr_pnl_delete",         "vn_usr_pnl_delete",        True),
+    (0x00920630, 0xE92D47F0, "usr_pnl_read",           "vn_usr_pnl_read",          True),    # the card's own panel file only if it belongs to the songs that are on it now
 ]
 
 WORDS = [

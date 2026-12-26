@@ -240,6 +240,15 @@ static int is_message(int medium, u32 id) { return medium == 1 && id == MESSAGE_
 int vn_usr_pnl_create(int medium, u32 id, u32 size) { return is_message(medium, id) ? -20 : orig_usr_pnl_create(medium, id, size); }
 int vn_usr_pnl_delete(int medium, u32 id) { return is_message(medium, id) ? -20 : orig_usr_pnl_delete(medium, id); }
 
+/* The panel file of a card has the same name whatever is on the card. If its songs have been changed on a PC, the file belongs to a medium that does not exist any more:
+   SC would not use it, but not its own newer cue points either (B2). So the answer is "there is none", and SC takes its own. The file stays until panel data are saved again */
+int vn_usr_pnl_read(int medium, u32 id, void *to, int size)
+{
+    if (medium == 1 && usr_pnl_own_len >= 0x1C && (memcmp(usr_pnl_own_buf, "DZ1200 PANELINFO", 16) || usr_pnl_own_buf[5] != 1 || usr_pnl_own_buf[6] != id))
+        return -104;
+    return orig_usr_pnl_read(medium, id, to, size);
+}
+
 /* One attempt to mount the card in the slot. 0 = ready to play, -1 = nothing to play on it, 1 = it stopped answering on the way: worth another attempt */
 static int mount(void)
 {

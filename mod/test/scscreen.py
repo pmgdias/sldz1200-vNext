@@ -46,6 +46,10 @@ class Screens:
         uc.mem_write(self.at["lcd_draw_buffer"], struct.pack("<I", 0x18B6810))
         for a in self.stubs:
             uc.hook_add(UC_HOOK_CODE, self.replaced, begin=a, end=a)
+        w, = struct.unpack("<I", uc.mem_read(0x941EE8, 4))      # the unit loads the DSP before the first screen. The new firmware copies its fast code to internal RAM there
+        if w != 0xEBFFFF7F:
+            d = w & 0xFFFFFF
+            self.call(0x941EE8 + 8 + 4 * (d - (d >> 23 << 24)), self.at["dsp_fx_sections"])
         for name in ("panel_init", "prop_init", "pad_init"):
             self.call(self.at[name])
         self.call(0x91ED00)                                    # message 3000 to every screen, then the start-up screen

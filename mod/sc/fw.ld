@@ -28,6 +28,7 @@ ui_main_remain          = 0x018cc9ba;
 lcd_font_table          = 0x001d0a00;
 main_get_ticks          = 0x0093c50c;
 media_selected          = 0x012eaaa0;
+gpio_set_digital_out    = 0x0093c70c;
 
 platter_speed_update    = 0x00001e1c;
 platter_follow          = 0x012ea980;
@@ -44,6 +45,8 @@ dsp_mb_deck_gain_now    = 0x0004016e;
 prop_values             = 0x018c514c;
 
 tick_rotate_tasks       = 0x009062b8;
+boost_main_until        = 0x012ea978;
+boost_play_until        = 0x012ea97c;
 dsp_load_sections       = 0x00941cec;
 dsp_fx_sections         = 0x0021396c;
 play_ring_audio         = 0x00f8a89c;

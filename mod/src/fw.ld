@@ -58,5 +58,7 @@ dsp_tx_ring_put_header  = 0x00931a10;
 dsp_tx_ring_commit      = 0x00931aa8;
 
 link_send_packet        = 0x00931290;
+usr_pnl_own_buf         = 0x00d27338;
+usr_pnl_own_len         = 0x00d271e4;
 media_cur_disc_track    = 0x00d8d368;
 media_cur_sd_track      = 0x00d8d36c;

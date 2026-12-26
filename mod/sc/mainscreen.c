@@ -15,6 +15,7 @@ int media_command(void *request);                       /* question to MD, 0 = a
 int play_get_bpm(void);
 u32 main_get_ticks(void);                               /* unit 2 ms */
 extern u32 media_selected;
+extern u32 prop_values[];
 extern u8 ui_main_wait_shown, ui_main_bar;              /* ui_main_bar: what is drawn as the progress bar, 1 = scale from S to E */
 extern u16 ui_main_track, ui_main_tracks, ui_main_ready, ui_main_remain;    /* the numbers as last drawn; ready 1 = there are numbers; remain 1 = REMAIN */
 struct font { u16 width, height, unused, strips; const u8 *dots; u32 widths, zero; };
@@ -40,6 +41,7 @@ struct state {
     u16 seen[5];                                        /* what the original has drawn since the last time */
     u8 box, dark;                                       /* 1 = the time box is the progress bar; how many of its columns are dark */
     u32 points;                                         /* changes with every cue pad, the loop, the song and its length */
+    u32 frame;                                          /* the place in the song that belongs to "dark" */
     char text[2][TEXT];
 };
 extern struct state lcd_bmp_file;                       /* 2110 bytes */
@@ -158,7 +160,7 @@ static int point(int id)
 
 /* The first row of the box never contains a part of a digit, so it tells for every column whether it is dark already. The original always fills whole fields when
    a digit changes. So nothing has to be undone before it draws: only the columns that it has filled, or that have been reached, are changed here. */
-static void drain(int dark)
+FAST static void drain(int dark)
 {
     int x, y;
     for (x = 0; x < WIDE; x++) {
@@ -194,11 +196,13 @@ static void draw_marks(void)
         }
 }
 
-/* what has changed? Before every pass, and again when the original has drawn */
-static void follow_box(void)
+/* What has changed? In every pass, and again when the original has drawn. So it runs from internal RAM and does not call prop_get: the other tasks take their turns
+   meanwhile, and make a loss of time four times as long */
+FAST static void follow_box(void)
 {
-    int box = ui_main_ready == 1 && ui_main_bar == 1 && !ui_main_wait_shown && (u32)prop_get(P_MEDIUM) <= 1 && prop_get(P_LENGTH) > 0, dark, i;
-    u32 points = prop_get(P_ALBUM) << 12 ^ prop_get(P_TRACK);
+    const u32 *value = prop_values;
+    int box = ui_main_ready == 1 && ui_main_bar == 1 && !ui_main_wait_shown && value[P_MEDIUM] <= 1 && (int)value[P_LENGTH] > 0, dark, i;
+    u32 points = value[P_ALBUM] << 12 ^ value[P_TRACK];
     if (box != s.box) {
         s.box = box;
         s.redraw |= D_BOX | D_MARKS;
@@ -210,17 +214,21 @@ static void follow_box(void)
     }
     if (!box)
         return;
-    dark = column(prop_get(P_FRAME));
-    if (dark != s.dark) {
-        s.dark = dark;
-        s.redraw |= D_BOX;
-    }
-    points = points * 31 + prop_get(P_LENGTH);
+    points = points * 31 + value[P_LENGTH];
     for (i = P_LOOP_IN; i <= P_LAST; i++)
-        points = points * 31 + prop_get(i);
+        points = points * 31 + value[i];
     if (points != s.points) {
         s.points = points;
         s.redraw |= D_MARKS;
+        s.frame = -1;                                   /* perhaps another length */
+    }
+    if (value[P_FRAME] != s.frame) {
+        s.frame = value[P_FRAME];
+        dark = column(s.frame);
+        if (dark != s.dark) {
+            s.dark = dark;
+            s.redraw |= D_BOX;
+        }
     }
 }
 
@@ -229,7 +237,7 @@ static int time_shown(void)                             /* 0 = a message like PL
     return lcd_base_layer[TOP - 1][64] && !lcd_base_layer[TOP - 2][64];
 }
 
-static int triangle(void)                               /* the original has drawn its scale or moved the triangle below it */
+FAST static int triangle(void)                          /* the original has drawn its scale or moved the triangle below it */
 {
     int x;
     for (x = 0; x < 128; x++)
@@ -261,13 +269,14 @@ static void paint(void)
    artist and title is painted over before anybody sees it. */
 void vn_main_update(void)
 {
-    if (prop_get(M_OPEN) == MAIN) {
+    int open = prop_get(M_OPEN) == MAIN;
+    if (open) {
         follow_box();
         s.redraw |= D_BOX | (triangle() ? D_MARKS : 0);
     }
-    if (prop_get(M_OPEN) == MAIN && !s.layout)
+    if (open && !s.layout)
         paint();
-    if (prop_get(M_OPEN) == MAIN && s.layout) {
+    if (open && s.layout) {
         u16 now[5] = { ui_main_track, ui_main_tracks, ui_main_ready, ui_main_remain, ui_main_bar };
         int i;
         for (i = 0; i < 5; i++)
@@ -392,6 +401,7 @@ static void begin(void)
     s.layout = prop_get(P_SD) == 1;
     s.redraw = s.box = s.dark = 0;
     s.points = 0;
+    s.frame = -1;
     forget(0);
     s.step = 0;
     s.shift[0] = s.shift[1] = 0;

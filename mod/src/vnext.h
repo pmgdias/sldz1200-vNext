@@ -83,6 +83,7 @@ int track_examine(struct track *t, u32 deadline);   /* fills in start, end, leng
 void play_forget(void);                 /* the card has changed */
 int play_open(struct track *t);
 u32 play_read(u32 pos, void *buf, u32 n);
+u32 play_frame(u32 *pos, u8 *header, u32 *next, u32 *made); /* the frame at *pos, or a silent one for a damaged place (made = 1). Result: its length, 0 = there is none */
 u32 play_continue(struct track *t, u32 pos, void *buf, u32 n);
 u32 frame_length(const u8 *header);
 u32 samples_per_frame(const struct track *t);
@@ -90,7 +91,10 @@ u32 vn_cdmp3_dsp_feed(u32 frame, u8 *data, u32 bytes);
 u32 play_frame_offset(u32 frame);       /* file offset of a frame, 0 = not known yet, call again, 0xFFFFFFFF = behind the end */
 int play_index_more(void);              /* one step of indexing in the background; 0 = nothing left to do */
 
-/* player.c: audio that needs no decoder. Task 2 */
+/* player.c */
+const u8 *damaged_frame(void);          /* 0 = the frame that the player has read last is good. Otherwise it has to be silent; result: the last 511 bytes of music data */
+
+/* audio that needs no decoder. Task 2 */
 void audio_begin(void);
 u16 *audio_slot(void);
 void audio_send(u32 word, u32 number);

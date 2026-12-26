@@ -17,6 +17,11 @@ from test_events import FastDecoder, _leave
 P = struct.pack
 
 
+def panel_file(medium, ident, salt=0):
+    """what SC writes, 224 bytes: text, checksum (0 = none), medium, number of the medium, then settings and points"""
+    return b"DZ1200 PANELINFO" + P("<3I", 0, medium, ident) + bytes(i * 5 + salt & 255 for i in range(196))
+
+
 def unit(path, kind):
     v = Volume(16, 1900000, 64, card_sectors=1910000) if kind == "sd" else Volume(32, 15000000, 64, card_sectors=15010000)
     v.file(v.rootdir, "a.mp3", mp3(60, 128))
@@ -45,7 +50,7 @@ def pads(u):
     """what SC sends for SD SAVE of a set and of panel data, then for loading them"""
     label = b"DZ1200 SPAD DATA" + P("<4i4I", -3, -3, 0, 5, 1, 0, 2, 1)
     sound = bytes(i * 7 & 255 for i in range(3000))
-    panel = bytes(range(224))
+    panel = panel_file(1, 0xC00006)
     r = [send(u, 0x1B, P("<H", 1))[1], send(u, 0x07, P("<BB5s", 0, 0, b"TEST_"))[1], send(u, 0x0B, P("<BBH", 0, 0, 4))[1],
          send(u, 0x00, P("<BBHI", 0, 0, 4, 48))[1], send(u, 0x0A, P("<H", 48) + label)[1], send(u, 0x05)[1],
          send(u, 0x03, P("<HHI", 4, 0, 3000))[1], send(u, 0x0A, P("<H", 1500) + sound[:1500])[1], send(u, 0x0A, P("<H", 1500) + sound[1500:])[1], send(u, 0x05)[1],
@@ -128,7 +133,7 @@ def part_message():
     """A card that shows a message has an identity for SC, 0040000A, and SC offers to save panel data for it. It deletes the panel file of the card first, but that may
     belong to music that is only unreadable for the moment. So MD refuses both. The panel data of other cards, and of a disc with the same number, are saved as before."""
     ok = True
-    panel = bytes(i ^ 0x55 for i in range(224))
+    panel = panel_file(1, 0xC00006, 0x55)
     for path in (STOCK, IMAGE):
         u, c = unit(path, "sd")
         send(u, 0x1B, P("<H", 1))
@@ -143,6 +148,38 @@ def part_message():
             print(f"         the original answers {refused} and writes {c.writes - before} times")
         send(u, 0x05)
         ok &= expect("  a disc with this number", [send(u, 0x13, P("<III", 0, 0x40000A, 224))[1], send(u, 0x0A, P("<H", 224) + panel)[1], send(u, 0x05)[1]], [0, 224, 0])
+        send(u, 0x1B, P("<H", 0))
+    return ok
+
+
+def part_old_panel():
+    """The panel file of the card belongs to songs that have been changed on a PC since (B2). The original hands it out all the same; then SC uses neither the file nor its own
+    cue points. Now the answer is "there is none", also for a file that is not a panel file. The file itself stays, and new panel data replace it."""
+    ok = True
+    old, new = panel_file(1, 0xC00006), panel_file(1, 0x1000123, 3)
+    for path in (STOCK, IMAGE):
+        u, c = unit(path, "sd")
+
+        def save(ident, data):
+            return [send(u, 0x13, P("<III", 1, ident, 224))[1], send(u, 0x0A, P("<H", 224) + data)[1], send(u, 0x05)[1], send(u, 0x1C)[1]]
+
+        def load(ident, medium=1):
+            answer, n = send(u, 0x0E, P("<IIH", medium, ident, 224))
+            return n, answer[4:228] if n and n > 0 else b""
+        send(u, 0x1B, P("<H", 1))
+        ok &= expect(f"{'original' if path == STOCK else 'modified'}: saved", save(0xC00006, old), [0, 224, 0, 224])
+        ok &= expect("  asked for by the same songs", load(0xC00006), (224, old))
+        before = c.writes
+        ok &= expect("  asked for by other songs", load(0x1000123), (224, old) if path == STOCK else (-104, b""))
+        ok &= expect("  nothing is written for that", c.writes - before, 0)
+        if path == IMAGE:
+            ok &= expect("  the file is still there for the songs it belongs to", load(0xC00006), (224, old))
+            send(u, 0x12, P("<II", 1, 0x1000123))
+            ok &= expect("  saving for the new songs", save(0x1000123, new), [0, 224, 0, 224]) & expect("  and loading", load(0x1000123), (224, new))
+            for what, data in (("a disc", panel_file(0, 0x1000123)), ("something else", bytes(range(224)))):
+                send(u, 0x12, P("<II", 1, 0x1000123))
+                ok &= expect(f"  a file that belongs to {what}", (save(0x1000123, data), load(0x1000123)), ([0, 224, 0, 224], (-104, b"")))
+            ok &= expect("  panel data of a disc", [send(u, 0x13, P("<III", 0, 0x55, 224))[1], send(u, 0x0A, P("<H", 224) + old)[1], send(u, 0x05)[1], load(0x55, 0)], [0, 224, 0, (224, old)])
         send(u, 0x1B, P("<H", 0))
     return ok
 
@@ -188,7 +225,7 @@ def part_driver():
     return ok & expect("write after the exchange fails", request(4), 4) & expect("write commands to the second card", second.writes, 0)
 
 
-PARTS = {"pads": part_pads, "format": part_format, "large": part_large, "disc_panel": part_disc_panel, "message": part_message, "exchange": part_exchange, "driver": part_driver}
+PARTS = {"pads": part_pads, "format": part_format, "large": part_large, "disc_panel": part_disc_panel, "message": part_message, "old_panel": part_old_panel, "exchange": part_exchange, "driver": part_driver}
 
 if __name__ == "__main__":
     good = all([PARTS[p]() for p in sys.argv[1:] or PARTS])

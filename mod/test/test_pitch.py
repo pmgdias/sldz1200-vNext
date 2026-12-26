@@ -11,8 +11,10 @@ import sys
 import numpy as np
 from unicorn import UC_HOOK_BLOCK
 
+import clocks
 from scscreen import Screens
 from test_card import IMAGE, expect
+from test_measure import symbols
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 for folder in ("pitchlock", "emulators"):
@@ -28,7 +30,7 @@ POSITION, SPEED, LOCK, JUMP, READ, RING_START, COUNT, FADE_AT, BITS, SHORTEST, T
 class Deck(Screens):
     def __init__(self, x, percent, new=True, at=0):
         super().__init__(NEW, lambda code, a: 0)
-        self.stubs[self.at["tick_rotate_tasks"]] = lambda *r: 0
+        self.stubs[self.at["tick_rotate_tasks"]] = self.rotate
         from unicorn import UC_HOOK_CODE
         self.uc.hook_add(UC_HOOK_CODE, self.replaced, begin=self.at["tick_rotate_tasks"], end=self.at["tick_rotate_tasks"])
         self.x, self.speed = x, round(2048 * (1 + percent / 100))
@@ -47,9 +49,13 @@ class Deck(Screens):
         self.uc.mem_write(self.at["cfg_block"] + 12, struct.pack("<I", 0xFFFFFFF7 if new else 0xFFFFFFFF))
         self.s, self.sound, self.base, self.since, self.count, self.fade, self.splices, self.own = 0, at, at, 0, 0, None, [], 0
         self.fast = self.slow = 0
-        self.passes = []
+        self.passes, self.taken, self.loops = [], [], []
+        self.late = symbols()["v"] + 4                         # number of late jumps, see pitch.c
         self.uc.hook_add(UC_HOOK_BLOCK, self.block)
         self.show()
+
+    def rotate(self, *r):
+        self.rotated = True
 
     def word(self, a, call=False):
         v, = struct.unpack("<I", self.uc.mem_read(a, 4))
@@ -125,6 +131,95 @@ class Deck(Screens):
         return self
 
 
+class Clock(Deck):
+    """The same with real time: every instruction and every access to memory takes the clocks that the unit needs for it, and the timer interrupts the main loop wherever it is. The
+    Deck above gives SC as much time as it wants, and so did not show that version 1.1.005 is too slow (B6).
+"""
+    CLOCKS = 54000
+
+    def __init__(self, x, percent, slower=1, **options):
+        self.WAITS = {k: slower * v for k, v in clocks.WAITS.items()}
+        self.clocks, self.costs, self.stopped, self.in_timer, self.counting = 0, {}, False, False, False
+        super().__init__(x, percent, **options)
+        from unicorn import UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE
+        for (a, b), wait in self.WAITS.items():
+            self.uc.hook_add(UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE, self.access, wait, begin=a, end=b)
+
+    def access(self, uc, kind, address, size, value, wait):
+        self.clocks += wait
+
+    def block(self, uc, a, n, _):
+        super().block(uc, a, n, _)
+        cost = self.costs.get((a, n))
+        if cost is None:
+            cost = clocks.of_block(uc, a, n, self.WAITS)
+            self.costs[a, n] = cost
+        self.clocks += cost
+        if self.counting and not self.in_timer and self.clocks >= self.due:
+            self.stopped = True
+            uc.emu_stop()
+
+    def pause(self):
+        """a millisecond is over: the sound goes on, then the interrupt; after it, others have their turns of 1 ms, unless the main loop keeps its own"""
+        self.due += self.CLOCKS
+        self.in_timer, self.rotated = True, False
+        self.millisecond()
+        self.in_timer = False
+        self.turn += self.others * self.rotated
+        while self.turn >= 1:
+            self.turn -= 1
+            self.clocks = max(self.clocks, self.due)
+            self.due += self.CLOCKS
+            self.in_timer = True
+            self.millisecond()
+            self.in_timer = False
+
+    def busy(self, clocks):
+        """the original's own work"""
+        end = self.clocks + clocks
+        while end >= self.due:
+            left = end - self.due
+            self.clocks = self.due
+            self.pause()
+            end = self.clocks + left
+        self.clocks = end
+
+    def pass_(self):
+        """the listener of the main loop, with interruptions"""
+        from unicorn.arm_const import UC_ARM_REG_CPSR, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_SP
+        from scscreen import STACK, STOP
+        uc = self.uc
+        for r, v in ((UC_ARM_REG_R0, 0x3011), (UC_ARM_REG_R1, 0), (UC_ARM_REG_R2, 0), (UC_ARM_REG_CPSR, 0x1F), (UC_ARM_REG_SP, STACK - 0x400), (UC_ARM_REG_LR, STOP)):
+            uc.reg_write(r, v)
+        pc, self.counting = self.loop, True
+        while True:
+            self.stopped = False
+            uc.emu_start(pc, STOP)
+            pc = uc.reg_read(UC_ARM_REG_PC)
+            if pc == STOP:
+                break
+            assert self.stopped, f"stopped at {pc:08x}"
+            state = uc.context_save()
+            self.pause()
+            uc.context_restore(state)
+        self.counting = False
+
+    def play(self, seconds, original=1., others=0.):
+        """original = ms that the original program needs for one pass of its main loop; others = turns of the other tasks for every turn of the main loop"""
+        self.others, self.turn, end = others, 0., self.s + seconds * 44100
+        self.due = self.clocks + self.CLOCKS
+        while self.s < end:
+            before, own = self.s, self.clocks
+            a = self.fast, self.slow
+            self.pass_()
+            self.taken.append((self.clocks - own) / self.CLOCKS)
+            self.passes.append((self.fast - a[0], self.slow - a[1]))
+            self.busy(original * self.CLOCKS)
+            self.loops.append((self.s - before) / 44.1)
+            self.t = int(self.s / 88.2)
+        return self
+
+
 def pieces(splices, n):
     """in the form that play() wants: without the last one if it is not complete"""
     return [v for v in splices if v[0] + v[3] < n]
@@ -154,6 +249,46 @@ def songs(cases, damaged, spread):
               f"instructions per second {fast.sum() / d.s * .0441:.1f} million in internal RAM, {slow.sum() / d.s * .0441:.2f} in flash, longest pass {fast.max()} + {slow.max()}")
     ok &= expect("kicks damaged, in %, at most", round(100 * np.mean(kicks[:, 1] > -10), 1) <= damaged, True)
     return ok & expect("kicks land within, on average, in ms, at most", (round(float(np.mean(times)), 1), np.mean(times) <= spread), (round(float(np.mean(times)), 1), True))
+
+
+def clock(case, original_ms, others=3, slower=1):
+    """SC has only the time that it really has. On the main screen, one pass of its main loop takes 16 to 26 ms, and there the three other tasks take most of the turns: seen with the
+    complete program of 1.1.005 (sc_unit.py) and the same clocks"""
+    kind, pattern, bpm, percent = case
+    ratio = round(2048 * (1 + percent / 100)) / 2048
+    x, drum, on, _ = compare.song(kind, pattern, bpm, LEAD)
+    n = int(len(x) / ratio) - 12000
+    d = Clock(x, percent, slower=slower).play(n / 44100, original_ms, others)
+    k = np.array(compare.judge(drum, on, play(drum, pieces(d.splices, n), n), ratio, compare.kick(kind)[1]), float)
+    late, = struct.unpack("<H", d.uc.mem_read(d.late, 2))
+    print(f"         {' '.join(map(str, case))} %, {np.mean(d.loops):.0f} ms for a pass, {max(d.loops):.0f} at most: jumps {len(d.splices)}, of the DSP itself {d.own}, late {late}, "
+          f"kicks damaged {np.sum(k[:, 1] > -10)} of {len(k)}, land within {np.ptp(k[:, 0]):.1f} ms, new code {100 * sum(d.taken) / sum(d.loops):.0f} % of the time, longest {max(d.taken):.0f} ms")
+    return d, k, late, drum, on, n, ratio
+
+
+def real(case, original_ms, others=3, slower=1):
+    d, k, late, *_ = clock(case, original_ms, others, slower)
+    most = 2 if case[1] == "break" else 1                                 # as many as without a limit of time, see the parts "songs"
+    return expect(f"  no jump too late, at most {most} of the kicks damaged, all within 5 ms", (late, bool(np.sum(k[:, 1] > -10) <= most), bool(np.ptp(k[:, 0]) < 5)), (0, True, True))
+
+
+def edge():
+    """memory twice as slow as assumed: just too slow. Then the original's jumps and the new ones take turns, but none comes too late"""
+    d, k, late, drum, on, n, ratio = clock(CASES[0], 12, slower=2.5)
+    o = np.array(compare.judge(drum, on, play(drum, original(d.x, round(2048 * ratio), n), n), ratio, compare.kick("909")[1]), float)
+    return expect("  no jump too late, and fewer kicks damaged than with the original", (late, bool(np.sum(k[:, 1] > -10) < np.sum(o[:, 1] > -10))), (0, True))
+
+
+def hopeless():
+    """far too slow: then it has to stay with the original's own jumps"""
+    ok = True
+    for case, ms in ((("909", "4x4", 125, 6), 80), (("909", "4x4", 125, 16), 150)):
+        d, k, late, drum, on, n, ratio = clock(case, ms)
+        speed = round(2048 * ratio)
+        o = np.array(compare.judge(drum, on, play(drum, original(d.x, speed, n), n), ratio, compare.kick(case[0])[1]), float)
+        ok &= expect("  not one jump too late, and the DSP makes them all", (late, d.own == len(d.splices)), (0, True))
+        ok &= expect("  as many jumps as with the original, +-20 %", abs(len(d.splices) / len(original(d.x, speed, n)) - 1) < .2, True)
+    return ok
 
 
 def dsp(percent):
@@ -196,6 +331,9 @@ def dsp(percent):
             d.call(d.loop, 0x3011, 0)
     want = play(np.concatenate([x[at:], np.zeros((44100, 2), x.dtype)]), [(s, r - at, q - at, f) for s, r, q, f in splices if s + f < len(y)], len(y))[:, 0]
     error = np.abs(np.array(y) - want)[:len(y) - 1200]
+    for s, r, q, f in splices:                                 # the DSP's own way to begin a fade: its second sample is up to two steps of the fade too quiet
+        if s < len(error):
+            error[s] -= min(error[s], 2.5 * abs(int(x[r + 1, 0])) / f)
     print(f"         {len(splices)} jumps in {len(y) / 44100:.1f} s, at {[round(v[0] / 44100, 2) for v in splices]}")
     return ok & expect("sound: difference from the calculated one, of 32768, at most 16", int(error.max()) <= 16, True) & expect("jumps", len(splices) > 4, True)
 
@@ -278,6 +416,10 @@ def memory():
 # Two songs in which kicks are missed by the detector or too long to be avoided. There they land within up to 15 ms, see docs/pitch-lock.md
 HARD = [("808", "4x4", 125, 6), ("hard", "break", 165, 6)]
 PARTS = {f"songs{i}": lambda c=c: songs([c], 25, 16 if c in HARD else 8) for i, c in enumerate(CASES)}
+# with real time. Main screen as it is, twice as slow, and with memory that is twice as slow as assumed
+PARTS.update({"clock_main": lambda: real(CASES[0], 6), "clock_main_fast": lambda: real(("909", "4x4", 125, 16), 6), "clock_main_back": lambda: real(("909", "4x4", 125, -16), 6),
+              "clock_hard": lambda: real(("hard", "4x4", 140, -6), 6), "clock_break": lambda: real(("909", "break", 174, 4), 6), "clock_page": lambda: real(CASES[0], 1),
+              "clock_slow": lambda: real(CASES[0], 12), "clock_memory": lambda: real(CASES[0], 8, slower=1.5), "clock_edge": edge, "clock_hopeless": hopeless})
 PARTS.update({"dsp_faster": lambda: dsp(6), "dsp_slower": lambda: dsp(-6), "controls": controls, "memory": memory})
 
 if __name__ == "__main__":

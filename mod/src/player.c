@@ -10,6 +10,22 @@ static u32 file_pos, file_len;          /* position and size as the player sees 
 static struct track *file_track;
 static char *tail_dummy;
 
+/* Damaged places. The original player reads the header of every frame by itself, as 4 bytes, and then what follows. For a damaged place it gets the headers of silent frames instead
+   (next_frame in mp3file.c) and zeros behind them. "at" and "file_pos" are places in the file; the player counts from the lengths of the frames, so its own places can be "shift" bytes
+   lower after such a place */
+static struct {
+    u32 at;                             /* the last header */
+    u32 shift;
+    u32 hole;                           /* the frame is a made-up one and ends here; 0 = it is real */
+    u32 known;                          /* bytes of music since the damaged place, */
+    u32 muted;                          /* and 1 as long as the frames need older ones, which are lost: they would sound like a bang */
+    u32 tail;                           /* silent frames behind the last good one */
+    u8 mode;                            /* of the last good frame: mono or stereo */
+    u8 silent;                          /* the frame that has been read is to be silent */
+    u8 data[511];                       /* the last music data, zeros in a damaged place */
+} fix;
+#define TAIL 12                         /* With variable bit rate, nobody knows how many frames were in a damaged place, and SC reports an error if the song is shorter than announced */
+
 void lock(void) { wai_sem(LOCK_SEM); }
 void unlock(void) { sig_sem(LOCK_SEM); }
 
@@ -24,6 +40,7 @@ u32 vn_cdf_open(u32 album, u32 track)
         return orig_cdf_open(album, track);
     file_pos = file_len = 0;
     file_track = 0;
+    memset(&fix, 0, sizeof fix);
     if (!vn.active || song >= vn.tracks)
         return 0;
     lock();
@@ -35,7 +52,7 @@ u32 vn_cdf_open(u32 album, u32 track)
     if (vn.active && tracks[song].length > BAD_TRACK) {
         file_track = &tracks[song];
         play_open(file_track);
-        file_len = file_track->end - file_track->start;
+        file_len = file_track->end - file_track->start + (file_track->kbps ? 0 : TAIL * 420);
     }
     unlock();
     return file_len;
@@ -45,23 +62,103 @@ u32 vn_cdf_seek(u32 pos)
 {
     if (!vn.from_sd)
         return orig_cdf_seek(pos);
+    pos += fix.shift;
+    if (pos - fix.at >= 2000) {                         /* not within the last frame: another place */
+        pos -= fix.shift;
+        fix.shift = fix.hole = fix.muted = 0;
+    }
     if (pos < file_len)
         file_pos = pos;
-    return file_pos;
+    return file_pos - fix.shift;
 }
 
-u32 vn_cdf_tell(void) { return vn.from_sd ? file_pos : cdf_pos; }
+u32 vn_cdf_tell(void) { return vn.from_sd ? file_pos - fix.shift : cdf_pos; }
+
+static u32 read_header(u8 *to)
+{
+    u32 n = 0, pos = file_track->start + file_pos, next, made;
+    u8 h[4];
+    lock();
+    if (vn.active)
+        n = play_frame(&pos, h, &next, &made);
+    unlock();
+    pos -= file_track->start;
+    if (!n) {
+        if (!vn.active || file_track->kbps || fix.tail >= TAIL)
+            return 0;
+        fix.tail++;
+        h[0] = 0xFF;                                    /* 128 kbps, silent */
+        h[1] = 0xFB;
+        h[2] = 0x90 | file_track->rate << 2;
+        h[3] = fix.mode;
+        n = frame_length(h);
+        next = pos + n + file_track->start;
+        made = 1;
+    } else {
+        fix.mode = h[3];
+        if (!made)
+            fix.tail = 0;
+    }
+    fix.shift += pos - file_pos;
+    fix.at = pos;
+    fix.hole = fix.silent = 0;
+    if (made) {
+        fix.silent = 1;
+        memset(fix.data, 0, sizeof fix.data);
+        fix.hole = next - file_track->start;
+        fix.known = 0;
+        fix.muted = 1;
+    }
+    memcpy(to, h, 4);
+    file_pos = pos + 4;
+    return 4;
+}
+
+const u8 *damaged_frame(void) { return fix.silent ? fix.data : 0; }
+
+/* The frames right behind a damaged place may need music data from the frames before it (up to 511 bytes). Until there is enough of it again they are silent, but their data are
+   kept for the next ones */
+static void mute(const u8 *body, u32 from, u32 n)
+{
+    u32 side = fix.mode >> 6 == 3 ? 17 : 32, size = sizeof fix.data;
+    if (from == fix.at + 4) {                           /* a complete frame. Otherwise only its data, without its sound */
+        if (n < side)
+            return;
+        if ((u32)(body[0] << 1 | body[1] >> 7) <= fix.known) {
+            fix.muted = 0;
+            return;
+        }
+        fix.silent = 1;
+        body += side;
+        n -= side;
+    }
+    fix.known += n;
+    if (n < size) {
+        memmove(fix.data, fix.data + n, size - n);
+        memcpy(fix.data + size - n, body, n);
+    } else
+        memcpy(fix.data, body + n - size, size);
+}
 
 u32 vn_cdf_read(void *buf, u32 n)
 {
     u32 k;
     if (!vn.from_sd)
         return orig_cdf_read(buf, n);
+    if (n == 4 && file_pos + 4 <= file_len && read_header(buf))
+        return 4;
+    if (fix.hole && file_pos < fix.hole) {              /* a made-up frame */
+        memset(buf, 0, n);
+        file_pos = file_pos + n < fix.hole ? file_pos + n : fix.hole;
+        return n;
+    }
     if (n > file_len - file_pos)
         n = file_len - file_pos;
     lock();
     k = vn.active && n ? play_read(file_track->start + file_pos, buf, n) : 0;
     unlock();
+    if (fix.muted)
+        mute(buf, file_pos, k);
     file_pos += k;
     return k;
 }

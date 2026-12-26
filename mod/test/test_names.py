@@ -164,6 +164,8 @@ class Screen(Browser):
         super().__init__([t for _, t in songs], **k)
 
     def answer(self, code, a):
+        if code == 0x0A and self.part == 6:
+            return bytes(32)                                   # output.c: which kind of card is this?
         if code == 0x0A and self.part and self.part & 0xFF < 0x20:
             self.parts.append((song(a), self.part))
             if self.part == 5:
@@ -526,12 +528,12 @@ def cd():
 def surroundings():
     """memory, stack and time"""
     b = Screen(track=2)
-    allowed = [(b.at["lcd_bmp_file"], 2110), (b.at["lcd_base_layer"], 0x4000), (0x17C0000 - 0x2000, 0x2000), (0x18D4B40, 0x28000)]
+    allowed = [(0x4000, 0x3C00), (b.at["lcd_bmp_file"], 2110), (b.at["lcd_base_layer"], 0x4000), (0x17C0000 - 0x2000, 0x2000), (0x18D4B40, 0x28000)]
     wrong, count = set(), [0]
 
     def written(uc, access, address, size, value, _):
         pc = uc.reg_read(UC_ARM_REG_PC)
-        if 0x2811E0 <= pc < 0x290000 and (address % size or not any(start <= address and address + size <= start + n for start, n in allowed)):
+        if (0x2811E0 <= pc < 0x290000 or 0x4000 <= pc < 0x7C00) and (address % size or not any(start <= address and address + size <= start + n for start, n in allowed)):
             wrong.add((hex(pc), hex(address)))
     b.uc.hook_add(UC_HOOK_MEM_WRITE, written)
     b.lowest = 0x17C0000

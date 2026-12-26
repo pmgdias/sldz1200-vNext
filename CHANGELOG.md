@@ -2,6 +2,19 @@
 
 Versions of the modified SL-DZ1200 firmware. The number is `VERSION` in `mod/build.py`; from 1.1 on the unit shows it when it is switched on. What has been confirmed on a real turntable is listed in [docs/modifying.md](docs/modifying.md#what-is-known-from-the-real-unit).
 
+## 1.1.006
+
+Only simulated so far. Replace both `.DAT` files. What was new in 1.1.005 is in this version, too; for the first try, use a card whose music you also have elsewhere.
+
+- **The new pitch lock is in time.** In 1.1.005 it was far too slow for the turntable (B6): on the main screen, SC's processor needs 16 to 26 ms for one pass of its main loop, and the pitch lock had counted on 9 at most. It now needs half the time, does as much in every pass as is necessary, and leaves the jumps to the original method as long as it is not ready. In a simulation of the complete SC program with real clock times, all kicks stay whole at +7 % and land within 5 ms of each other. With the original all of them are damaged, and with 1.1.005 they landed within 40 ms. It is still off at first: PITCH LOCK: NEW (TEST) in the menu. See [New pitch lock](docs/modifying.md#new-pitch-lock).
+- **The measurement page shows whether it keeps up:** a third text in the last row, `NEW 98% LOAD 15%`: for how much of the time the new pitch lock was in charge, and how much of the processor it needed.
+- **DIGITAL OUT works for MP3 and WAV files from the card.** The original switches this output off for every card. For SD-Audio it stays off, as Panasonic intended. See [Digital output](docs/modifying.md#digital-output).
+- **Damaged files play on.** A damaged place in an MP3 file, or one that the card cannot read, is replaced by silence of the same length. Before, the song ended there with TRACK ERROR. See [Damaged files](docs/modifying.md#damaged-files).
+- **Newer cue points are no longer hidden** by an old panel file on a card up to 2 GB whose songs have been changed on a PC. A defect of the original.
+- **Jumping within a song starts about 15 ms earlier** at 320 kbps (calculated from the measured speed of the card), because less is read before the first sound.
+- The main screen takes less of the processor than in 1.1.005, so keys and display react a little faster.
+- Settings page: the last letter of `ORIGINAL` was hidden by the key legend.
+
 ## 1.1.005
 
 Runs on a real turntable since 26 December 2026. **Known problem: the new pitch lock sounds worse than the original there. Leave PITCH LOCK at ORIGINAL.** Everything else that is new has only been simulated so far. Replace both `.DAT` files.

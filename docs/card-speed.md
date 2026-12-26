@@ -58,7 +58,7 @@ In the order in which they are worth trying. F33 in the [backlog](backlog.md#fea
 
 | | Change | Gain | Effort | Watch out |
 |---|---|---|---|---|
-| 1 | After a jump, read 4 KB first and then 32 KB as now | about 25 ms less for a jump (estimated); same speed otherwise | small | |
+| 1 | **Done in 1.1.006.** After a jump, read only what the first sound needs (14 KB at 320 kbps, 6 KB at 128, 8 KB for WAV), then up to 16 KB, then 32 as before | 32 KB take 30 ms, so about 15 ms less for a jump at 320 kbps and more at lower bit rates (estimated); same speed otherwise. Less than expected, because the player begins ten frames before the place | small | the second read has to be a small one, too: during 30 ms the first sound could run out |
 | 2 | Read clusters that follow each other with one command. The list of cluster runs is already there (`map` in [`mp3file.c`](../mod/src/mp3file.c)) | only for cards with small clusters. Without new code: format the card as FAT32 with clusters of 32 KB, which erases it | small | |
 | 3 | Raise the priority of task 2 during a read (`chg_pri`) | 1.5 to 2 times (estimated) | small | Task 1 stands still meanwhile, and SC expects answers within 500 ms. So only for one read at a time, and back to normal before an error is handled: that can take several times 300 ms. `dly_tsk` also ends the raised priority |
 | 4 | Get four data lines to work, if only one is in use | large | not known | not needed for the card that was tried: it uses four |

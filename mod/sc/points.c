@@ -239,6 +239,7 @@ int vn_screen_events(u32 id, u32 value)
     if ((id & 0xFFFF) == M_LOOP) {
         loop_pass();
         step();
+        output_step();
         pitch_step();
     }
     return r;

@@ -54,20 +54,26 @@ static char *decimals(char *to, u32 v, u32 one)
 
 static u32 figure(int i) { return p.answer[2 * i] | p.answer[2 * i + 1] << 8; }
 
-/* While a song plays, the last row takes turns: how long SC needs for one pass of its main loop, which serves keys, display and platter; and with the new pitch lock
-   (pitch.c) its jumps in two seconds and those that came too late. If the processor is too slow, it shows here first */
+/* While a song plays, the last row takes turns every two seconds: how long SC needs for one pass of its main loop, which serves keys, display and platter; and with the new pitch
+   lock (pitch.c) its jumps in six seconds and those that came too late, then for how much of the time it was in charge, and how much of the time it needed for that. If the processor is too slow, it shows here first */
 static void own_figures(void)
 {
-    int most, late, n;
-    if (p.turn++ & 3)
+    int second, n, turn = p.turn >> 2, wait = p.turn & 3;
+    p.turn = p.turn >= 11 ? 0 : p.turn + 1;
+    if (wait)
         return;
-    if (p.turn & 4) {
-        n = loop_figures(&most);
-        put(number(put(decimals(put(p.last, "LOOP "), n, 10), " MAX "), most), " MS");
-    } else if ((n = pitch_figures(&late)) >= 0)
-        number(put(number(put(p.last, "JUMPS "), n), " LATE "), late);
-    else
+    if (turn == 2) {
+        n = loop_figures(&second);
+        put(number(put(decimals(put(p.last, "LOOP "), n, 10), " MAX "), second), " MS");
+    } else if (pitch_figures(0) < 0)
         put(p.last, "PAUSE FOR TESTS");
+    else if (turn) {
+        n = pitch_share(&second);
+        put(number(put(number(put(p.last, "NEW "), n), "% LOAD "), second), "%");
+    } else {
+        n = pitch_figures(&second);
+        number(put(number(put(p.last, "JUMPS "), n < 0 ? 0 : n), " LATE "), second);
+    }
 }
 
 /* ---- the page */

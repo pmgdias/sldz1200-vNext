@@ -57,9 +57,9 @@ Numbers from 1000 are keys, 2000 lamps, 3000 screens and timers, 4000 switches a
 
 ## Defects of the original
 
-These also exist with the [modified firmware](modifying.md), because SC's program is changed only at the start-up screen.
+All but the first one also exist with the [modified firmware](modifying.md).
 
 * **An old panel file on the card hides newer cue points.** `DZOWNPNL.PNL` has the same name for every content of a card. After the music on the card has been changed on a PC, the number in the file no longer fits. SC then uses
-  neither the file nor the data in the unit. Remedy: delete the panel data on the card or save them again. **[run]**
+  neither the file nor the data in the unit. Remedy: delete the panel data on the card or save them again. **[run]** Corrected in the modified firmware from version 1.1.006 on: MD then answers that there is no such file.
 * MP3 discs of equal length share their cue points, because such a disc has only one track in its table of contents. **[run]**
 * A change in the last moment before a medium is removed can be lost. **[run]**

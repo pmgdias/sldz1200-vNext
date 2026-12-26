@@ -4,17 +4,17 @@ Open bugs, tests and ideas for the modified firmware. Finished work is in the [c
 
 * **ID:** B = bug, T = test on the turntable, F = feature, D = development tool. Numbers are never used again.
 * **Priority:** 1 = next, 2 = later, 3 = perhaps.
-* **Status:** open, in work, simulated (solved, but only seen in the simulation), confirmed (seen on the turntable), dropped.
+* **Status:** open, in work, simulated (solved, but only seen in the simulation), confirmed (seen on the turntable), done (development tools), dropped.
 
 ## Bugs
 
 | ID | Priority | Status | Bug | More |
 |---|---|---|---|---|
-| B2 | 2 | open | An old panel file on the card hides newer cue points. Defect of the original; small effort | [Defects of the original](settings.md#defects-of-the-original) |
-| B3 | 3 | open | MP3 discs of equal length share their cue points. Defect of the original | same |
+| B2 | 2 | simulated | An old panel file on the card hides newer cue points. Defect of the original. Done in 1.1.006: MD hands the file out only if it belongs to the songs that are on the card now | [Defects of the original](settings.md#defects-of-the-original) |
+| B3 | 3 | open | MP3 discs of equal length share their cue points. Defect of the original | [Defects of the original](settings.md#defects-of-the-original) |
 | B4 | 3 | open | A change in the last moment before a medium is removed can be lost. Defect of the original | same |
-| B5 | 3 | open | While a card is being started, MD answers other questions up to 0.75 s late (the limit is 0.5 s). SC repeats them, so nothing is lost. If a card with many songs is exchanged just while it is being started, a request for audio is accepted up to 1.8 s late. Since version 1.0, only seen in the simulation **[run]** | lock in `mount()`, [`commands.c`](../mod/src/commands.c) |
-| B6 | 1 | open | The new pitch lock sounds worse than the original on the turntable: `LATE 13` (version 1.1.005, PITCH LOCK: NEW (TEST), 26 December 2026). Probable cause **[run]**: in every pass of the main loop only 8 pieces of 64 samples are analysed. 690 are needed in a second, so a pass must not take longer than about 9 ms, and nothing is planned otherwise. The test for a slow main loop only checked that sound and platter stay together. First needed: `LOOP` from the unit, see T24 | `pitch_step()` in [`pitch.c`](../mod/sc/pitch.c) |
+| B5 | 3 | open | While a card is being started, MD answers other questions up to 0.75 s late (the limit is 0.5 s). SC repeats them, so nothing is lost. If a card with many songs is exchanged just while it is being started, a request for audio is accepted up to 1.8 s late. Since version 1.0, only seen in the simulation **[run]**. Counted for 1.1.006: 5 answers of more than 0.5 s in 100 runs of 15 s with random card changes, the same as in 1.1.005. Not worth a change of the lock, which could do more harm | lock in `mount()`, [`commands.c`](../mod/src/commands.c) |
+| B6 | 1 | simulated | The new pitch lock sounds worse than the original on the turntable: `LATE 13` (version 1.1.005, PITCH LOCK: NEW (TEST), 26 December 2026). Cause **[run]**: on the main screen, one pass of SC's main loop takes 16 to 26 ms, and the pitch lock needed one every 9 ms. Corrected in 1.1.006, see [how it works](modifying.md#the-new-pitch-lock). To be tried: T24 | [`pitch.c`](../mod/sc/pitch.c) |
 
 ## Tests on the turntable
 
@@ -37,14 +37,17 @@ Order and procedure: [Trying it on the turntable, in small steps](modifying.md#t
 | T21 | 1 | open | An exFAT card in 1.1.005, best a new SDXC card with songs in folders | songs, folders, titles and playing as with FAT32 |
 | T22 | 2 | open | A card with more than 999 songs in 1.1.005: how long until it is ready, browser, number on the main screen, from song 999 to 1,000 | all songs can be chosen; the pause between 999 and 1,000 is written down |
 | T23 | 1 | open | [Cue points for each song](modifying.md#cue-points-for-each-song) of 1.1.005, **with a card whose music exists elsewhere**: YES, set pads and a loop in two songs, change between them, switch off and on, then check the card in a PC (`chkdsk E:` without `/f`) | every song has its own points; the PC finds no errors; all songs are still there |
-| T24 | 1 | open | [New pitch lock](modifying.md#new-pitch-lock) of 1.1.005. First report: worse than the original, `LATE 13`, see B6. Missing, no new installation needed: the tempo, and from the last row of the measurement page while a song plays `LOOP` and `MAX` with ORIGINAL and with NEW (TEST), and `JUMPS` with NEW | the numbers are written down |
+| T24 | 1 | open | [New pitch lock](modifying.md#new-pitch-lock) of 1.1.006 with PITCH LOCK: NEW (TEST), at +3, +8 and -8 %, compared with ORIGINAL. First report, with 1.1.005: worse than the original, `LATE 13` (B6). After a minute on the main screen, open the measurement page and write down the last row: `LOOP` and `MAX` (the first number counts the main screen, too), `JUMPS` and `LATE`, `NEW` and `LOAD` | kicks sound whole and steady; `LATE 0`, `NEW` above 90 %; keys and display as quick as before |
+| T25 | 1 | open | [DIGITAL OUT](modifying.md#digital-output) of 1.1.006: a card with MP3 and WAV files, connected to a mixer or recorder with a coaxial digital input; then a disc, if possible with the original output as a comparison | the same sound as on LINE OUT, with pads; nothing changes on LINE OUT |
+| T26 | 2 | open | [Damaged file](modifying.md#damaged-files) in 1.1.006: a copy of an MP3 file in which a few KB in the middle were overwritten on a PC | a short silence, then the song goes on; no TRACK ERROR, no bang |
+| T27 | 2 | open | Cueing in 1.1.006: cue pads and jumps within a song of 320 kbps, compared with 1.1.005 | at least as quick as before |
 
 ## Features
 
 | ID | Priority | Status | Idea | Effort |
 |---|---|---|---|---|
 | F1 | 2 | simulated | Titles from ID3 tags instead of file names | main screen: done in 1.1.002 with F9; song browser: F10 |
-| F2 | 2 | open | Skipping damaged places in a file | small to medium |
+| F2 | 2 | simulated | [Going on behind damaged places](modifying.md#damaged-files) in a file, with silence in between. To be tried: T26 | done in 1.1.006 |
 | F3 | 1 | simulated | Up to 4,995 songs on a card, see [decisions](#f12-f15-f19-f20-and-f28-decisions-for-11005). To be tried: T22 | done in 1.1.005 |
 | F4 | 1 | simulated | exFAT, so that SDXC cards work as sold. Check the patent terms before giving it to anyone else. To be tried: T21 | done in 1.1.005 |
 | F5 | 3 | open | SD-Audio on 2 GB cards | one instruction |
@@ -67,12 +70,12 @@ Order and procedure: [Trying it on the turntable, in small steps](modifying.md#t
 | F25 | 2 | confirmed | WAV files as songs. The first card measured is fast enough (1066 KB/s, 205 are needed at +16 %), and a WAV file plays cleanly on the unit; the rest is T12 ([A4](../SL-DZ1200-feature-proposals.md#a4-more-formats)) | 16 bits, 44.1 kHz: done in 1.1.003 |
 | F26 | 3 | open | M3U playlists in the song browser, shown like the folders ([C2](../SL-DZ1200-feature-proposals.md#c2-playlists-and-play-history)) | medium |
 | F27 | 3 | open | Play history on the card. Needs F19 ([C2](../SL-DZ1200-feature-proposals.md#c2-playlists-and-play-history)) | small |
-| F28 | 1 | in work | [New pitch lock](modifying.md#new-pitch-lock), method D, off at first. Built in 1.1.005 and right in the simulation, but on the turntable it comes too late and sounds worse than the original: B6, T24 | not known yet |
+| F28 | 1 | simulated | [New pitch lock](modifying.md#new-pitch-lock), method D, off at first. In 1.1.005 it came too late on the turntable (B6), corrected in 1.1.006. To be tried: T24 | done in 1.1.006 |
 | F29 | 3 | open | AAC and M4A files. Files that use PNS cannot be decoded ([A4](../SL-DZ1200-feature-proposals.md#a4-more-formats)) | medium to large |
 | F30 | 3 | open | Key shift. Needs new DSP code; after F28 ([D2](../SL-DZ1200-feature-proposals.md#d2-key-shift)) | large |
-| F33 | 3 | open | Faster reading from the card. Not needed for playing; the first step, a smaller read after a jump, shortens cueing. The card uses four data lines (seen on the unit), so for more speed the copying has to become faster. Causes and possible changes: [Reading speed of the SD card](card-speed.md) | small for the first steps, then medium |
+| F33 | 3 | open | Faster reading from the card. Not needed for playing. The first step, a smaller read after a jump, is done in 1.1.006 and simulated (T27). The card uses four data lines (seen on the unit), so for more speed the copying has to become faster. Causes and possible changes: [Reading speed of the SD card](card-speed.md) | medium |
 | F34 | 1 | simulated | [Track progress](modifying.md#time-box-as-progress-bar) in the time box, see [layout](#f34-time-box-as-progress-bar). To be tried: T19 | done in 1.1.005 |
-| F35 | 2 | open | DIGITAL OUT for MP3 and WAV files from the card. The original switches this output on for a disc and off for every card. For SD-Audio it stays off, as Panasonic intended, so SC must tell the two kinds of card apart. The first step for F36: it shows whether the output works on this unit. See [Outputs](../analysis/notes/sc_misc.md#outputs) | small |
+| F35 | 2 | simulated | [DIGITAL OUT](modifying.md#digital-output) for MP3 and WAV files from the card. For SD-Audio it stays off, as Panasonic intended. The first step for F36: it shows whether the output works on this unit. To be tried: T25 | done in 1.1.006 |
 | F36 | 3 | open | Music and sample pads on separate outputs, both in stereo, chosen in the menu: the same on both (default), or music on LINE OUT and pads on DIGITAL OUT, or the other way round, see [settings](#f36-separate-outputs). The headphones always follow LINE OUT. Needs F15 for the menu, F35, new code in SC's DSP program, and a mixer with a coaxial digital input. **Open: whether the DSP has enough time and memory left.** See [Outputs](../analysis/notes/sc_misc.md#outputs) | medium to large |
 | F37 | 1 | simulated | More RAM for SC's new code: a smaller heap. Needed for F28, which needs about 35 KB (estimated from the prototype): 33 KB for 3 s of the song in mono at 1/8 of the sampling rate, the rest for the lists of kicks and attacks. All variables of the new code share the 2,110 bytes at `018a2fd0`, which are nearly used up. The original reserves 192 KB for its heap (`018ccb40-018fcb3f`), but only the EEPROM self-test (4 bytes) and `sprintf` (a short text at a time) were found to use it. With 32 KB, as in the development builds from 1.1.005-k on, `018d4b40-018fcb3f` becomes free: 160 KB. One word in flash, the start value of `_memory_size` at `001107ac`: `00030000` becomes `00008000`. Checked with the complete program in the simulator, [`emu_heap.py`](../analysis/scripts/emu_heap.py): in 36 scenarios, among them saving and loading pads and panel data, the original uses at most 48 bytes of the heap and never touches the freed part, nor the internal RAM `4000-7bff`. With rubbish in both places it behaves exactly as before **[run]**. 231 of 841 functions did not run, mostly unused ones; for them there is only the search for addresses. Missing: the turntable. See [heap](../analysis/notes/sc_misc.md#11-kernel-and-c-library-in-this-range) | done in 1.1.005 |
 | F38 | 3 | open | Shorter start. The main screen appears after about 8 s: 5 s of animation, then DZ1200 with the version for 3 s (1.7 s in the original) **[run]**. The times are single instructions in `ui_startup_screen`, in steps of 96 ms: `0093d67c` and `0093d510` (7, each of the first five pictures), `0093d52c` (12 hex, the last picture), `0093d5c0` (20 hex, DZ1200; already changed by the new firmware). **Open: how early MD answers on the unit.** The version is asked for right after the animation, and without an answer in time `NO ANSWER FROM MD` appears. The time that the version stays readable should not become much shorter | small |
@@ -171,9 +174,10 @@ Open: the text in the menu, and whether the setting may be changed while a song 
 
 | ID | Priority | Status | Task |
 |---|---|---|---|
-| D1 | 2 | open | Capture the card messages (`NO MP3 FILES ON THIS CARD`, `NO FILE SYSTEM`, `READ ERROR`) as pictures in the emulator |
-| D2 | 3 | open | Capture the menus and a playing track. `scscreen.py` replaces the player and the panel today |
+| D1 | 2 | done | Pictures of the card messages (`NO MP3 FILES ON THIS CARD`, `NO FILE SYSTEM`, `READ ERROR`): [`pictures.py`](../mod/test/pictures.py), with the complete SC and MD programs |
+| D2 | 3 | done | Pictures of the menus and of a playing track: also [`pictures.py`](../mod/test/pictures.py) |
 | D3 | 1 | confirmed | Measurements on the turntable: a page with buffer level, decode time and read errors, a decoder stress test and a card speed test ([E1](../SL-DZ1200-feature-proposals.md#e1-measurement-page-and-decoder-stress-test)). Done in 1.1.003, see [measurement page](modifying.md#measurement-page); page, decoder test and card test work on the unit. The remaining numbers come from T14, and F17 depends on them |
+| D5 | 1 | done | Tests in real time. Until 1.1.005 they only counted instructions, and so nobody saw that the new pitch lock was too slow. [`clocks.py`](../mod/test/clocks.py) knows the clocks of every instruction and access, [`test_whole.py`](../mod/test/test_whole.py) runs the complete SC program with them. The waiting times of the memory are partly estimated; `LOOP` from T24 will show how good they are |
 
 ## Keeping it up to date
 

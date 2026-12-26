@@ -200,19 +200,23 @@ def menu():
         u.press(PREVIOUS, PREVIOUS)
         u.shot(f"settings angle {angle}")
         ok &= expect(f"angle {angle}: opens", u.screen, FUNCTION)
+        page, seen, hidden = bytes(u.uc.mem_read(u.at["lcd_base_layer"], 0x4000)), u.picture, 0
+        for y in range(42, 128):                               # everything below the title
+            hidden += sum(page[128 * y + x] != 0 and seen[128 * y + x] != page[128 * y + x] for x in range(128))
+        ok &= expect("  dots of the text hidden by the key legend", hidden, 0)
         u.run(6000)
     return ok
 
 
 def surroundings():
     u = Unit()
-    allowed = [(u.at["lcd_bmp_file"], 2110), (u.at["lcd_base_layer"], 0x4000), (0x17C0000 - 0x2000, 0x2000), (0x18D4B40, 0x28000), (u.at["cfg_block"] + 12, 4), (u.at["cfg_dirty"], 1),
+    allowed = [(0x4000, 0x3C00), (u.at["lcd_bmp_file"], 2110), (u.at["lcd_base_layer"], 0x4000), (0x17C0000 - 0x2000, 0x2000), (0x18D4B40, 0x28000), (u.at["cfg_block"] + 12, 4), (u.at["cfg_dirty"], 1),
                (u.at["prop_values"] + 4 * 0x18, 4), (u.at["ui_function_row"], 2)]
     wrong = set()
 
     def written(uc, access, address, size, value, _):
         pc = uc.reg_read(UC_ARM_REG_PC)
-        if 0x2811E0 <= pc < 0x290000 and (address % size or not any(start <= address and address + size <= start + n for start, n in allowed)):
+        if (0x2811E0 <= pc < 0x290000 or 0x4000 <= pc < 0x7C00) and (address % size or not any(start <= address and address + size <= start + n for start, n in allowed)):
             wrong.add((hex(pc), hex(address)))
     u.uc.hook_add(UC_HOOK_MEM_WRITE, written)
     u.lowest = 0x17C0000

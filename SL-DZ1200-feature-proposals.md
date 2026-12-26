@@ -75,7 +75,7 @@ Value: high, medium, low. Effort: S, M, L. Both are estimates.
 | C4 | Memory for new settings | M | S | | done in 1.1.005 |
 | C5 | Check of the update card, check of the installed firmware | H | S to M | | F13, F14 |
 | C6 | Safe writing to the music card | H | M | | done in 1.1.005 |
-| D1 | Better sound with pitch lock | H | L | free time on SC's ARM processor | done in 1.1.005, off at first |
+| D1 | Better sound with pitch lock | H | L | free time on SC's ARM processor | done in 1.1.005, off at first; corrected in 1.1.006 |
 | D2 | Key shift | L | L | new DSP code | F30 |
 | E1 | Measurement page and decoder stress test | H | S to M | | D3 |
 | E2 | Sampler screen, loading single pads from the browser | H | M to L | | F23, F24 |

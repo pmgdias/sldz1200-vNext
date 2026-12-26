@@ -445,12 +445,12 @@ def surroundings():
     new, stock = table(os.path.join(OUT, "DZ12SC.DAT")), table(os.path.join(STOCK, "DZ12SC.DAT"))
     ok &= expect("changed screens", [hex(i) for i in range(32) if new[i] != stock[i]], ["0x11", "0x15", "0x1d"])
 
-    allowed = [(b.at["lcd_bmp_file"], 2110), (b.at["lcd_base_layer"], 0x4000), (b.at["lcd_overlay_layer"], 0x1000), (0x17C0000 - 0x2000, 0x2000), (0x18D4B40, 0x28000)]
+    allowed = [(0x4000, 0x3C00), (b.at["lcd_bmp_file"], 2110), (b.at["lcd_base_layer"], 0x4000), (b.at["lcd_overlay_layer"], 0x1000), (0x17C0000 - 0x2000, 0x2000), (0x18D4B40, 0x28000)]
     wrong, b.lowest = set(), 0x17C0000
 
     def written(uc, access, address, size, value, _):
         pc = uc.reg_read(UC_ARM_REG_PC)
-        if 0x2811E0 <= pc < 0x290000 and (address % size or not any(start <= address and address + size <= start + n for start, n in allowed)):
+        if (0x2811E0 <= pc < 0x290000 or 0x4000 <= pc < 0x7C00) and (address % size or not any(start <= address and address + size <= start + n for start, n in allowed)):
             wrong.add((hex(pc), hex(address)))
     b.uc.hook_add(UC_HOOK_MEM_WRITE, written)
     for angle in range(4):

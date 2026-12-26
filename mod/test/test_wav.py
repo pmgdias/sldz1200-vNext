@@ -208,7 +208,8 @@ def damage():
     got, bits = get(u, 0, 0, 150)
     ok = expect("in front of it", got == blocks(pcm, 0, 150), True)
     got, bits = get(u, 0, 250, 100)
-    return ok & expect("there: the request ends with TRACK ERROR, as with an MP3 file", (len(got), 1 in {b >> 6 for b in bits}), (100, True))
+    silent = [i for i, (a, b) in enumerate(zip(got, blocks(pcm, 250, 100))) if a != b]
+    return ok & expect("there: silence for 4 KB, no TRACK ERROR, everything else is right (more in test_repair.py)", (len(got), bits, silent), (100, {0}, [49, 50, 51]))
 
 
 def tone(hz, rate, seconds=2.0, level=0.5):

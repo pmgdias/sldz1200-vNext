@@ -30,6 +30,7 @@ extern struct bpm song_bpm;
 
 enum { K_EXECUTE = 0x1010, K_PLUS = 0x1021, K_MINUS = 0x1022, K_NEXT = 0x1023, K_PREVIOUS = 0x1024 };
 enum { M_OPEN = 0x3001, M_CLOSE = 0x3002, M_TITLE = 0x300F, M_TIMEOUT = 0x300D, M_TICK = 0x300E, M_HELD = 0x3010, M_LOOP = 0x3011, M_READY = 0x400B };
+#define FAST __attribute__((section(".fast"), noinline))        /* runs from internal RAM: 1 clock for an instruction instead of about 20 from flash. Copied when the DSP is started, see pitch.c */
 #define BY_SCREEN 0x06000000
 #define BY_CONTROL 0x02000000
 #define SILENT 0x00010000
@@ -59,9 +60,13 @@ enum { PAGE_QUESTION = 1, PAGE_NOT_CREATED, PAGE_NOT_SAVED };
 int points_page(void);
 void points_answer(int yes);
 
+/* output.c */
+void output_step(void);
+
 /* pitch.c */
 void pitch_step(void);
 int pitch_figures(int *late);
+int pitch_share(int *load);
 void loop_pass(void);
 int loop_figures(int *longest);
 

@@ -44,6 +44,10 @@ SILENT = {
     "silent_mono": (44100, 6, "-ac 1 -b:a 320k", 0, 64, 1, [(0, 60), (60, 60)], "lt(t,0.226)"),
     "silent_32": (32000, 6, "-b:a 256k", 0, 64, 1, [(0, 60), (60, 60)], "lt(t,0.25)"),
     "silent_48": (48000, 6, "-b:a 320k", 0, 64, 1, [(0, 60), (60, 60)], "lt(t,0.2)"),
+    "silent_nores": (44100, 6, "-b:a 128k -reservoir 0", 0, 64, 1, [(0, 60), (60, 60), (150, 60)], "gt(mod(t,0.9),0.45)"),      # an encoder that does not use the bit reservoir
+    "silent_128": (44100, 6, "-b:a 128k", 0, 64, 1, [(0, 60), (60, 60), (150, 60)], "gt(mod(t,0.9),0.45)"),
+    "silent_64": (44100, 6, "-ac 1 -b:a 64k -reservoir 0", 0, 64, 1, [(0, 60), (60, 60)], "gt(mod(t,0.9),0.45)"),
+    "silent_192": (44100, 6, "-b:a 192k -reservoir 0", 0, 64, 1, [(0, 60), (60, 60), (150, 60)], "gt(mod(t,0.9),0.45)"),
 }
 PARTS.update({name: p[:7] for name, p in SILENT.items()})
 

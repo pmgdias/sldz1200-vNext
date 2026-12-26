@@ -84,6 +84,8 @@ int orig_mp3l_set_title(u32 album, u32 track, const char *text, int n);
 u32 orig_sdp_block_request(const u16 *req);
 int orig_usr_pnl_create(int medium, u32 id, u32 size);      /* panel data of a medium (0 disc, 1 card): new file on the card */
 int orig_usr_pnl_delete(int medium, u32 id);
+int orig_usr_pnl_read(int medium, u32 id, void *to, int size);     /* bytes read, -104 = there is none */
+extern u32 usr_pnl_own_buf[], usr_pnl_own_len;          /* the panel file of the card, read when it is inserted; 0 bytes = none */
 u32 orig_cdmp3_dsp_feed(u32 frame, u8 *data, u32 bytes);
 extern u32 cdf_pos;                            /* what the original cdf_tell returns */
 

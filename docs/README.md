@@ -4,7 +4,7 @@ Modified firmware for the Technics SL-DZ1200, and documentation of how the origi
 documentation of the firmware are not available. What is known comes from analysing the two public update files.
 
 * **Current version:** 1.1.004, running on a real turntable since 26 December 2026. All versions are in the [changelog](../CHANGELOG.md).
-* **New, only simulated:** [1.1.005](#new-in-11005).
+* **New, only simulated:** [1.1.006](#new-in-11006). It contains everything from [1.1.005](#new-in-11005), which has been running on the turntable since 26 December 2026, but of which only the new pitch lock has been tried there.
 * **Before installing anything,** read [Going back to the original firmware](rollback.md). The way back works in the simulation, but has not been tried on the turntable yet.
 
 The firmware files belong to Panasonic and are not part of this repository, and neither are finished builds. To [build the firmware](modifying.md#building) you need the two original v2.3 files.
@@ -27,9 +27,21 @@ The firmware files belong to Panasonic and are not part of this repository, and 
 
 The most important limits: at most 999 songs on a card, no exFAT, and sample pads and panel data can only be saved to cards up to 2 GB. The rest is under [Limits of this version](modifying.md#limits-of-this-version).
 
+## New in 1.1.006
+
+As of 26 December 2026. Built, and works in the simulation. Not tried on the turntable yet.
+
+| ID | What |
+|---|---|
+| B6, F28 | The [new pitch lock](modifying.md#new-pitch-lock) is in time. In 1.1.005 it was too slow for the turntable. Still off at first |
+| F35 | [DIGITAL OUT](modifying.md#digital-output) for MP3 and WAV files from the card |
+| F2 | [Damaged files](modifying.md#damaged-files) play on behind the damage |
+| B2 | An old panel file on the card no longer hides newer cue points |
+| F33 | Jumps within a song start a little earlier |
+
 ## New in 1.1.005
 
-As of 26 December 2026. All of it is built and works in the simulation. On the turntable only the new pitch lock has been tried so far, and there it sounds worse than the original. What was decided about it is in the [backlog](backlog.md#f12-f15-f19-f20-and-f28-decisions-for-11005), under the IDs in the first column.
+As of 26 December 2026. All of it is built and works in the simulation. On the turntable only the new pitch lock has been tried so far, and there it sounded worse than the original (corrected in 1.1.006). What was decided about it is in the [backlog](backlog.md#f12-f15-f19-f20-and-f28-decisions-for-11005), under the IDs in the first column.
 
 | ID | Feature |
 |---|---|
@@ -39,13 +51,14 @@ As of 26 December 2026. All of it is built and works in the simulation. On the t
 | F15 | [A page for new settings](modifying.md#settings-and-pitch-bend) in the FUNCTION menu |
 | F12 | [Pitch bend](modifying.md#settings-and-pitch-bend) by 1, 2 or 4 % while TYPE - or + is held |
 | F19, F20 | [Cue pads and loop for each song](modifying.md#cue-points-for-each-song), in a folder `SLDZ1200` on the card. The unit asks before it creates the folder. Only for cards above 2 GB. **The first feature that writes to the music card** |
-| F28, F37 | [New pitch lock](modifying.md#new-pitch-lock), which is meant to leave kick drums whole. Off at first, and **should stay off for now** ([B6](backlog.md#bugs)). The first change of a DSP program |
+| F28, F37 | [New pitch lock](modifying.md#new-pitch-lock), which is meant to leave kick drums whole. Off at first. **With 1.1.005 it should stay off** ([B6](backlog.md#bugs)). The first change of a DSP program |
 
 ## Still to be tried on the turntable
 
 The most important tests that are open. The complete list is in the [backlog](backlog.md#tests-on-the-turntable).
 
-* Everything that is new in 1.1.005 (T19 to T24), the cue points for each song with a card whose music exists elsewhere
+* The new pitch lock in 1.1.006 (T24), DIGITAL OUT (T25)
+* Everything else that was new in 1.1.005 (T19 to T23), the cue points for each song with a card whose music exists elsewhere
 * Going back to the original firmware (T1)
 * Ten minutes or more of 320 kbps at +16 % (T4)
 * Audio CDs and MP3 discs (T5), sample pads (T6), SD-Audio cards (T7)
