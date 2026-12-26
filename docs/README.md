@@ -11,6 +11,7 @@ unit unless a page says so.
 | [Going back to the original firmware](rollback.md) | how to return to v2.3 at any time, and what must never be done. **Read this first** |
 | [Firmware update](firmware-update.md) | the update procedure from the inside: files, cards, pads, flash, recovery |
 | [Reading speed of the SD card](card-speed.md) | what limits the new card driver, and what could make it faster |
+| [Better pitch lock](pitch-lock.md) | why pitch lock damages kick drums today, and a method that places them exactly |
 | [Backlog](backlog.md) | open bugs, tests on the turntable and ideas, with priority and status |
 
 ## How the unit works

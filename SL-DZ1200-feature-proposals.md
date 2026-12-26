@@ -70,7 +70,7 @@ Value: high, medium, low. Effort: S, M, L. Both are estimates.
 | C4 | Memory for new settings | M | S | | F15 |
 | C5 | Check of the update card, check of the installed firmware | H | S to M | | F13, F14 |
 | C6 | Safe writing to the music card | H | M | | F19 |
-| D1 | Better sound with pitch lock | H | S for a first experiment, L for a new algorithm | | F28 |
+| D1 | Better sound with pitch lock | H | L | free time on SC's ARM processor, new DSP code | F28 |
 | D2 | Key shift | L | L | new DSP code | F30 |
 | E1 | Measurement page and decoder stress test | H | S to M | | D3 |
 | E2 | Sampler screen, loading single pads from the browser | H | M to L | | F23, F24 |
@@ -211,8 +211,8 @@ MP3 with variable bit rate has worked since version 1.0: length headers, tags at
 #### D1. Better sound with pitch lock
 
 - **Stock behaviour:** The DSP plays pieces of 50 to 200 ms and cross-fades between them over 23 ms. It joins them where the two waveforms cross, without comparing them any further. Panasonic says itself that the result sounds unnatural to some degree. An owner also reports delay and distortion within the ±8 % range, which should be tried on the unit.
-- **First step:** Experiment with the length of the cross-fade and of the pieces. The first is a word that SC can write, the second a table in SC's file. Neither needs new DSP code.
-- **Second step, only if that is not enough:** A new algorithm that looks for the best place to join. It needs new DSP code, which this project has not done yet. The DSP seems to have room for it **[run]**.
+- **Proposal:** SC's ARM processor looks ahead in the audio, chooses places where the waveform repeats itself, and puts every kick drum at its exact place. This needs 34 words of changed DSP code, which this project has not done yet, and enough free time on the ARM processor. Methods, results and open questions: [Better pitch lock](docs/pitch-lock.md).
+- **Tried in the simulation and dropped:** another length of the cross-fade does not help the kick drums. Pieces twice as long halve the damage, but the kicks then land within 16 to 18 ms instead of 7 to 10.
 
 #### D2. Key shift
 

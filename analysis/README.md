@@ -76,6 +76,9 @@ The folder [`emulators/`](emulators) holds larger models that other programs use
 | `dsp_mp3.py` | The MP3 decoder programs with the parts of the DSP's ROM they need; measures the load |
 | `sc_sim.py` | SC's playback program with a model of MD, for testing what SC accepts |
 
+The folder [`pitchlock/`](pitchlock) compares ways of doing pitch lock by what they do to kick drums, see [Better pitch lock](../docs/pitch-lock.md): `pitchlock.py` has the methods and
+writes sound files, `compare.py` measures them and tries the new DSP code in the emulator.
+
 A simulator for the complete MD program is part of the modified firmware: [`mod/test/mdsim.py`](../mod/test/mdsim.py).
 
 ## Name tables
