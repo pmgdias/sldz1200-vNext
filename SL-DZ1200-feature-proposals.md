@@ -35,7 +35,7 @@ The IDs in this document (A1 to E2) are its own. The backlog also has numbers su
 | Time box as progress bar | scale with a triangle | 1.1.005 | not yet |
 | Settings page, pitch bend with TYPE - and + | none | 1.1.005 | not yet |
 | Cue pads and loop for each song, stored on the card | for the whole card, in the unit | 1.1.005 | not yet |
-| New pitch lock, on from the start since 1.1.007 | jumps without listening to the music | 1.1.005, in time since 1.1.006 | yes, works in 1.1.006 |
+| New pitch lock, on from the start since 1.1.007, learns the kick of the song since 1.1.008 | jumps without listening to the music | 1.1.005, in time since 1.1.006 | yes, works in 1.1.006 |
 
 ### 2.1 Hardware reference
 
@@ -75,7 +75,7 @@ Value: high, medium, low. Effort: S, M, L. Both are estimates.
 | C4 | Memory for new settings | M | S | | done in 1.1.005 |
 | C5 | Check of the update card, check of the installed firmware | H | S to M | | F13, F14 |
 | C6 | Safe writing to the music card | H | M | | done in 1.1.005 |
-| D1 | Better sound with pitch lock | H | L | free time on SC's ARM processor | done in 1.1.005; works on the turntable since 1.1.006, on from the start since 1.1.007 |
+| D1 | Better sound with pitch lock | H | L | free time on SC's ARM processor | done in 1.1.005; works on the turntable since 1.1.006, on from the start since 1.1.007, good with real music since 1.1.008 (simulated) |
 | D2 | Key shift | L | L | new DSP code | F30 |
 | E1 | Measurement page and decoder stress test | H | S to M | | D3 |
 | E2 | Sampler screen, loading single pads from the browser | H | M to L | | F23, F24 |

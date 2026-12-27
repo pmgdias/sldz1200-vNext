@@ -1,6 +1,6 @@
 # Better pitch lock
 
-How pitch lock works today, why it damages kick drums, and what could replace it. Researched on 25 and 26 December 2026. **Method D has been in the firmware since version 1.1.005, switched off at first. In the first test on the turntable it came too late and sounded worse than the original. Since version 1.1.006 it works there (27 December 2026), and from version 1.1.007 on it is switched on from the start.**
+How pitch lock works today, why it damages kick drums, and what could replace it. Researched on 25 and 26 December 2026. **Method D has been in the firmware since version 1.1.005, switched off at first. In the first test on the turntable it came too late and sounded worse than the original. Since version 1.1.006 it works there (27 December 2026), and from version 1.1.007 on it is switched on from the start. Version 1.1.008 learns the kick of the song, which matters for real music.**
 
 **In short:** the original jumps about four times per second without looking at the music, and damages about half of all kick drums. With look-ahead, the unit could play nearly all kicks undamaged and place them more exactly than today. This is method D below, [F28](backlog.md#features) in the backlog. It needs 34 words of changed DSP code and new C code in SC.
 
@@ -52,8 +52,8 @@ The ARM can look ahead because the next seconds of audio are already in SC's mem
 ## Weak points of D
 
 * **Hats and claps** between the kicks still move by 18 to 19 ms. To match, a jump must skip whole waves of the bass, and at 55 Hz one wave lasts 18 ms.
-* **Kicks that are not recognised** are treated as in C. In such a song the kicks landed within up to 14 ms. All were found in 14 of the 17 songs, and 75, 79 and 97 % in the others: two with long 808 kicks, one with a fast breakbeat.
-* **The songs are synthetic,** because only then the right result is known. Real music has not been measured (F40).
+* **Kicks that are not recognised** are treated as in C. In such a song the kicks landed within up to 14 ms. All were found in 14 of the 17 songs, and 75, 79 and 97 % in the others: two with long 808 kicks, one with a fast breakbeat. In real songs this is what decides, see [below](#real-music).
+* **The songs above are synthetic.** With real music, versions up to 1.1.007 were much worse. That is why 1.1.008 has another detector, see [below](#real-music).
 * **Loops:** when the platter jumps back, everything that is known about the music is thrown away, and the original makes the jumps until enough is known again: 0.7 to 1 s after a cue pad **[run]**. In a loop of 1 beat the new pitch lock is never in charge, in one of 4 beats 60 % of the time (F39).
 * **Putting hats and claps in place, too,** does not work with these means: with every hat as exact as a kick, 64 to 71 % of the kicks are damaged. **[run]**
 
@@ -98,9 +98,94 @@ Up to 1.1.006 a jump could land 450 samples (10 ms) from the platter, to find a 
 
 At +16 and -16 % nothing changes. In the model, 5 ms gave nearly the same result. Jumps closer together (`LIMIT` 500 or 600 instead of 800) are worse: at +16 and -16 %, 15 to 53 % of the kicks are then damaged.
 
+## Real music
+
+**[run]** On 27 December 2026 measured with 529 songs of the owner, mostly house and techno at 116 to 136 beats per minute, with tempo changes of 3 and 6 %. **Real music is harder than the test songs above, and the detector for kicks is the reason, not the jumps.**
+
+A finished song has no separate kick drum. The reference is therefore the song's own kick, averaged on the beat grid of the whole song and searched everywhere. In a typical song these places are within 0.4 ms of the grid. Songs with a kick on less than 80 % of the beats are left out. *Damaged* means the same as above, but is measured in the finished song between 35 and 300 Hz.
+
+| | Kicks damaged | Kicks untouched | More than 5 ms away |
+|---|---|---|---|
+| Original | 50 / 47 % | 35 / 33 % | 12 / 10 % |
+| 1.1.007, SC's compiled code | 32 / 22 % | 65 / 75 % | 10 / 8 % |
+| the same without B7 | 20 % | 78 % | 14 % |
+| the same in Python | 20 / 18 % | 78 / 80 % | 14 / 13 % |
+| D with a detector that learns, in Python | 3 / 0.9 % | 96 / 99 % | 2 / 0.5 % |
+| **1.1.008, SC's compiled code** | **3.8 / 0.6 %** | **96 / 99 %** | **2.3 / 0.4 %** |
+| D if every kick were known | 0.4 % | 99.6 % | 0 % |
+
+The first number is for 51 songs (1,279 kicks) at the place with the strongest beat. The second is for 251 songs (6,183 kicks) at a random place, none of which was used for choosing the numbers of the new detector; 158 more songs had no steady kick at that place.
+
+What is wrong with the detector of 1.1.007:
+
+* **A mistake in 1.1.006 and 1.1.007 (B7):** when it starts in the middle of music, the mean level before each sound is too low from then on, so that bass notes count as kicks, too. All test songs begin with silence, and there it makes no difference.
+* **It looks at the wrong band.** Below 400 Hz a bass note is often louder than the kick: 18 % of the kicks disappear behind one, and 12 % seem too weak. A kick sweeps from about 500 down to 50 Hz, so between 100 and 600 Hz it stands out.
+* **The place is not exact.** It takes the nearest attack of any sound, often a hat or a clap: 35 % of the kicks it finds are more than 2 ms away from their usual place.
+
+What the new one does: it compares the sounds that jump up between 100 and 600 Hz in the last four seconds, takes the largest group of equal ones as the kick, and looks for this pattern everywhere. That finds kicks behind bass notes, too, and always at the same place. It never uses more audio than the unit knows at that moment. Within 2 ms of the right place are 98 % of the kicks (strongest beat) and 96 % (random place), before 55 and 57 %.
+
+### In SC's code, since version 1.1.008
+
+[`pitch.c`](../mod/sc/pitch.c), "which sounds are kicks", does the same with less work and the same result:
+
+* It compares only the eight strongest sounds of four seconds with each other. The pattern is the strongest member of the largest group, not a mean.
+* Everything is compared with half the number of values, and only where the level between 100 and 600 Hz rises. That is a quarter of all places.
+* Until the pattern has been compared with everything that is known, the plans go on with the largest rises as kicks.
+
+**[run]** In real time on the main screen, with 25 real songs and tempo changes of 3 to 10 %: 0.2 % of the kicks damaged, no jump too late, 16 % of the processor's time; 1.1.007 damages 16 % and needs as much time. In 38 passages without a steady kick it needs 17 %, 19 at most.
+
+**[run]** Larger tempo changes, the same 43 songs (1,066 kicks) at a random place. The first number is for faster, the second for slower:
+
+| Kicks damaged | 6 % | 12 % | 16 % |
+|---|---|---|---|
+| Original | 56 / 47 % | 56 / 49 % | 62 / 64 % |
+| 1.1.007 | not measured | 33 / 23 % | not measured |
+| **1.1.008** | **0.3 / 0.1 %** | **0.6 / 0.2 %** | **1.0 / 0.3 %** |
+
+With 33 more songs at 12 % it is 1.5 / 1.2 %. There, 94 to 95 % of the kicks stay untouched; at 16 % only about half, because the jumps are too close together to miss every kick completely. In real time on the main screen, 23 songs at 12 and 16 %: at most 0.9 % damaged, one jump too late in all, 15 to 18 % of the processor's time.
+
+**Not known:** how often kicks are damaged in music without a steady kick, because there is no reference. In 3 % (random place) to 10 % (strongest beat) of the songs, more than a tenth of the kicks is still damaged: there the wrong sound was learned, or none. Compared song by song at the random places, 142 of 251 songs have at least 5 percentage points fewer damaged kicks than with 1.1.007, and 4 have more: 9 to 24 % instead of 0 to 7.
+
+The synthetic songs did not get worse, the four breakbeats among them included: 6 instead of 8 of 296 kicks damaged, 73 instead of 71 % untouched, and in the worst song they land within 9.3 instead of 15.9 ms.
+
+### Where the original is still in charge
+
+**[run]** All figures above are for a song with 8.7 s of music in memory, a platter that nobody touches, and no loop. The owner reports that 1.1.008 works beautifully about 80 % of the time on the turntable, but not always. These are the moments when the original makes the jumps, with 21 real songs at +6 and +12 %:
+
+| | The original is in charge for | Kicks damaged meanwhile | Afterwards |
+|---|---|---|---|
+| a new place at 320 kbps: loading while playing, search | 4.3 / 5.4 s (3 s at -6 %) | 40 to 60 % | less than 1 % |
+| the same with a WAV file | 0.3 s | | less than 1 % |
+| a correction by hand of 12 % for 0.3 s | about a second | 22 / 40 % within two seconds | less than 1 % |
+| a cue pad | 0.7 to 1 s | | |
+| loops up to about 4 beats | much of the time or always (F39) | | |
+
+* **Why a new place takes so long:** at 320 kbps the music arrives at 1.35 times normal speed, as measured on the turntable. At +12 % that leaves 0.23 s more in memory for every second, and the new pitch lock waits for 1.5 s. The simulation assumes that 0.33 s are there at first; this has not been measured. A cue pad has 6 s of its own in memory.
+* **Why a correction does:** the original follows the platter when it is more than 7 % too fast or 11 % too slow, and needs half a second of steady running before it holds the tempo again. The new pitch lock then forgets everything.
+* **Claps and hats** are not protected on purpose. Of the strongest sounds between 1.5 and 9 kHz, 4 to 7 % are damaged, with the original 16 to 19 %. This can be heard, too, and the figures for kicks do not show it.
+
+Which of these the owner hears is not known (B8).
+
+### Between the kicks
+
+**[run]** The owner reports that with 1.1.008 the kicks are good about 90 % of the time, and asks for the rest to become better, too. So on 27 December 2026 the flaws of the jumps were measured in three bands, see [`between.py`](../analysis/pitchlock/between.py): the difference of the two pieces that are faded into each other, against the level of the music around. Above -10 dB counts as a flaw; no listening test stands behind this limit. 44 real songs that were not used for finding the method, all in Python:
+
+| Flaws a second, 300 to 2,000 Hz / above 2,000 Hz | +3 % | +6 % | -6 % | +12 % | -12 % | +16 % |
+|---|---|---|---|---|---|---|
+| Original | 2.8 / 2.6 | 2.9 / 2.7 | 2.4 / 2.0 | 2.7 / 2.6 | 2.6 / 2.3 | 3.3 / 2.8 |
+| Method of 1.1.008 | 0.7 / 0.7 | 1.6 / 1.7 | 1.4 / 1.6 | 2.2 / 2.0 | 2.0 / 1.9 | 2.8 / 2.7 |
+| **Search, one path** | **0.1 / 0.0** | **0.3 / 0.1** | **0.2 / 0.2** | **0.5 / 0.4** | **0.4 / 0.4** | **0.9 / 0.7** |
+
+Below 300 Hz the flaws fall from 0.2 to 0.7 a second to 0.1 to 0.2. Of the strongest claps and hats, less than 1 % are damaged instead of 1 to 10 %, and of the kicks 1.4 to 4.0 instead of 3.1 to 5.9 %.
+
+* **What is wrong in 1.1.008:** it compares the pieces in one signal in which the bass is loudest, so it does not notice voices and synths. And it takes the first jump that is good enough.
+* **What the search does:** between two kicks it looks for the cheapest sequence of jumps. Bass and middle are compared separately, each against its own level. The treble never matches, so there it jumps where it is quiet.
+* **It can be cheap.** Following only the one or two cheapest paths is nearly as good as all of them: 0.24 to 0.6 million multiplications a second with one path. The search of 1.1.008 needs about 0.5 (estimated).
+* **Not known:** whether SC manages it in real time, how it sounds, and how it does in music without a steady kick, where it cannot plan from kick to kick. This is F42.
+
 ## Open questions
 
-1. **Has SC's ARM processor enough time?** In 1.1.005 it had not. [What was wrong, and what was changed](modifying.md#the-new-pitch-lock). 1.1.006 works on the turntable. In the simulation it needs about 15 % of the time; `NEW` and `LOAD` on the [measurement page](modifying.md#measurement-page) show how much it is on the turntable, but have not been reported yet.
+1. **Has SC's ARM processor enough time?** In 1.1.005 it had not. [What was wrong, and what was changed](modifying.md#the-new-pitch-lock). 1.1.006 works on the turntable. In the simulation it needs about 16 % of the time, also in 1.1.008; `NEW` and `LOAD` on the [measurement page](modifying.md#measurement-page) show how much it is on the turntable. First report, with 1.1.008 on that page: `NEW 100% LOAD 12%`.
 2. **May the ARM write into the variables of the DSP while it runs?** It reads received audio there all the time **[code]**, but it is not known whether the original ever writes outside the mailbox while the DSP runs. The DSP counts `70B1` up at every sample, so a value written at the same moment can be lost. The ARM has to check that the splice has begun.
 3. **How long does the DSP wait for the SDRAM?** In the emulator, pitch lock takes about 1,000 of 2,143 clock cycles per sample, without these waits.
 4. The end of the ring in SDRAM, playing backwards, loops and cue jumps have not been tried with the new code. Scratching is no problem: pitch lock is [off](modifying.md#pitch-lock-and-scratching) then.
@@ -112,9 +197,11 @@ cd analysis/pitchlock
 python pitchlock.py song.mp3 6      # a minute of a song at +6 %: original, C and D as WAV files in analysis/out/pitchlock
 python compare.py                   # the table above, about 10 seconds
 python compare.py --dsp             # the model of the original and the new DSP code, checked with the program of the unit
+python between.py FOLDER 40 6,12   # flaws between the kicks; with a song and a tempo change instead, sound files
+python real_songs.py FOLDER 60      # the table for real music, with 60 songs of a folder; also a firmware build, see the top of the file
 ```
 
-The first needs ffmpeg, the last the update files in `firmware/`.
+The first and the last need ffmpeg, the third needs the update files in `firmware/`.
 
 ## Sources
 

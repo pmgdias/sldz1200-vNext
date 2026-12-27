@@ -4,6 +4,7 @@ Modified firmware for the Technics SL-DZ1200, and documentation of how the origi
 documentation of the firmware are not available. What is known comes from analysing the two public update files.
 
 * **Current version:** 1.1.006, reported from a real turntable on 27 December 2026. All versions are in the [changelog](../CHANGELOG.md).
+* **[1.1.008](#new-in-11008) runs on the turntable.** Its new pitch lock works well about 80 % of the time, but [not always](pitch-lock.md#where-the-original-is-still-in-charge) (B8).
 * **Still only simulated:** [1.1.007](#new-in-11007), and what is new in [1.1.005](#new-in-11005) and [1.1.006](#new-in-11006), except the new pitch lock, which works on the turntable. Everything up to 1.1.004 is in the table below.
 * **Before installing anything,** read [Going back to the original firmware](rollback.md). The way back works in the simulation, but has not been tried on the turntable yet.
 
@@ -26,6 +27,14 @@ The firmware files belong to Panasonic and are not part of this repository, and 
 | [Scratching with PITCH LOCK on](modifying.md#pitch-lock-and-scratching) sounds like a record | 1.1.004 | yes |
 
 The most important limits: at most 999 songs on a card, no exFAT, and sample pads and panel data can only be saved to cards up to 2 GB. The rest is under [Limits of this version](modifying.md#limits-of-this-version).
+
+## New in 1.1.008
+
+As of 27 December 2026. Works in the simulation, not tried on the turntable yet.
+
+| ID | What |
+|---|---|
+| F40, B7 | The [new pitch lock](modifying.md#new-pitch-lock) learns the kick of the song. With real music it now damages 0.6 to 4 % of the kicks, with 1.1.007 it was 22 to 32 % |
 
 ## New in 1.1.007
 
@@ -65,7 +74,7 @@ As of 27 December 2026. All of it is built and works in the simulation. From the
 
 The most important tests that are open. The complete list is in the [backlog](backlog.md#tests-on-the-turntable).
 
-* The new pitch lock in 1.1.007 (T28) and its figures (T24), DIGITAL OUT (T25)
+* The new pitch lock in 1.1.008 (T29, T28) and its figures (T24), DIGITAL OUT (T25)
 * Everything else that was new in 1.1.005 (T19 to T23), the cue points for each song with a card whose music exists elsewhere
 * Going back to the original firmware (T1)
 * Ten minutes or more of 320 kbps at +16 % (T4)

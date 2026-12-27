@@ -14,6 +14,8 @@ Open bugs, tests and ideas for the modified firmware. Finished work is in the [c
 | B3 | 3 | open | MP3 discs of equal length share their cue points. Defect of the original | [Defects of the original](settings.md#defects-of-the-original) |
 | B4 | 3 | open | A change in the last moment before a medium is removed can be lost. Defect of the original | same |
 | B5 | 3 | open | While a card is being started, MD answers other questions up to 0.75 s late (the limit is 0.5 s). SC repeats them, so nothing is lost. If a card with many songs is exchanged just while it is being started, a request for audio is accepted up to 1.8 s late. Since version 1.0, only seen in the simulation **[run]**. Counted for 1.1.006: 5 answers of more than 0.5 s in 100 runs of 15 s with random card changes, the same as in 1.1.005. Not worth a change of the lock, which could do more harm | lock in `mount()`, [`commands.c`](../mod/src/commands.c) |
+| B7 | 1 | simulated | The new pitch lock took too many sounds for kicks when it started in the middle of music, for example at a cue point. In 1.1.006 and 1.1.007, not in 1.1.005: `begin()` set the sum of the last 28 levels to 0 although these levels were not 0. Done in 1.1.008; the part `middle` of [`test_pitch.py`](../mod/test/test_pitch.py) shows it. To be tried: T29 | [Real music](pitch-lock.md#real-music) |
+| B8 | 1 | open | The new pitch lock is not always in charge. The owner reports with 1.1.008 that it works beautifully about 80 % of the time, but not consistently. In the simulation, the original makes the jumps for 3 to 5.4 s after a jump to a new place at 320 kbps, because the new one waits for 1.5 s of music ahead, and for about a second after a correction by hand of more than 7 to 11 %. Whether this is what the owner hears is not known. Ideas: begin with about half a second, keep what is known about the song (with F39), and learn from the music behind the platter | [Where the original is still in charge](pitch-lock.md#where-the-original-is-still-in-charge) |
 
 ## Tests on the turntable
 
@@ -40,7 +42,9 @@ Order and procedure: [Trying it on the turntable, in small steps](modifying.md#t
 | T25 | 1 | open | [DIGITAL OUT](modifying.md#digital-output) of 1.1.006: a card with MP3 and WAV files, connected to a mixer or recorder with a coaxial digital input; then a disc, if possible with the original output as a comparison | the same sound as on LINE OUT, with pads; nothing changes on LINE OUT |
 | T26 | 2 | open | [Damaged file](modifying.md#damaged-files) in 1.1.006: a copy of an MP3 file in which a few KB in the middle were overwritten on a PC | a short silence, then the song goes on; no TRACK ERROR, no bang |
 | T27 | 2 | open | Cueing in 1.1.006: cue pads and jumps within a song of 320 kbps, compared with 1.1.005 | at least as quick as before |
-| T28 | 1 | open | [New pitch lock](modifying.md#new-pitch-lock) of 1.1.007: after the update, look at PITCH LOCK on the settings page; play the songs that were used with 1.1.006; choose ORIGINAL, switch off and on, then NEW again | the page shows NEW without having been touched; it sounds at least as good as in 1.1.006; ORIGINAL is kept |
+| T29 | 1 | open | [New pitch lock](modifying.md#new-pitch-lock) of 1.1.008 with real music, best songs in which kicks still sounded weak or doubled with 1.1.006 or 1.1.007: play them at about +6 and -6 %, start one at a cue point in the middle, and compare NEW with ORIGINAL | First report on 27 December 2026: works beautifully about 80 % of the time, not consistently (B8). Missing: when it fails (song, tempo, after loading, in a loop, after a nudge), and `NEW` and `LATE` at that moment. `NEW 100% LOAD 12%` was reported later, without saying how it sounded. Passed if the kicks sound whole and steady; `LATE 0`; keys and display as quick as before |
+| T28 | 1 | open | [New pitch lock](modifying.md#new-pitch-lock) of 1.1.007, also possible with 1.1.008: after the update, look at PITCH LOCK on the settings page; play the songs that were used with 1.1.006; choose ORIGINAL, switch off and on, then NEW again | the page shows NEW without having been touched; it sounds at least as good as in 1.1.006; ORIGINAL is kept |
+| T30 | 2 | open | Relay play between the two decks of the owner, with the firmware they have now. The first step for F41. Connect the CONTROL jacks with a 3.5 mm stereo cable while both are off. MODE to TURNTABLE and Auto Cue on, best an audio CD in each. Deck 2 waits at its cue point; on deck 1 a track plays to its end. Then the other way round | the waiting deck starts by itself, in both directions. Written down: the length of the gap, and what each deck shows below DZ1200 when it is switched on |
 
 ## Features
 
@@ -70,7 +74,7 @@ Order and procedure: [Trying it on the turntable, in small steps](modifying.md#t
 | F25 | 2 | confirmed | WAV files as songs. The first card measured is fast enough (1066 KB/s, 205 are needed at +16 %), and a WAV file plays cleanly on the unit; the rest is T12 ([A4](../SL-DZ1200-feature-proposals.md#a4-more-formats)) | 16 bits, 44.1 kHz: done in 1.1.003 |
 | F26 | 3 | open | M3U playlists in the song browser, shown like the folders ([C2](../SL-DZ1200-feature-proposals.md#c2-playlists-and-play-history)) | medium |
 | F27 | 3 | open | Play history on the card. Needs F19 ([C2](../SL-DZ1200-feature-proposals.md#c2-playlists-and-play-history)) | small |
-| F28 | 1 | simulated | [New pitch lock](modifying.md#new-pitch-lock), method D. Works on the turntable in 1.1.006; in 1.1.005 it came too late. Figures are missing (T24). Since 1.1.007 it is called NEW and is on from the start, ORIGINAL stays in the menu (decided by the owner on 27 December 2026), and jumps are shorter. To be tried: T28 | done in 1.1.007 |
+| F28 | 1 | simulated | [New pitch lock](modifying.md#new-pitch-lock), method D. Works on the turntable in 1.1.006; in 1.1.005 it came too late. Figures are missing (T24). Since 1.1.007 it is called NEW and is on from the start, ORIGINAL stays in the menu (decided by the owner on 27 December 2026), and jumps are shorter. Since 1.1.008 it learns the kick of the song (F40). To be tried: T28, T29 | done in 1.1.007 |
 | F29 | 3 | open | AAC and M4A files. Files that use PNS cannot be decoded ([A4](../SL-DZ1200-feature-proposals.md#a4-more-formats)) | medium to large |
 | F30 | 3 | open | Key shift. Needs new DSP code; after F28 ([D2](../SL-DZ1200-feature-proposals.md#d2-key-shift)) | large |
 | F33 | 3 | open | Faster reading from the card. Not needed for playing. The first step, a smaller read after a jump, is done in 1.1.006 and simulated (T27). The card uses four data lines (seen on the unit), so for more speed the copying has to become faster. Causes and possible changes: [Reading speed of the SD card](card-speed.md) | medium |
@@ -79,8 +83,10 @@ Order and procedure: [Trying it on the turntable, in small steps](modifying.md#t
 | F36 | 3 | open | Music and sample pads on separate outputs, both in stereo, chosen in the menu: the same on both (default), or music on LINE OUT and pads on DIGITAL OUT, or the other way round, see [settings](#f36-separate-outputs). The headphones always follow LINE OUT. Needs F15 for the menu, F35, new code in SC's DSP program, and a mixer with a coaxial digital input. **Open: whether the DSP has enough time and memory left.** See [Outputs](../analysis/notes/sc_misc.md#outputs) | medium to large |
 | F37 | 1 | simulated | More RAM for SC's new code: a smaller heap. Needed for F28, which needs about 35 KB (estimated from the prototype): 33 KB for 3 s of the song in mono at 1/8 of the sampling rate, the rest for the lists of kicks and attacks. All variables of the new code share the 2,110 bytes at `018a2fd0`, which are nearly used up. The original reserves 192 KB for its heap (`018ccb40-018fcb3f`), but only the EEPROM self-test (4 bytes) and `sprintf` (a short text at a time) were found to use it. With 32 KB, as in the development builds from 1.1.005-k on, `018d4b40-018fcb3f` becomes free: 160 KB. One word in flash, the start value of `_memory_size` at `001107ac`: `00030000` becomes `00008000`. Checked with the complete program in the simulator, [`emu_heap.py`](../analysis/scripts/emu_heap.py): in 36 scenarios, among them saving and loading pads and panel data, the original uses at most 48 bytes of the heap and never touches the freed part, nor the internal RAM `4000-7bff`. With rubbish in both places it behaves exactly as before **[run]**. 231 of 841 functions did not run, mostly unused ones; for them there is only the search for addresses. On the turntable, the new pitch lock works with this memory (1.1.006). Missing there: saving and loading pads (T6). See [heap](../analysis/notes/sc_misc.md#11-kernel-and-c-library-in-this-range) | done in 1.1.005 |
 | F38 | 3 | open | Shorter start. The main screen appears after about 8 s: 5 s of animation, then DZ1200 with the version for 3 s (1.7 s in the original) **[run]**. The times are single instructions in `ui_startup_screen`, in steps of 96 ms: `0093d67c` and `0093d510` (7, each of the first five pictures), `0093d52c` (12 hex, the last picture), `0093d5c0` (20 hex, DZ1200; already changed by the new firmware). **Open: how early MD answers on the unit.** The version is asked for right after the animation, and without an answer in time `NO ANSWER FROM MD` appears. The time that the version stays readable should not become much shorter | small |
-| F39 | 1 | open | New pitch lock in loops and after cue pads. At every pass of a loop it starts from nothing, so in loops of 1 or 2 beats the original does most of the jumps, see [weak points](pitch-lock.md#weak-points-of-d). Idea: keep the list of kicks and the coarse copy of the music while the platter jumps to a place that is already known. Suggested as the main item of the version after 1.1.007 | medium |
-| F40 | 2 | open | New pitch lock with real music. Some long 808 kicks and fast breakbeats are not recognised, and there the kicks land within up to 16 ms of each other. Needs a few songs from the owner; [`pitchlock.py`](../analysis/pitchlock/pitchlock.py) also writes WAV files for comparing by ear | small to medium |
+| F39 | 1 | open | New pitch lock in loops and after cue pads. At every pass of a loop it starts from nothing, so in loops of 1 or 2 beats the original does most of the jumps, see [weak points](pitch-lock.md#weak-points-of-d). Idea: keep the list of kicks and the coarse copy of the music while the platter jumps to a place that is already known. The pattern of the kick that 1.1.008 learns could be kept as well. Suggested as the main item of the version after 1.1.008 | medium |
+| F40 | 1 | simulated | New pitch lock with real music: a detector that learns the kick of the song, see [Real music](pitch-lock.md#real-music). Measured with 529 songs of the owner. Left for later: breakbeats and other music without a steady kick, and the few songs in which the wrong sound is learned. To be tried: T29 | done in 1.1.008 |
+| F41 | 2 | open | Deck sync: two decks connected with a cable at their CONTROL jacks keep their beats together, see [deck sync](#f41-deck-sync). In three steps: start on the beat, match the tempo, hold the beats together. Both decks need the new firmware. First T30 | large |
+| F42 | 1 | open | New pitch lock: better sound between the kicks. Looks for the cheapest sequence of jumps instead of the first one that is good enough, and compares bass, middle and treble separately. Asked for by the owner on 27 December 2026. In Python, with 44 real songs, 65 to 95 % fewer flaws in voices, synths and hats than with the method of 1.1.008, and no more damaged kicks, see [Between the kicks](pitch-lock.md#between-the-kicks). Not in SC's code yet: first show that it is fast enough | medium to large |
 
 Details: [Possible next steps](modifying.md#possible-next-steps) for F2 to F6 and F10, [feature proposals](../SL-DZ1200-feature-proposals.md) for F12 to F30. The IDs in brackets are those of the proposals and have nothing to do with the numbers of this page. What was dropped is listed [there](../SL-DZ1200-feature-proposals.md#5-dropped-or-already-there), too.
 
@@ -171,6 +177,34 @@ What follows from the circuit:
 * DIGITAL OUT stays off for SD-Audio (F35). With such a card the unit has to use the default, whatever is set, or the music or the pads would be heard nowhere.
 
 Open: the text in the menu, and whether the setting may be changed while a song is playing.
+
+### F41: deck sync
+
+Idea of the owner, who has two SL-DZ1200, on 27 December 2026. Nothing has been built or tried. What follows was read from the code, the owner's manual and the schematics of the service manual.
+
+The leading deck sends a short pulse at every beat. The other one compares the pulses with its own beats and changes its speed a little until they match. The cable is the one for relay play, a 3.5 mm stereo cable without an adapter. Steps, each of them useful alone:
+
+1. **Start on the beat:** after PLAY, the deck starts at the next beat of the other one.
+2. **Match the tempo** to the other deck.
+3. **Hold the beats together** while both play.
+
+What is there already:
+
+* **Pulse:** for relay play, SC sends `90 25 7F` to the panel processor (property `4009`). This is probably what makes the pulse, but it is not proven. The other deck reports a pulse as code 25, switch `4008`, see [key codes](protocols.md#key-codes). So a first version may need no new code in the panel processor.
+* **Beats:** the detector of F40 puts 96 to 98 % of the kicks within 2 ms of the right place **[run]**, and it knows them before they are played.
+* **Speed:** `vn_tempo` in [`settings.c`](../mod/sc/settings.c), made for the pitch bend, can also make small corrections.
+
+To watch out for:
+
+* The panel processor looks at the CONTROL jack only every 12 ms. That is too coarse for a single beat, so many have to be averaged. More exact: an interrupt in the [panel patch](protocols.md#panel-patch). The two pins, P83 and P84, have their own (INT1 and INT2), and the patch does not use them.
+* A deck that is paused at a cue point in TURNTABLE mode starts at every pulse, as in relay play. That has to be prevented. While it plays, the original ignores the pulses.
+* The detector runs only with PITCH LOCK on and set to NEW, and not while the platter is moved by hand. Sync needs it with PITCH LOCK off, too.
+* The BPM alone is not enough. Rounded to a whole number, it can be wrong by up to half a beat after a minute.
+* Without a steady kick there is nothing to compare. The detector also does not know which beat is the first of a bar.
+* Sync has to let go while the platter is moved by hand.
+* The jack is connected to the 3.3 V supply through diodes. Never feed 5 V into it.
+
+Open: how long the pulse is and whether one can be sent at every beat, how to choose the leading deck, which key switches sync on, and which firmware the second deck has.
 
 ## Development tools
 

@@ -79,7 +79,7 @@ The folder [`emulators/`](emulators) holds larger models that other programs use
 | `sc_unit.py` | The complete SC program from power-on, with its kernel, all tasks and interrupts; models of the panel, the EEPROM, the DSP, and MD with a card. Keys can be pressed and the display saved as a picture |
 
 The folder [`pitchlock/`](pitchlock) compares ways of doing pitch lock by what they do to kick drums, see [Better pitch lock](../docs/pitch-lock.md): `pitchlock.py` has the methods and
-writes sound files, `compare.py` measures them and tries the new DSP code in the emulator.
+writes sound files, `compare.py` measures them and tries the new DSP code in the emulator, `real_songs.py` measures them, and finished builds, with a folder of real songs, and `between.py` measures what happens between the kicks.
 
 A simulator for the complete MD program is part of the modified firmware: [`mod/test/mdsim.py`](../mod/test/mdsim.py).
 

@@ -331,9 +331,9 @@ def dsp(percent):
             d.call(d.loop, 0x3011, 0)
     want = play(np.concatenate([x[at:], np.zeros((44100, 2), x.dtype)]), [(s, r - at, q - at, f) for s, r, q, f in splices if s + f < len(y)], len(y))[:, 0]
     error = np.abs(np.array(y) - want)[:len(y) - 1200]
-    for s, r, q, f in splices:                                 # the DSP's own way to begin a fade: its second sample is up to two steps of the fade too quiet
+    for s, r, q, f in splices:                                 # the DSP's own way to begin a fade: in its second sample, both sounds are up to two and a half steps of the fade off
         if s < len(error):
-            error[s] -= min(error[s], 2.5 * abs(int(x[r + 1, 0])) / f)
+            error[s] -= min(error[s], 2.5 * (abs(int(x[r + 1, 0])) + abs(int(x[q + 1, 0]))) / f)
     print(f"         {len(splices)} jumps in {len(y) / 44100:.1f} s, at {[round(v[0] / 44100, 2) for v in splices]}")
     return ok & expect("sound: difference from the calculated one, of 32768, at most 16", int(error.max()) <= 16, True) & expect("jumps", len(splices) > 4, True)
 
@@ -384,6 +384,27 @@ def controls():
     return ok & expect("writes outside its own memory", foreign, set())
 
 
+def middle():
+    """begins in the middle of the music, as at a cue point. In 1.1.006 and 1.1.007 bass notes then counted as kicks until the next start (B7). All other songs here begin with silence"""
+    ok = True
+    for kind, pattern, bpm, percent, at in (("909", "4x4", 125, 6, .55), ("909", "4x4", 125, -6, 1.1), ("hard", "4x4", 138, 6, .1), ("808", "4x4", 118, -3, .8)):
+        x, drum, on, _ = compare.song(kind, pattern, bpm, 0, bars=6)
+        ratio, at = round(2048 * (1 + percent / 100)) / 2048, int(at * 44100)
+        n = int((len(x) - at) / ratio) - 40000
+        d, found, place = Deck(x, percent, at=at), set(), symbols()["kick"]
+        for i in range(int(n / 4410)):
+            d.play(.1)
+            kicks = np.frombuffer(bytes(d.uc.mem_read(place, 256)), "<i4") - RING                    # places of the kicks, see pitch.c
+            found |= {int(p) for p in kicks if d.platter < p < d.platter + 13230 and i > 15}         # what the plans need, after a second and a half
+        wrong = [p for p in found if min(abs(p + 100 - k) for k in on) > 600]
+        first, last = min(found, default=0), max(found, default=0)
+        missing = [k for k in on if first + 1000 < k < last - 1000 and min(abs(p + 100 - k) for p in found) > 600]
+        k = np.array(compare.judge(drum[at:], [p - at for p in on if p >= at], play(drum[at:], [(s, r - at, q - at, f) for s, r, q, f in pieces(d.splices, n)], n), ratio, compare.kick(kind)[1]), float)[3:]
+        print(f"         {kind} {bpm} {percent:+} %, from {at / 44100:.2f} s: {len(found)} kicks, {len(wrong)} of them wrong, {len(missing)} missing; damaged {np.sum(k[:, 1] > -10)} of {len(k)}")
+        ok &= expect("  every kick, nothing else, none damaged", (len(wrong), len(missing), int(np.sum(k[:, 1] > -10))), (0, 0, 0))
+    return ok
+
+
 CASES = compare.CASES["chosen with these"] + compare.CASES["not used before"] + compare.CASES["+16 and -16 %"]
 def memory():
     """the internal RAM and the end of the heap that the new code uses belong to nobody else: SC's original and new code play a card, with cue points and jumps"""
@@ -420,7 +441,7 @@ PARTS = {f"songs{i}": lambda c=c: songs([c], 25, 16 if c in HARD else 8) for i, 
 PARTS.update({"clock_main": lambda: real(CASES[0], 6), "clock_main_fast": lambda: real(("909", "4x4", 125, 16), 6), "clock_main_back": lambda: real(("909", "4x4", 125, -16), 6),
               "clock_hard": lambda: real(("hard", "4x4", 140, -6), 6), "clock_break": lambda: real(("909", "break", 174, 4), 6), "clock_page": lambda: real(CASES[0], 1),
               "clock_slow": lambda: real(CASES[0], 12), "clock_memory": lambda: real(CASES[0], 8, slower=1.5), "clock_edge": edge, "clock_hopeless": hopeless})
-PARTS.update({"dsp_faster": lambda: dsp(6), "dsp_slower": lambda: dsp(-6), "controls": controls, "memory": memory})
+PARTS.update({"dsp_faster": lambda: dsp(6), "dsp_slower": lambda: dsp(-6), "controls": controls, "memory": memory, "middle": middle})
 
 if __name__ == "__main__":
     good = all([PARTS[p]() for p in sys.argv[1:] or PARTS])

@@ -2,9 +2,20 @@
 
 Versions of the modified SL-DZ1200 firmware. The number is `VERSION` in `mod/build.py`; from 1.1 on the unit shows it when it is switched on. What has been confirmed on a real turntable is listed in [docs/modifying.md](docs/modifying.md#what-is-known-from-the-real-unit).
 
+## 1.1.008
+
+Runs on a real turntable since 27 December 2026. The owner reports that the new pitch lock works beautifully about 80 % of the time, but not always. All figures below are simulated. Replace both `.DAT` files.
+
+- **The new pitch lock works with real music, too.** Measured with 529 songs of the owner, mostly house and techno: 0.6 to 4 % of the kicks are damaged. With 1.1.007 it was 22 to 32 %, with the original about half. The version before had only been tested with artificial songs, and for these it was good enough. See [Real music](docs/pitch-lock.md#real-music).
+  - It learns the kick of the song and finds it everywhere, also behind a loud bass note, and always at the same place.
+  - A mistake is gone that was in 1.1.006 and 1.1.007 (B7): when the music began in the middle, for example at a cue point, bass notes counted as kicks, too.
+  - It needs no more of the processor than before: 16 % of the time, and up to 19 % in music without a steady kick.
+- **Known problem (B8):** after a song is loaded while playing, or after a search, the original pitch lock still makes the jumps for 3 to 5 seconds at 320 kbps, and after a strong correction of the platter by hand for about a second. Cue pads are not affected in this way. See [Where the original is still in charge](docs/pitch-lock.md#where-the-original-is-still-in-charge).
+- Known limits: in loops of up to about 4 beats, the original pitch lock still makes many or all of the jumps (F39). In a few songs the wrong sound is learned, or none. Of 251 songs, 142 are clearly better than with 1.1.007 and 4 are worse, with 9 to 24 % of their kicks damaged.
+
 ## 1.1.007
 
-Only simulated so far. Replace both `.DAT` files.
+Only simulated so far. Replace both `.DAT` files. **Known problem:** with real music, 22 to 32 % of the kicks are damaged. That is better than the original, but 1.1.008 is much better.
 
 - **The new pitch lock is on from the start** and is called NEW. PITCH LOCK: ORIGINAL in the menu brings back the original's, and stays after switching off. After an update from 1.1.005 or 1.1.006 it is on, whatever was chosen there. See [New pitch lock](docs/modifying.md#new-pitch-lock).
 - **It leaves more kicks untouched.** A jump now lands at most 3.4 ms from the place of the platter, before it was 10. In the simulation with 19 songs, 8 instead of 12 of 296 kicks are damaged, 71 instead of 57 % stay completely untouched, and hats and claps land within 14 instead of 18 ms. It also needs only about half as many instructions.
