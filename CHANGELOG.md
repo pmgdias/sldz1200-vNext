@@ -2,9 +2,17 @@
 
 Versions of the modified SL-DZ1200 firmware. The number is `VERSION` in `mod/build.py`; from 1.1 on the unit shows it when it is switched on. What has been confirmed on a real turntable is listed in [docs/modifying.md](docs/modifying.md#what-is-known-from-the-real-unit).
 
+## 1.1.007
+
+Only simulated so far. Replace both `.DAT` files.
+
+- **The new pitch lock is on from the start** and is called NEW. PITCH LOCK: ORIGINAL in the menu brings back the original's, and stays after switching off. After an update from 1.1.005 or 1.1.006 it is on, whatever was chosen there. See [New pitch lock](docs/modifying.md#new-pitch-lock).
+- **It leaves more kicks untouched.** A jump now lands at most 3.4 ms from the place of the platter, before it was 10. In the simulation with 19 songs, 8 instead of 12 of 296 kicks are damaged, 71 instead of 57 % stay completely untouched, and hats and claps land within 14 instead of 18 ms. It also needs only about half as many instructions.
+- Known limit, as in 1.1.006: in loops of up to about 4 beats, the original pitch lock still makes many or all of the jumps, because the new one has to start again at every pass (F39).
+
 ## 1.1.006
 
-Only simulated so far. Replace both `.DAT` files. What was new in 1.1.005 is in this version, too; for the first try, use a card whose music you also have elsewhere.
+Reported from a real turntable on 27 December 2026: it runs, and the new pitch lock works. Everything else that is new has only been simulated so far. Replace both `.DAT` files. What was new in 1.1.005 is in this version, too; for the first try, use a card whose music you also have elsewhere.
 
 - **The new pitch lock is in time.** In 1.1.005 it was far too slow for the turntable (B6): on the main screen, SC's processor needs 16 to 26 ms for one pass of its main loop, and the pitch lock had counted on 9 at most. It now needs half the time, does as much in every pass as is necessary, and leaves the jumps to the original method as long as it is not ready. In a simulation of the complete SC program with real clock times, all kicks stay whole at +7 % and land within 5 ms of each other. With the original all of them are damaged, and with 1.1.005 they landed within 40 ms. It is still off at first: PITCH LOCK: NEW (TEST) in the menu. See [New pitch lock](docs/modifying.md#new-pitch-lock).
 - **The measurement page shows whether it keeps up:** a third text in the last row, `NEW 98% LOAD 15%`: for how much of the time the new pitch lock was in charge, and how much of the processor it needed.
@@ -17,7 +25,7 @@ Only simulated so far. Replace both `.DAT` files. What was new in 1.1.005 is in 
 
 ## 1.1.005
 
-Runs on a real turntable since 26 December 2026. **Known problem: the new pitch lock sounds worse than the original there. Leave PITCH LOCK at ORIGINAL.** Everything else that is new has only been simulated so far. Replace both `.DAT` files.
+Runs on a real turntable since 26 December 2026. **Known problem: the new pitch lock sounds worse than the original there. Leave PITCH LOCK at ORIGINAL, or install 1.1.006, where it works.** Everything else that is new has only been simulated so far. Replace both `.DAT` files.
 
 This is the first version that writes to the music card. It only does so on cards above 2 GB, and only after you have said YES. **For the first try, use a card whose music you also have elsewhere.**
 

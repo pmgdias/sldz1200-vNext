@@ -39,7 +39,7 @@ class Whole(Unit):
             self.uc.hook_add(UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE, self.access, wait, a, b)
         self.slice = 200                                       # instructions between two looks at the clock
         self.run(16000)                                        # start-up screen, card
-        self.w32(CONFIG, self.r32(CONFIG) & ~8 if new else self.r32(CONFIG) | 8)
+        self.w32(CONFIG, self.r32(CONFIG) | 16 if new else self.r32(CONFIG) & ~16)
         self.press("PLAY")
         self.run(500)
 
@@ -165,7 +165,7 @@ def keys():
         u.press("REC")
         u.press(pad, after=1500)
     for new in (False, True):
-        u.w32(CONFIG, u.r32(CONFIG) & ~8 if new else u.r32(CONFIG) | 8)
+        u.w32(CONFIG, u.r32(CONFIG) | 16 if new else u.r32(CONFIG) & ~16)
         u.run(1500)
         times = []
         for i in range(14):

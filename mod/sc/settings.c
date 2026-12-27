@@ -2,6 +2,8 @@
 
    The settings are bits of the last word of the settings block in the EEPROM (1FFC). The original reads and writes this word together with contrast and display
    angle, but never uses it. After INITIALIZE all its bits are 1, so 1 has to mean the default everywhere.
+   Bit 3 was PITCH LOCK in 1.1.005 and 1.1.006, with 1 = ORIGINAL. NEW is the default since then, so the setting has moved to bit 4: a unit where NEW was chosen has a 0
+   in bit 3, and must not fall back to ORIGINAL. Do not use bit 3 for anything else, because on such units it is not 1.
 
    Everything runs in the main task. The two variables are properties that the original does not use; they are written without informing anybody. */
 #include "ui.h"
@@ -27,7 +29,7 @@ struct setting { const char *name; u8 shift, bits; const char *values[4]; };    
 static const struct setting settings[LINES] = {
     [SET_BEND] = { "PITCH BEND", 0, 2, { "4 %", "1 %", "OFF", "2 %" } },
     [SET_POINTS] = { "CUE PADS, LOOP", 2, 1, { "WHOLE CARD", "EACH SONG" } },
-    [SET_LOCK] = { "PITCH LOCK", 3, 1, { "NEW (TEST)", "ORIGINAL" } },
+    [SET_LOCK] = { "PITCH LOCK", 4, 1, { "ORIGINAL", "NEW" } },
 };
 static const u8 bend_order[4] = { 2, 1, 3, 0 };         /* what + steps through: off, 1, 2, 4 % */
 static const u8 bend_size[4] = { 4, 1, 0, 2 };
@@ -115,7 +117,7 @@ static void change(int step)
             return;
         set(0, bend_order[k]);
     } else
-        set(i, i == SET_LOCK ? step < 0 : step > 0);
+        set(i, step > 0);
     draw_lines();
     lcd_update();
 }

@@ -1,6 +1,6 @@
 # Better pitch lock
 
-How pitch lock works today, why it damages kick drums, and what could replace it. Researched on 25 and 26 December 2026. **Method D has been in the firmware since version 1.1.005, switched off at first. In the first test on the turntable it came too late and sounded worse than the original ([B6](backlog.md#bugs)). Version 1.1.006 corrects that, only simulated so far.**
+How pitch lock works today, why it damages kick drums, and what could replace it. Researched on 25 and 26 December 2026. **Method D has been in the firmware since version 1.1.005, switched off at first. In the first test on the turntable it came too late and sounded worse than the original. Since version 1.1.006 it works there (27 December 2026), and from version 1.1.007 on it is switched on from the start.**
 
 **In short:** the original jumps about four times per second without looking at the music, and damages about half of all kick drums. With look-ahead, the unit could play nearly all kicks undamaged and place them more exactly than today. This is method D below, [F28](backlog.md#features) in the backlog. It needs 34 words of changed DSP code and new C code in SC.
 
@@ -53,7 +53,9 @@ The ARM can look ahead because the next seconds of audio are already in SC's mem
 
 * **Hats and claps** between the kicks still move by 18 to 19 ms. To match, a jump must skip whole waves of the bass, and at 55 Hz one wave lasts 18 ms.
 * **Kicks that are not recognised** are treated as in C. In such a song the kicks landed within up to 14 ms. All were found in 14 of the 17 songs, and 75, 79 and 97 % in the others: two with long 808 kicks, one with a fast breakbeat.
-* **The songs are synthetic,** because only then the right result is known. Real music has not been measured.
+* **The songs are synthetic,** because only then the right result is known. Real music has not been measured (F40).
+* **Loops:** when the platter jumps back, everything that is known about the music is thrown away, and the original makes the jumps until enough is known again: 0.7 to 1 s after a cue pad **[run]**. In a loop of 1 beat the new pitch lock is never in charge, in one of 4 beats 60 % of the time (F39).
+* **Putting hats and claps in place, too,** does not work with these means: with every hat as exact as a kick, 64 to 71 % of the kicks are damaged. **[run]**
 
 ## How it is built
 
@@ -85,9 +87,20 @@ The code is [`pitch.c`](../mod/sc/pitch.c). It works with whole numbers, but oth
 | 1.1.005 | 5 | 40 ms |
 | **1.1.006** | **0** | **3 to 5 ms** |
 
+### Shorter jumps, since version 1.1.007
+
+Up to 1.1.006 a jump could land 450 samples (10 ms) from the platter, to find a place where the waves match. 150 samples (3.4 ms) are better: the program then waits for a moment when they match near the platter. **[run]** SC's compiled code with the same 19 songs:
+
+| | Kicks damaged | Kicks untouched | Kicks land within, worst song | Hats and claps land within | Million instructions a second |
+|---|---|---|---|---|---|
+| 1.1.006, 10 ms | 12 of 296 | 57 % | 3.4 ms, 15.1 | 18.2 ms | 3.5 |
+| **1.1.007, 3.4 ms** | **8 of 296** | **71 %** | 3.5 ms, 15.9 | 14.0 ms | 1.9 |
+
+At +16 and -16 % nothing changes. In the model, 5 ms gave nearly the same result. Jumps closer together (`LIMIT` 500 or 600 instead of 800) are worse: at +16 and -16 %, 15 to 53 % of the kicks are then damaged.
+
 ## Open questions
 
-1. **Has SC's ARM processor enough time?** In 1.1.005 it had not. [What was wrong, and what was changed](modifying.md#the-new-pitch-lock). In the simulation, 1.1.006 needs about 15 % of the time. `NEW` and `LOAD` on the [measurement page](modifying.md#measurement-page) show it on the turntable.
+1. **Has SC's ARM processor enough time?** In 1.1.005 it had not. [What was wrong, and what was changed](modifying.md#the-new-pitch-lock). 1.1.006 works on the turntable. In the simulation it needs about 15 % of the time; `NEW` and `LOAD` on the [measurement page](modifying.md#measurement-page) show how much it is on the turntable, but have not been reported yet.
 2. **May the ARM write into the variables of the DSP while it runs?** It reads received audio there all the time **[code]**, but it is not known whether the original ever writes outside the mailbox while the DSP runs. The DSP counts `70B1` up at every sample, so a value written at the same moment can be lost. The ARM has to check that the splice has begun.
 3. **How long does the DSP wait for the SDRAM?** In the emulator, pitch lock takes about 1,000 of 2,143 clock cycles per sample, without these waits.
 4. The end of the ring in SDRAM, playing backwards, loops and cue jumps have not been tried with the new code. Scratching is no problem: pitch lock is [off](modifying.md#pitch-lock-and-scratching) then.

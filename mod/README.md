@@ -1,7 +1,7 @@
 # Modified firmware
 
 New code for the MD processor of the SL-DZ1200: MP3 up to 320 kbps, ordinary MP3 and WAV files from the SD card, and cards larger than 2 GB with FAT32 or exFAT. SC shows the version when the unit is switched on.
-**All versions from 1.0 to 1.1.005 have been running on a real turntable. Version 1.1.006 and most of what was new in 1.1.005 have only been simulated.** What was seen there, what it does, how it works, its limits and the order in which to try it are described in
+**All versions from 1.0 to 1.1.006 have been running on a real turntable. Of what was new in 1.1.005 and 1.1.006, only the new pitch lock has been reported from there; the rest, and version 1.1.007, have only been simulated.** What was seen there, what it does, how it works, its limits and the order in which to try it are described in
 [Changing the firmware](../docs/modifying.md). How to get back to the original: [Going back](../docs/rollback.md).
 
 ```sh

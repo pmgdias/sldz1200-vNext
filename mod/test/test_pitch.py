@@ -46,7 +46,7 @@ class Deck(Screens):
         for name, form, v in (("platter_follow", "<H", 1), ("platter_lock_count", "<i", 60), ("play_ahead", "<i", 650), ("dsp_program", "<B", 0)):
             self.uc.mem_write(self.at[name], struct.pack(form, v))
         self.set(0x0C, 1)
-        self.uc.mem_write(self.at["cfg_block"] + 12, struct.pack("<I", 0xFFFFFFF7 if new else 0xFFFFFFFF))
+        self.uc.mem_write(self.at["cfg_block"] + 12, struct.pack("<I", 0xFFFFFFFF if new else 0xFFFFFFEF))
         self.s, self.sound, self.base, self.since, self.count, self.fade, self.splices, self.own = 0, at, at, 0, 0, None, [], 0
         self.fast = self.slow = 0
         self.passes, self.taken, self.loops = [], [], []
@@ -346,7 +346,7 @@ def controls():
     ok = expect("ORIGINAL in the menu: nothing is changed in the DSP's variables, its own jumps", (table[:6], d.own > 3, d.own == len(d.splices)), ([8820] * 5 + [7056], True, True))
     d = Deck(x, 6).play(4)
     ok &= expect("NEW: the DSP does not jump by itself", (d.own <= 1, len(d.splices) > 5), (True, True))
-    for what, action in (("switched off in the menu", lambda: d.uc.mem_write(d.at["cfg_block"] + 12, b"\xFF" * 4)), ("PITCH LOCK off", lambda: d.set(0x0C, 0)),
+    for what, action in (("switched off in the menu", lambda: d.uc.mem_write(d.at["cfg_block"] + 12, b"\xEF\xFF\xFF\xFF")), ("PITCH LOCK off", lambda: d.set(0x0C, 0)),
                          ("scratching", lambda: d.uc.mem_write(d.at["platter_lock_count"], bytes(4))), ("pause", lambda: d.put(0xB4, 0x400)), ("no audio: short loop", lambda: d.put(0x8B, 0x1260))):
         d = Deck(x, 6).play(2)
         action()

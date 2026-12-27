@@ -53,7 +53,7 @@ void window_close(void);
 
 /* settings.c */
 enum { SET_BEND, SET_POINTS, SET_LOCK };                        /* lines of the page */
-u32 setting(int i);                                     /* SET_POINTS: 1 = the points belong to the song, 0 = to the card. SET_LOCK: 1 = pitch lock of the original, 0 = the new one */
+u32 setting(int i);                                     /* SET_POINTS: 1 = the points belong to the song, 0 = to the card. SET_LOCK: 1 = the new pitch lock, 0 = that of the original */
 
 /* points.c */
 enum { PAGE_QUESTION = 1, PAGE_NOT_CREATED, PAGE_NOT_SAVED };

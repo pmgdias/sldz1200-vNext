@@ -11,10 +11,12 @@ from unicorn.arm_const import UC_ARM_REG_PC, UC_ARM_REG_SP
 import test_browse
 from test_browse import ANGLE, BROWSER, EXECUTE, MAIN, MINUS, NEXT, PLUS, PREVIOUS, VINYL
 from test_card import expect
+from test_measure import symbols
 from test_names import NEW, OLD, Screen, far
 
 FUNCTION, TYPE_PLUS, TYPE_MINUS, BLOCK, SPEED = 0x1D, 0x1018, 0x1019, 0x1FF0, 0x9115C4
 OFF, ONE, TWO, FOUR = 2, 1, 3, 0                                # the two lowest bits of the word
+WITH_ORIGINAL = 0xFFFFFFEF                                      # bit 4: PITCH LOCK
 
 
 class Unit(Screen):
@@ -194,17 +196,40 @@ def menu():
     ok &= expect("DISPLAY ANGLE closes it, angle as before", (u.screen, u.get(0x0E)), (MAIN, 1))
     again = Unit(u.word)
     ok &= expect("switched off and on: still off", (again.hold(TYPE_PLUS), again.speed()), (None, 2048))
-    for angle in range(4):
+    for angle, word in [(a, w) for a in range(4) for w in (0xFFFFFFFF, WITH_ORIGINAL)]:                  # the longest texts have to be among them
+        u = Unit(word)
         u.set(0x0E, angle)
         u.menu()
         u.press(PREVIOUS, PREVIOUS)
-        u.shot(f"settings angle {angle}")
-        ok &= expect(f"angle {angle}: opens", u.screen, FUNCTION)
+        name = "ORIGINAL" if word == WITH_ORIGINAL else "NEW"
+        u.shot(f"settings angle {angle} {name}")
+        ok &= expect(f"angle {angle}, {name}: opens", u.screen, FUNCTION)
         page, seen, hidden = bytes(u.uc.mem_read(u.at["lcd_base_layer"], 0x4000)), u.picture, 0
         for y in range(42, 128):                               # everything below the title
             hidden += sum(page[128 * y + x] != 0 and seen[128 * y + x] != page[128 * y + x] for x in range(128))
         ok &= expect("  dots of the text hidden by the key legend", hidden, 0)
         u.run(6000)
+    return ok
+
+
+def lock():
+    """PITCH LOCK: NEW from the start, ORIGINAL if wanted, and what a unit with 1.1.005 or 1.1.006 has stored"""
+    asked = lambda u: u.call(symbols()["setting"], 2)
+    ok = True
+    for what, word in (("after INITIALIZE", 0xFFFFFFFF), ("NEW (TEST) chosen in 1.1.006", 0xFFFFFFF7), ("the same with PITCH BEND 4 % and WHOLE CARD", 0xFFFFFFF0)):
+        u = Unit(word)
+        ok &= expect(f"{what}: the new pitch lock", asked(u), 1)
+        u.menu()
+        u.press(PREVIOUS, PREVIOUS, PREVIOUS, PREVIOUS)
+        new = u.picture
+        u.press(PLUS)
+        ok &= expect("  + changes nothing", (u.word, u.picture == new), (word, True))
+        u.press(MINUS)
+        ok &= expect("  - : the original, the other settings stay", (u.word, asked(u), u.picture != new), (word & ~16, 0, True))
+        again = Unit(u.word)
+        ok &= expect("  switched off and on: still the original", asked(again), 0)
+        u.press(PLUS)
+        ok &= expect("  + : the new one again", (u.word, asked(u), u.picture == new), (word, 1, True))
     return ok
 
 
@@ -234,7 +259,7 @@ def surroundings():
     return ok & expect("less than 2 KB of the stack used (8 KB are there)", u.lowest > 0x17C0000 - 2048, True)
 
 
-PARTS = dict(bend=bend, effects=effects, menu=menu, surroundings=surroundings)
+PARTS = dict(bend=bend, effects=effects, menu=menu, lock=lock, surroundings=surroundings)
 
 if __name__ == "__main__":
     args = sys.argv[1:]

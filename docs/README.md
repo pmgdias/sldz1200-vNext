@@ -3,8 +3,8 @@
 Modified firmware for the Technics SL-DZ1200, and documentation of how the original works. New code is added to Panasonic's v2.3 programs; everything else in them stays as it is. Panasonic's source code and its
 documentation of the firmware are not available. What is known comes from analysing the two public update files.
 
-* **Current version:** 1.1.004, running on a real turntable since 26 December 2026. All versions are in the [changelog](../CHANGELOG.md).
-* **New, only simulated:** [1.1.006](#new-in-11006). It contains everything from [1.1.005](#new-in-11005), which has been running on the turntable since 26 December 2026, but of which only the new pitch lock has been tried there.
+* **Current version:** 1.1.006, reported from a real turntable on 27 December 2026. All versions are in the [changelog](../CHANGELOG.md).
+* **Still only simulated:** [1.1.007](#new-in-11007), and what is new in [1.1.005](#new-in-11005) and [1.1.006](#new-in-11006), except the new pitch lock, which works on the turntable. Everything up to 1.1.004 is in the table below.
 * **Before installing anything,** read [Going back to the original firmware](rollback.md). The way back works in the simulation, but has not been tried on the turntable yet.
 
 The firmware files belong to Panasonic and are not part of this repository, and neither are finished builds. To [build the firmware](modifying.md#building) you need the two original v2.3 files.
@@ -27,9 +27,17 @@ The firmware files belong to Panasonic and are not part of this repository, and 
 
 The most important limits: at most 999 songs on a card, no exFAT, and sample pads and panel data can only be saved to cards up to 2 GB. The rest is under [Limits of this version](modifying.md#limits-of-this-version).
 
+## New in 1.1.007
+
+As of 27 December 2026. Works in the simulation, not tried on the turntable yet.
+
+| ID | What |
+|---|---|
+| F28 | The [new pitch lock](modifying.md#new-pitch-lock) is on from the start, and ORIGINAL can be chosen in the menu. More kicks stay untouched |
+
 ## New in 1.1.006
 
-As of 26 December 2026. Built, and works in the simulation. Not tried on the turntable yet.
+As of 27 December 2026. The new pitch lock works on the turntable. The rest works in the simulation and has not been reported from the turntable yet.
 
 | ID | What |
 |---|---|
@@ -41,7 +49,7 @@ As of 26 December 2026. Built, and works in the simulation. Not tried on the tur
 
 ## New in 1.1.005
 
-As of 26 December 2026. All of it is built and works in the simulation. On the turntable only the new pitch lock has been tried so far, and there it sounded worse than the original (corrected in 1.1.006). What was decided about it is in the [backlog](backlog.md#f12-f15-f19-f20-and-f28-decisions-for-11005), under the IDs in the first column.
+As of 27 December 2026. All of it is built and works in the simulation. From the turntable only the new pitch lock has been reported so far: in 1.1.005 it sounded worse than the original, in 1.1.006 it works. What was decided about it is in the [backlog](backlog.md#f12-f15-f19-f20-and-f28-decisions-for-11005), under the IDs in the first column.
 
 | ID | Feature |
 |---|---|
@@ -51,13 +59,13 @@ As of 26 December 2026. All of it is built and works in the simulation. On the t
 | F15 | [A page for new settings](modifying.md#settings-and-pitch-bend) in the FUNCTION menu |
 | F12 | [Pitch bend](modifying.md#settings-and-pitch-bend) by 1, 2 or 4 % while TYPE - or + is held |
 | F19, F20 | [Cue pads and loop for each song](modifying.md#cue-points-for-each-song), in a folder `SLDZ1200` on the card. The unit asks before it creates the folder. Only for cards above 2 GB. **The first feature that writes to the music card** |
-| F28, F37 | [New pitch lock](modifying.md#new-pitch-lock), which is meant to leave kick drums whole. Off at first. **With 1.1.005 it should stay off** ([B6](backlog.md#bugs)). The first change of a DSP program |
+| F28, F37 | [New pitch lock](modifying.md#new-pitch-lock), which is meant to leave kick drums whole. Off at first. **With 1.1.005 it should stay off;** it works from 1.1.006 on. The first change of a DSP program |
 
 ## Still to be tried on the turntable
 
 The most important tests that are open. The complete list is in the [backlog](backlog.md#tests-on-the-turntable).
 
-* The new pitch lock in 1.1.006 (T24), DIGITAL OUT (T25)
+* The new pitch lock in 1.1.007 (T28) and its figures (T24), DIGITAL OUT (T25)
 * Everything else that was new in 1.1.005 (T19 to T23), the cue points for each song with a card whose music exists elsewhere
 * Going back to the original firmware (T1)
 * Ten minutes or more of 320 kbps at +16 % (T4)

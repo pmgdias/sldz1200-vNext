@@ -1,4 +1,4 @@
-/* SC processor: a better PITCH LOCK (method D of docs/pitch-lock.md). Off until it is switched on in the FUNCTION menu.
+/* SC processor: a better PITCH LOCK (method D of docs/pitch-lock.md). The FUNCTION menu can bring back the original's.
 
    With pitch lock the DSP plays at normal speed and has to jump to the place of the platter from time to time. The original jumps blindly and hits about half of all kick
    drums. Here the ARM processor listens ahead in the audio that is already in memory, and chooses jumps where the wave repeats itself, away from attacks. The last jump
@@ -47,7 +47,7 @@ enum { SPEED = 0xBF, LOCK = 0xAC, POSITION = 0xB5, JUMP = 0xC4, TABLE = 0x29A7, 
 #define FADE 1024                                       /* samples of a normal jump, */
 #define CUT 256                                         /* and of a short one right before a kick */
 #define TOLERANCE 88                                    /* 2 ms: a kick that is nearer to its place than this is left alone */
-#define REACH 450                                       /* a jump may land so far from the platter */
+#define REACH 150                                       /* 3.4 ms: a jump may land so far from the platter. With 450, as in 1.1.006, fewer kicks stay untouched, see docs/pitch-lock.md */
 #define LIMIT 800
 #define LEAD 1800                                       /* 40 ms: plans have to be ready so long before */
 #define MARGIN 60                                       /* the timer comes every 44 samples */
@@ -806,7 +806,7 @@ void pitch_step(void)
     if (v.ready != READY)
         return;
     v.speed = (s16)DSP(SPEED);
-    if (!setting(SET_LOCK) && prop_get(0x0C) == 1 && dsp_program == 0 && DSP(LOCK) && platter_follow && platter_lock_count >= 41 && v.speed >= 1700 && v.speed <= 2400
+    if (setting(SET_LOCK) && prop_get(0x0C) == 1 && dsp_program == 0 && DSP(LOCK) && platter_follow && platter_lock_count >= 41 && v.speed >= 1700 && v.speed <= 2400
         && !(DSP(0xB4) & 0x600) && DSP(0x8B) == 0x6220) {       /* not paused, no jump of the player, and not the short loop that is played when there is no audio */
         if (!v.on)
             begin();
