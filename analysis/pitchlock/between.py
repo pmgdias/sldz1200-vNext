@@ -9,7 +9,7 @@
 
 A jump is a cross-fade between two places. Its flaw is the difference of the two pieces, weighted with the smaller share of the fade, against the level of the 150 ms around it: 0 dB
 is as loud as the music itself, and two pieces that have nothing in common give about -8 dB. It is measured in three bands. Above -10 dB counts as a flaw here; no listening test
-stands behind this limit. The songs are only read.
+stands behind this limit. What is quieter than -70 dB counts as silence, where nothing can be heard. The songs are only read.
 """
 import os
 import sys
@@ -118,7 +118,7 @@ def flaws(x, splices):
     for s, r, q, f in splices:
         c = r + f // 2
         if c > 3300 and c + 3300 < len(m) and q + f < len(m):
-            out.append([10 * np.log10((np.sum((ramp(f) * (b[r:r + f] - b[q:q + f])) ** 2) + 1) / ((v[c + 3300] - v[c - 3300]) / 6600 * f + 1)) for b, v in zip(bands, sums)])
+            out.append([10 * np.log10((np.sum((ramp(f) * (b[r:r + f] - b[q:q + f])) ** 2) + 1) / ((v[c + 3300] - v[c - 3300]) / 6600 * f + 100 * f)) for b, v in zip(bands, sums)])
     return out
 
 

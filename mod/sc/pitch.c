@@ -1,13 +1,13 @@
 /* SC processor: a better PITCH LOCK (method D of docs/pitch-lock.md). The FUNCTION menu can bring back the original's.
 
    With pitch lock the DSP plays at normal speed and has to jump to the place of the platter from time to time. The original jumps blindly and hits about half of all kick
-   drums. Here the ARM processor listens ahead in the audio that is already in memory, and chooses jumps where the wave repeats itself, away from attacks. The last jump
-   before every kick puts this kick at its exact place.
+   drums. Here the ARM processor listens ahead in the audio that is already in memory, and looks for the sequence of jumps that will be heard least, see "planning". Every kick is
+   heard at its exact place, and whole.
 
    Four parts:
-   - listen_64(): in the main loop. Makes a coarse copy of the next three seconds and finds attacks, and places where a kick may begin.
+   - listen_64(): in the main loop. Makes coarse copies of the next three seconds, for bass, middle and treble, and finds places where a kick may begin.
    - detect(): in the main loop. Learns the kick of the song and finds it everywhere, see "which sounds are kicks".
-   - plan(): in the main loop. Decides where the next jump begins and how far it goes, up to a quarter of a second in advance.
+   - plan(): in the main loop. Decides on the jumps up to the next kick, about half a second in advance.
    - vn_tick(): in the interrupt of the 1 ms timer. Gives a jump to the DSP when the sound has arrived there.
 
    One pass of the main loop can take 25 ms and more, most of it for drawing, and in that time the four tasks take turns of 1 ms. So every pass does what is left to do, for up to a
@@ -36,7 +36,7 @@ extern const s16 play_ring_audio[];
 extern volatile u16 platter_follow;
 extern volatile int platter_lock_count, platter_nominal_speed;
 extern volatile u8 dsp_program;
-extern int play_ahead;                                  /* blocks of 588 samples that are ready from the platter on */
+extern int play_ahead, play_behind;                     /* blocks of 588 samples that are ready from the platter on, and before it */
 
 /* memory of the DSP, by its own addresses */
 #define DSP(a) (*(volatile u16 *)(0x40000 + 2 * (a)))
@@ -46,26 +46,25 @@ enum { SPEED = 0xBF, LOCK = 0xAC, POSITION = 0xB5, JUMP = 0xC4, TABLE = 0x29A7, 
 
 #define RING 882000
 #define SECOND 44100
-#define FADE 1024                                       /* samples of a normal jump, */
-#define CUT 256                                         /* and of a short one right before a kick */
-#define TOLERANCE 88                                    /* 2 ms: a kick that is nearer to its place than this is left alone */
-#define REACH 150                                       /* 3.4 ms: a jump may land so far from the platter. With 450, as in 1.1.006, fewer kicks stay untouched, see docs/pitch-lock.md */
-#define LIMIT 800
-#define LEAD 1800                                       /* 40 ms: plans have to be ready so long before */
+#define FADE 1024                                       /* samples of a jump */
+#define TOLERANCE 48                                    /* 1.1 ms: a kick that is so near to its place costs nothing */
+#define LIMIT 2600                                      /* 59 ms: farther from the platter the sound never is, unless something has gone wrong */
+#define LEAD 1800                                       /* 40 ms: jumps have to be ready so long before */
 #define MARGIN 60                                       /* the timer comes every 44 samples */
 
 #define READY 0x50495443
 #define COARSE 32768                                    /* one value for 8 samples: 5.9 s */
-#define LOW 8192                                        /* one value for 32 samples (a "step"): 5.9 s of the sound below 400 Hz */
+#define LOW 8192                                        /* one value for 32 samples (a "step"): 5.9 s */
+#define TREBLE 2048                                     /* one value for 128 samples: 5.9 s */
+#define LEVELS 512                                      /* one value for 512 samples: 5.9 s */
 #define RISES 128                                       /* steps: 93 ms */
 #define FOUND 128
 #define KICKS 64
-#define ATTACKS 256
 #define AGAIN 1000                                      /* ms until the next attempt after a late jump, twice as long every time, */
 #define LONGEST 16000                                   /* up to this */
-#define MOST 8                                          /* ms in one pass of the main loop. The original lets the player keep its turn for 50 ms after a key */
+#define MOST 11                                         /* ms in one pass of the main loop. The original lets the player keep its turn for 50 ms after a key */
 
-struct jump { int s, from, to, fade; };                 /* at time s, from the place "from" to the place "to" */
+struct jump { int s, from, to; };                       /* at time s, from the place "from" to the place "to" */
 
 static struct {
     u32 ready;                                          /* READY = the code has been copied to internal RAM */
@@ -74,7 +73,8 @@ static struct {
     volatile u8 synced, lost;                           /* lost: a jump came too late, the plans have to be made again */
     volatile u8 taken;                                  /* 1 = the jumps are planned here, 0 = the DSP makes them as in the original */
     volatile u8 alone;                                  /* the main loop keeps its turn */
-    u8 anchoring;
+    u8 changed;                                         /* the music in memory is not the one that was analysed */
+    u8 state;                                           /* of the plans, see plan() */
     volatile u32 ms;                                    /* counted by the timer */
     u32 ended, resume, since;                           /* end of the last pass; when to try again; when the jumps were taken over */
     int hold;                                           /* how long to wait after the next late jump */
@@ -84,15 +84,15 @@ static struct {
     int now;                                            /* time, */
     int sound, platter;                                 /* and the two places at this time */
     int t, rd;                                          /* the last planned jump ends at this time and place */
-    int s;                                              /* up to this time everything has been decided */
     int front;                                          /* analysed up to here */
     int last_sample, speed;
-    int low1, low2, band1, band2, band3, band4;         /* filters: below 400 Hz, and from 100 to 600 Hz */
+    int low1, low2, band1, band2, band3, band4, below;  /* filters: below 400 Hz, from 100 to 600 Hz, and below 300 Hz */
     u32 after, earlier;                                 /* sums of energy[]: of the last 14 steps, and of the 28 before them */
-    int rough[8], roughest, was_attack;                 /* the last eight means of the change from sample to sample */
-    int found, attacks, kicks;                          /* numbers of entries so far */
+    u32 level_low, level_mid, level_high;               /* sums for levels[], which are not complete yet */
+    int found, kicks;                                   /* numbers of entries so far */
     int start, next_rise;                               /* the first step after the beginning; the first one where a rise may be */
     int least, risen;                                   /* a kick rises more than this; the last step that did */
+    int kept;                                           /* 1 = the pattern is from another place: it counts when it has been heard twice */
     int learned, tried, heard;                          /* 1 = there is a pattern; steps when a better one was looked for, and when a kick was heard last */
     int in_vain;                                        /* attempts to learn one, 2 at most */
     int active, fresh;                                  /* 1 = the kicks come from the pattern; until then their number in fresh_kick[] */
@@ -100,25 +100,24 @@ static struct {
     int blocked;                                        /* the last kick */
     int reference;                                      /* 1 = the first kick has been stored */
     int choices, one_of, other;                         /* learning: these two are compared next. choices = 0: not learning */
-    int best, best_to, best_from, best_s, best_fade, try_s, kick, due, last;
     volatile struct jump queue[4];                      /* "from" within the ring */
     volatile u32 put, got;
     volatile int busy;                                  /* ticks until the last jump is over */
     u16 table[17];                                      /* original_table: the DSP's own jumps */
-    int refining;                                       /* 1 = the exact place for the best attempt is still to be found */
 } v FASTDATA;
 static s16 one[520] FASTDATA, two[560] FASTDATA;        /* pieces that are compared */
-static s16 half[352] FASTDATA;                          /* the same at half the rate */
 static u32 energy[64] FASTDATA;                         /* from 100 to 600 Hz, for every step */
 static s16 rises[RISES] FASTDATA;                       /* how much its level jumps up there */
 static s16 coarse[COARSE] LARGE;
-static s16 low[LOW] LARGE;
+static s16 low[LOW] LARGE;                              /* below 400 Hz */
+static s16 mid[LOW] LARGE;                              /* above 300 Hz, half as large */
+static u32 treble[TREBLE] LARGE;                        /* how loud it is there under a fade that begins here */
+static struct { u32 low, mid, high; } levels[LEVELS] LARGE;             /* sums of squares */
 static struct { int at, jump; } found[FOUND] LARGE;     /* places where a kick may begin, in steps */
 static int kick[KICKS] LARGE;                           /* places of the kicks */
 static int fresh_kick[KICKS] LARGE;                     /* the same with a new pattern, until it has been compared with everything in front of the platter */
 static u32 rising[LOW / 32] LARGE;                      /* one bit for every step: a kick may begin 3 to 11 steps later */
 static struct { int at, jump, known; u32 alike; } choice[8] LARGE;
-static int attack[ATTACKS] LARGE;
 
 /* ---- arithmetic */
 
@@ -137,8 +136,8 @@ FAST static u32 root(u32 x)
     return r & ~t;
 }
 
-/* a / b for results below 65536: 48 clocks, the function of the library needs more than 1,000 from flash */
-SMALL static u32 ratio(u32 a, u32 b)
+/* a / b for results below 65536: 60 clocks with the call, the function of the library needs more than 1,000 from flash */
+FAST __attribute__((noinline)) static u32 ratio(u32 a, u32 b)
 {
     u32 q = 0, t;
     asm(".set bit, 15\n"
@@ -241,14 +240,15 @@ SMALL static const u32 *eight(const u32 *p, int *sum, int *change, int *before)
     return p;
 }
 
-/* 64 samples: eight coarse values, two steps, one value for the attacks */
+/* 64 samples: eight coarse values, two steps, one value for the treble */
 FAST static void listen_64(void)
 {
     int k, i, sum, change = 0, before = v.last_sample, place = v.front, n;
     const u32 *p = samples(place), *end = (const u32 *)play_ring_audio + RING;
     s16 *to = &coarse[(place >> 3) & (COARSE - 1)];
     static s16 c[8] FASTDATA;                           /* the stack would be slower */
-    u32 mean;
+    static u32 loud[16] FASTDATA;                       /* the last ones, how loud the treble is */
+    u32 heard;
     int band1 = v.band1, band2 = v.band2, band3 = v.band3, band4 = v.band4;
     for (k = 0; k < 8; k++) {
         sum = 0;
@@ -263,10 +263,18 @@ FAST static void listen_64(void)
         v.low1 += (y - v.low1) * 215 >> 8;
         v.low2 += (v.low1 - v.low2) * 215 >> 8;
         n = (place >> 5) + k;
-        low[n & (LOW - 1)] = v.low2 >> 4;
+        y = v.low2 >> 4;
+        low[n & (LOW - 1)] = y;
+        v.level_low += y * y >> 6;
         sum = 0;
         for (i = 0; i < 4; i++) {                       /* two high passes of 100 Hz and two low passes of 600 Hz */
             y = c[4 * k + i] << 4;
+            v.below += (y - v.below) * 74 >> 8;
+            if (!i) {
+                int m = (y - v.below) >> 5;
+                mid[n & (LOW - 1)] = m;
+                v.level_mid += m * m >> 6;
+            }
             band1 += (y - band1) * 28 >> 8;
             y -= band1;
             band2 += (y - band2) * 28 >> 8;
@@ -283,16 +291,26 @@ FAST static void listen_64(void)
     v.band2 = band2;
     v.band3 = band3;
     v.band4 = band4;
-    mean = 0;                                           /* attack: more than 2.2 times the change of the last 12 ms */
-    for (k = 0; k < 8; k++)
-        mean += v.rough[k];
-    if (change > v.roughest)
-        v.roughest = change;
-    n = change * 80 > (int)(mean * 22) + 80 * 64 && change > v.roughest / 10;
-    if (n && !v.was_attack)
-        attack[(v.attacks++) & (ATTACKS - 1)] = place;
-    v.was_attack = n;
-    v.rough[place >> 6 & 7] = change;
+    /* how much the sound changes from sample to sample is a measure for the treble. Weighted as in unlike() */
+    change >>= 6;
+    if (change > 8191)
+        change = 8191;
+    n = place >> 6;
+    loud[n & 15] = heard = change * change >> 6;
+    v.level_high += heard;
+    if (n & 1) {
+        heard = 0;
+        for (k = 0, i = 1; k < 8; k++, i += 8 * k)      /* 1, 9, 25 ... 225 */
+            heard += (loud[(n - k) & 15] + loud[(n + 1 + k) & 15]) * i;
+        treble[(n - 15) >> 1 & (TREBLE - 1)] = heard >> 6;
+    }
+    if ((n & 7) == 7) {
+        n = place >> 9 & (LEVELS - 1);
+        levels[n].low = v.level_low;
+        levels[n].mid = v.level_mid;
+        levels[n].high = v.level_high;
+        v.level_low = v.level_mid = v.level_high = 0;
+    }
     v.front = place + 64;
 }
 
@@ -324,85 +342,7 @@ SMALL static void rise(int n)                          /* a part of listen_64(),
         without_pattern();
 }
 
-/* for touching, skipping or repeating an attack or the body of a kick; 32768 = 1 */
-FAST static int penalty(int from, int to, int fade)
-{
-    int high = (from > to ? from : to) + fade, first = from < to ? from : to, k, worst = 0;
-    for (k = v.kicks - 1; k >= 0 && k >= v.kicks - KICKS; k--) {
-        int p = kick[k & (KICKS - 1)];
-        if (p + 8200 < first)
-            break;
-        if (p - 200 >= high)
-            continue;
-        if (p + 1300 > first)
-            return 31130;
-        if (p + 6600 > first)
-            worst = 19660;
-    }
-    for (k = v.attacks - 1; k >= 0 && k >= v.attacks - ATTACKS; k--) {
-        int p = attack[k & (ATTACKS - 1)];
-        if (p + 900 <= first)
-            break;
-        if (p - 260 < high)
-            return 26214;
-    }
-    return worst;
-}
-
 /* ---- comparing */
-
-/* the best place between low and high for a jump from "from". middle = where it should land, spread = half the width of the preference, weight = its strength.
-   First every 16 samples with pieces at half the rate, then every 8 samples around the best one */
-FAST static int search(int from, int low, int high, int middle, int spread, int weight, int *to)
-{
-    int n = FADE / 8, first = low >> 3, places = (high >> 3) - first, i, best = -100000, at = 0, end, c, k, inverse = ratio(256 << 12, spread);
-    u32 ra, bb = 0;
-    if (places <= 0)
-        return best;
-    if (places > (int)(sizeof two / 2) - n - 1)
-        places = sizeof two / 2 - n - 1;
-    k = (from >> 3) & (COARSE - 1);
-    for (i = 0; i < n; i++)
-        one[i] = coarse[(k + i) & (COARSE - 1)];
-    k = first & (COARSE - 1);
-    for (i = 0; i < places + n + 1; i++)
-        two[i] = coarse[(k + i) & (COARSE - 1)];
-    scale(one, n, two, places + n + 1, 11);
-    middle -= from & 7;
-
-    for (i = 0; i < n / 2; i++)
-        half[i] = one[2 * i] + one[2 * i + 1];
-    end = (places + n + 1) / 2;
-    for (i = 0; i < end; i++)
-        half[n / 2 + i] = two[2 * i] + two[2 * i + 1];
-    ra = root(product(half, half, n / 2));
-    for (i = 0; i < n / 2; i++)
-        bb += half[n / 2 + i] * half[n / 2 + i];
-    for (i = 0; 2 * i < places; i++) {
-        int off = ((first + 2 * i) * 8 - middle) * inverse >> 12;
-        c = likeness(product(half, half + n / 2 + i, n / 2), ra, bb) - (off * off >> 8) * weight / 256;
-        if (c > best) {
-            best = c;
-            at = 2 * i;
-        }
-        k = half[n + i];
-        c = half[n / 2 + i];
-        bb += k * k - c * c;
-    }
-
-    best = -100000;
-    ra = root(product(one, one, n));
-    end = at + 2 < places ? at + 2 : places;
-    for (i = at ? at - 1 : 0; i < end; i++) {
-        int off = ((first + i) * 8 - middle) * inverse >> 12;
-        c = likeness(product(one, two + i, n), ra, product(two + i, two + i, n)) - (off * off >> 8) * weight / 256;
-        if (c > best) {
-            best = c;
-            *to = (first + i) * 8 + (from & 7);
-        }
-    }
-    return best;
-}
 
 /* where in two[] is the sound most like the n values of one[]? Looks at the first "places" ones; both have to be scaled, and two[] needs n + places values */
 FAST static int align(int n, int places, int *value)
@@ -421,14 +361,24 @@ FAST static int align(int n, int places, int *value)
     return best;
 }
 
-/* the exact place near "to", at the full sampling rate, with 512 samples from the middle of the fade */
+/* the exact place within 34 samples of "to", with 448 samples from the middle of the fade: first at a quarter of the sampling rate, then the five places around the best one */
 FAST static int refine(int from, int to)
 {
-    int value, middle = (FADE - 512) / 2;
-    mono(one, from + middle, 512);
-    mono(two, to + middle - 10, 533);
-    scale(one, 512, two, 533, 10);
-    return to - 10 + align(512, 21, &value);
+    int value, i, middle = (FADE - 448) / 2;
+    mono(one, from + middle, 448);
+    mono(two, to + middle - 34, 516);
+    for (i = 0; i < 129; i++) {
+        if (i < 112)
+            one[i] = (one[4 * i] + one[4 * i + 1] + one[4 * i + 2] + one[4 * i + 3]) >> 2;
+        two[i] = (two[4 * i] + two[4 * i + 1] + two[4 * i + 2] + two[4 * i + 3]) >> 2;
+    }
+    two[129] = 0;
+    scale(one, 112, two, 130, 11);
+    to += 4 * align(112, 18, &value) - 34;
+    mono(one, from + middle, 448);
+    mono(two, to + middle - 2, 453);
+    scale(one, 448, two, 453, 10);
+    return to - 2 + align(448, 5, &value);
 }
 
 /* ---- which sounds are kicks
@@ -582,7 +532,7 @@ RARE static void decide(void)
     if (v.scan < v.start)
         v.scan = v.start;
     v.learned = 1;
-    v.active = v.fresh = v.reference = 0;               /* the plans go on with the kicks that are known, see complete() */
+    v.active = v.fresh = v.reference = v.kept = 0;      /* the plans go on with the kicks that are known, see complete() */
     v.pending = v.hit = -1;
     v.blocked = v.scan - 1000;
     v.heard = v.front >> 5;
@@ -597,7 +547,7 @@ RARE static void complete(void)
         if (fresh_kick[k & (KICKS - 1)] > v.platter)
             kick[v.kicks++ & (KICKS - 1)] = fresh_kick[k & (KICKS - 1)];
     v.active = 1;
-    v.anchoring = v.refining = 0;
+    v.kept = 0;
 }
 
 /* the next two of them */
@@ -686,7 +636,7 @@ FAST static int detect(int ahead)
         add_kick();
     else if (v.learned && now - v.scan >= PATTERN + 64)
         scan();
-    else if (v.learned && !v.active)
+    else if (v.learned && !v.active && (!v.kept || v.fresh > 1))
         complete();
     else if (!ahead)
         return 0;
@@ -697,7 +647,7 @@ FAST static int detect(int ahead)
         if (v.in_vain < 2)
             v.in_vain++;
         if (v.learned && now - v.heard > 4134) {        /* not heard for 3 s */
-            v.learned = v.active = v.least = v.in_vain = 0;
+            v.learned = v.active = v.least = v.in_vain = v.kept = 0;
             without_pattern();
         }
         return choose();
@@ -706,142 +656,397 @@ FAST static int detect(int ahead)
     return 1;
 }
 
-/* up to this place all kicks are known */
-SMALL static int known(void) { return v.active ? (v.scan - 61) * 32 : v.front - 58 * 32; }
+/* ---- planning
 
-/* ---- planning */
+   The sound may jump to any place where it is near enough to the platter, as long as every kick is heard at its exact place and its first 150 ms are left alone. So from one kick to
+   the next there are many possible sequences of jumps, and the plan looks for the one that will be heard least. What it calls "way" is the place in the music minus the time; between
+   two jumps it does not change. The ways are 64 samples apart, a "column", and there is a cost for each of them.
+
+   Every 512 samples ("round") the cost of the cheapest way is taken, and what it would cost to jump from there to each of the others: how different the two sounds are that will be
+   faded into each other. For the bass and the middle that is the difference itself, each compared with its own level around, or else the bass would decide alone. The waves of the
+   treble never match, so there only its loudness under the fade counts: the jump goes where it is quiet. It costs a little, too, to be away from the platter. When the next kick has
+   been reached, the cheapest way there is followed back. Without a kick within 0.75 s, half a second is calculated and the first 0.3 s of it are used.
+
+   To follow only the cheapest way at every round is as good as following all of them. The numbers come from tests with real songs, see docs/pitch-lock.md, "Between the kicks". */
+
+#define ROUND 512
+#define ROUNDS 72
+#define JUMPS 128
+#define COLUMNS 64                                      /* the columns repeat after so many: at most this many are in use at a time */
+#define FAR 65535
+#define ONE 4096                                        /* cost 1: a difference as loud as the music itself */
+#define BODY 6615                                       /* 150 ms of a kick are left alone, */
+#define FRONT 160                                       /* and what comes right before it */
+#define FARTHEST 1400
+#define START 5300                                      /* 0.12 s: a plan begins so much later than now, at least. Then there is enough time to make it */
+#define EARLIER 20000                                   /* 0.45 s: so long before it is needed, a plan is made, */
+#define ORDER 9000                                      /* and 0.2 s before, a jump is ordered */
+
+static struct {
+    int s, place, way;                                  /* the plan begins at this time, with the platter at this place, and with the sound on this way (column 0) */
+    int speed, reach, far;                              /* jumps go at most "reach" away from the platter. "far" is the farthest column */
+    int round, rounds, used;                            /* the next one to be calculated; how many there are; so many are used */
+    int left, right;                                    /* columns in use */
+    int next, exact, jumps;                             /* numbers in jump[]: the next one to be ordered, the next one whose exact place has to be found, and the end */
+    int last;                                           /* the way after the last one */
+    int until;                                          /* here the next plan begins */
+} plans FASTDATA;
+static u16 cost[COLUMNS] FASTDATA, landing[2][COLUMNS] FASTDATA;        /* of every way now, and of those that begin one or two rounds later */
+static u32 landed[ROUNDS + 3][2] LARGE;               /* one bit: at this round, the way in this column begins with a jump, */
+static s16 origin[ROUNDS + 3] LARGE;                    /* from this column */
+static struct { int s, way; } jump[JUMPS] LARGE;
 
 /* not more than a few seconds away, so 32 bits are enough */
 SMALL static int platter_at(int s) { return v.platter + ((s - v.now) * v.speed >> 11); }
+SMALL static int plan_at(int s) { return plans.place + ((s - plans.s) * plans.speed >> 11); }       /* the same as it was when the plan was made */
 FAST static int samples_heard(int n)                    /* while the platter moves on by n samples: n * 2048 / speed */
 {
     int m = ratio((u32)(n < 0 ? -n : n) << 5, v.speed) << 6;                            /* below 90,000 samples: two steps, so that nothing overflows */
     m += ratio((((u32)(n < 0 ? -n : n) << 5) - (u32)(m >> 6) * v.speed) << 6, v.speed);
     return n < 0 ? -m : m;
 }
-SMALL static int time_of(int place) { return v.now + samples_heard(place - v.platter); }
 
-FAST static void order(int s, int to, int fade)
+FAST static void order(int s, int to)
 {
     volatile struct jump *j = &v.queue[v.put & 3];
     j->s = s;
     j->from = (v.rd + s - v.t) % RING;
     j->to = to % RING;
-    j->fade = fade;
     v.put++;
-    v.t = s + fade;
-    v.rd = to + fade;
+    v.t = s + FADE;
+    v.rd = to + FADE;
 }
 
-SMALL static int cube(int x) { return (x * x >> 15) * x >> 15; }      /* 32768 = 1 */
+/* how different are the sounds a and b? One value for 32 samples. Sum of the squares, weighted with the square of the smaller share of a fade over 32 values: 1, 9, 25 ... 225.
+   A third of the time that all of this takes is spent here: 10 clocks for each value */
+SMALL static u32 unlike(const s16 *a, const s16 *b, const s16 *c, const s16 *d)
+{
+    u32 all = 0;
+    asm(".macro one_value x, y, at\n"
+        "ldrsh r5, [\\x, #\\at]\n"
+        "ldrsh r6, [\\y, #\\at]\n"
+        "sub r5, r5, r6\n"
+        "mla r7, r5, r5, r7\n"
+        ".endm\n"
+        ".set k, 0\n"
+        ".rept 8\n"
+        "mov r7, #0\n"
+        "one_value %1, %2, (4 * k)\n"                   /* bass: every second value */
+        "one_value %1, %2, (60 - 4 * k)\n"
+        "one_value %3, %4, (4 * k)\n"
+        "one_value %3, %4, (4 * k + 2)\n"
+        "one_value %3, %4, (60 - 4 * k)\n"
+        "one_value %3, %4, (62 - 4 * k)\n"
+        "mov r5, #((2 * k + 1) * (2 * k + 1))\n"
+        "mla %0, r7, r5, %0\n"
+        ".set k, k + 1\n"
+        ".endr\n"
+        ".purgem one_value" : "+&r"(all) : "r"(a), "r"(b), "r"(c), "r"(d) : "r5", "r6", "r7", "cc", "memory");
+    return all;
+}
+
+/* n values from place "at", so that a level of 1 becomes 90. The largest ones are cut off: then the sums in unlike() fit into 32 bits */
+FAST static void even(s16 *to, const s16 *from, int at, int n, u32 level)
+{
+    u32 r = root(level);
+    int by = ratio(10692000, r < 200 ? 200 : r);        /* level = sum of 208 squares / 64 */
+    for (; n; n--) {
+        int x = from[at++ & (LOW - 1)] * by >> 16;
+        *to++ = x > 500 ? 500 : x < -500 ? -500 : x;
+    }
+}
+
+/* one round */
+FAST static void search(void)
+{
+    int s = plans.s + plans.round * ROUND, platter = plan_at(s), place = s + plans.way, i, k, c;
+    int middle = platter - place, left = (middle - plans.far + 63) >> 6, right = (middle + plans.far) >> 6;            /* the platter is "middle" / 64 columns away from the first one */
+    int best = 0, nearest = 0, blocked = 0, first[4], last[4];
+    u32 least = FAR, lowest = FAR;
+    u16 *now = landing[plans.round & 1];
+    for (c = plans.left; c < left; c++)
+        cost[c & (COLUMNS - 1)] = FAR;
+    for (c = plans.right; c > right; c--)
+        cost[c & (COLUMNS - 1)] = FAR;
+    plans.left = left;
+    plans.right = right;
+    for (k = v.kicks - 1; k >= 0 && k >= v.kicks - KICKS && blocked < 4; k--) {         /* columns from which, and to which, a jump would touch a kick */
+        int from = kick[k & (KICKS - 1)] - place;
+        if (from - FRONT - FADE >= right * 64)
+            continue;
+        if (from + BODY <= left * 64)
+            break;
+        first[blocked] = ((from - FRONT - FADE) >> 6) + 1;
+        last[blocked++] = (from + BODY - 1) >> 6;
+    }
+    for (c = left; c <= right; c++) {
+        int off = c * 64 - middle;
+        u32 m = cost[k = c & (COLUMNS - 1)];
+        if (now[k] < m) {
+            m = now[k];
+            landed[plans.round][k >> 5] |= 1u << (k & 31);
+        }
+        now[k] = FAR;
+        if (m == FAR)
+            continue;
+        m += off * off * 11 >> 16;
+        cost[k] = m = m < FAR ? m : FAR - 1;
+        if (m < lowest) {
+            lowest = m;
+            nearest = c;
+        }
+        if (m < least) {
+            for (i = 0; i < blocked && (c < first[i] || c > last[i]); i++)
+                ;
+            if (i == blocked) {
+                least = m;
+                best = c;
+            }
+        }
+    }
+    if (lowest < FAR && absolute(nearest * 64 - middle) * 4 > plans.reach * 5) {        /* too far away: then even the body of a kick has to be touched */
+        best = nearest;
+        least = lowest;
+        blocked = 0;
+    }
+    if (least < FAR && plans.round + 2 < plans.rounds) {
+        int from, to, start, n;
+        u32 bass = 0, rest = 0, high = 0, by;
+        const s16 *b, *d;
+        middle += FADE * (plans.speed - 2048) >> 11;    /* where the platter is at the end of the fade */
+        from = (middle - plans.reach + 63) >> 6;
+        to = (middle + plans.reach) >> 6;
+        start = from < best ? from : best;
+        n = ((to > best ? to : best) - start) * 2 + 32;
+        for (i = -6; i <= 6; i++) {                      /* 75 ms before and behind the platter */
+            k = ((platter >> 9) + i) & (LEVELS - 1);
+            bass += levels[k].low;
+            rest += levels[k].mid;
+            high += levels[k].high;
+        }
+        even(one, low, (place >> 5) + start * 2, n, bass);
+        even(two, mid, (place >> 5) + start * 2, n, rest);
+        if (high < 8192)
+            high = 8192;
+        for (k = 0; high >> k >= 65536; k++)
+            ;
+        by = ratio(1664 << 16, high >> k);              /* the mean level is 1/104 of the sum; as loud as that, without a pause, costs a sixth */
+        least += ONE / 50 + ((treble[(place + best * 64) >> 7 & (TREBLE - 1)] >> k) * by >> 16);
+        b = one + (best - start) * 2;
+        d = two + (best - start) * 2;
+        for (c = from; c <= to; c++) {
+            int off = c * 64 - middle;
+            u32 m;
+            if (absolute(c - best) < 3)                 /* at least 4 ms */
+                continue;
+            for (i = 0; i < blocked && (c < first[i] || c > last[i]); i++)
+                ;
+            if (i < blocked)
+                continue;
+            m = least + ((treble[(place + c * 64) >> 7 & (TREBLE - 1)] >> k) * by >> 16) + (off * off * 11 >> 15) + (unlike(one + (c - start) * 2, b, two + (c - start) * 2, d) >> 15);
+            now[c & (COLUMNS - 1)] = m < FAR ? m : FAR - 1;             /* it lands two rounds later */
+        }
+        origin[plans.round + 2] = best;
+    }
+    for (k = v.kicks - 1; k >= 0 && k >= v.kicks - KICKS; k--) {        /* a kick that the platter reaches in this round: there the sound has to be at the same place */
+        int away = kick[k & (KICKS - 1)] - platter;
+        if (away < 0)
+            break;
+        if (away >= ROUND * plans.speed >> 11)
+            continue;
+        middle = away - samples_heard(away) + platter - place;
+        for (c = left - 1; c <= right + 1; c++) {
+            away = absolute(c * 64 - middle) - TOLERANCE;
+            if (away <= 0)
+                continue;
+            for (i = 0; i < 3; i++) {                   /* also the ways that just begin with a fade */
+                u16 *to = (i ? landing[i - 1] : cost) + (c & (COLUMNS - 1));
+                u32 m = *to;
+                if (m == FAR)
+                    continue;
+                m += away > 212 ? 45000 : away * away;  /* of two kicks without a pause between them, both are a little beside their place */
+                *to = m < FAR ? m : FAR - 1;
+            }
+        }
+    }
+    plans.round++;
+}
+
+FAST static void fill(void *to, u32 value, int n)
+{
+    u32 *p = to;
+    for (; n; n--)
+        *p++ = value;
+}
+
+/* does the memory still contain the music that has been analysed? The player may have replaced it, for example behind the end of a loop */
+RARE static int same(int place)
+{
+    s16 x[64];
+    int i, k;
+    place &= ~63;
+    mono(x, place, 64);
+    for (i = 0; i < 64; i += 8) {
+        int sum = 0;
+        for (k = 0; k < 8; k++)
+            sum += x[i + k];
+        if (absolute((sum >> 3) - coarse[((place + i) >> 3) & (COARSE - 1)]) > 1)
+            return 0;
+    }
+    return 1;
+}
+
+/* up to this place all kicks are known */
+SMALL static int known(void) { return v.active ? (v.scan - 61) * 32 : v.front - 58 * 32; }
+
+/* up to this place of the platter it is possible to plan */
+SMALL static int limit(void)
+{
+    int all = v.front - 3584, kicks = known() - FARTHEST - FRONT - FADE;
+    return all < kicks ? all : kicks;
+}
+
+/* 0 = not enough is known */
+RARE static int begin_plan(void)
+{
+    int s = plans.until, k, rounds, next = 0, after = 0, off, first = plans.next == plans.jumps, reach = absolute(v.speed - 2048) * 31 / 8 + 230;
+    if (s < v.now + START)
+        s = v.now + START;
+    if (first && s < v.t)
+        s = v.t;
+    plans.s = s;
+    plans.place = platter_at(s);
+    plans.way = first ? v.rd - v.t : plans.last;
+    plans.speed = v.speed;
+    plans.reach = reach = reach < 552 ? 552 : reach > FARTHEST ? FARTHEST : reach;
+    rounds = limit() < plans.place ? 0 : samples_heard(limit() - plans.place) / ROUND;
+    for (k = v.kicks - 1; k >= 0 && k >= v.kicks - KICKS; k--) {        /* the next kick, not nearer than 0.12 s */
+        int away = kick[k & (KICKS - 1)] - plans.place;
+        if (away < 5300)
+            break;
+        after = next;
+        next = away;
+    }
+    if (after && after - next < 11000 && after < 32000 && plans.place + after < limit())       /* two that follow each other so soon belong together */
+        next = after;
+    k = next && next < 40000 ? samples_heard(next) / ROUND + 2 : 1000;
+    if (k <= 64 && k <= rounds)
+        rounds = plans.used = k;
+    else if (rounds >= 64) {
+        rounds = 43;
+        plans.used = 26;
+    } else if (s > v.now + START + 4000 || rounds < 10)                 /* wait: more will be known soon */
+        return 0;
+    else {
+        rounds = rounds > 43 ? 43 : rounds;
+        plans.used = rounds * 3 / 5;
+    }
+    plans.rounds = rounds;
+    plans.round = 0;
+    plans.until = s + plans.used * ROUND;
+    if (!same(plan_at(s + 1500)) || !same(plan_at(s + rounds * ROUND / 2)) || !same(plan_at(s + rounds * ROUND))) {
+        v.changed = 1;
+        return 0;
+    }
+    off = absolute(plans.place - s - plans.way);
+    if (off > 1900) {                                   /* very far away: to the platter, by the shortest way */
+        plans.next = plans.exact = plans.jumps;
+        if (s < v.t)
+            s = v.t;
+        order(s, platter_at(s));
+        plans.until = v.t;
+        return 1;
+    }
+    plans.far = reach * 7 / 5 > off + 100 ? reach * 7 / 5 : off + 100;
+    fill(cost, 0xFFFFFFFF, sizeof cost / 4);
+    fill(landing, 0xFFFFFFFF, sizeof landing / 4);
+    fill(landed, 0, sizeof landed / 4);
+    cost[0] = 0;
+    plans.left = plans.right = 0;
+    v.state = 1;
+    return 1;
+}
+
+/* follows the cheapest way back and writes down its jumps */
+RARE static void follow(void)
+{
+    int c, best = plans.left, i, n = 0, number = 0, pass;
+    for (c = best; c <= plans.right; c++)
+        if (cost[c & (COLUMNS - 1)] < cost[best & (COLUMNS - 1)])
+            best = c;
+    for (pass = 0; pass < 2; pass++) {                  /* first only their number */
+        for (i = plans.rounds - 1, c = best; i > 1; ) {
+            int k = c & (COLUMNS - 1), s;
+            if (!(landed[i][k >> 5] >> (k & 31) & 1)) {
+                i--;
+                continue;
+            }
+            i -= 2;
+            if (i < plans.used) {
+                if (!pass)
+                    n++;
+                else {
+                    s = plans.s + i * ROUND;
+                    k = (plans.jumps + --n) & (JUMPS - 1);
+                    jump[k].s = s;
+                    jump[k].way = plans.way + c * 64;
+                    if (plans.until < s + FADE)
+                        plans.until = s + FADE;
+                }
+            }
+            c = origin[i + 2];
+        }
+        if (!pass)
+            number = n;
+    }
+    plans.jumps += number;
+    plans.last = plans.way;
+    v.state = 2;
+}
+
+/* the jumps that have not been ordered yet do not count any more: a new plan, as soon as possible */
+SMALL static void drop(void)
+{
+    plans.exact = plans.jumps = plans.next;
+    plans.until = 0;
+    v.state = 0;
+}
 
 /* one step; 0 = nothing to do for the moment */
 FAST static int plan(void)
 {
-    int way = v.speed > 2048 ? 1 : -1, k = 0, p, off, late, need, from, to, c, low, high, aim, drift;
-
-    if (v.put - v.got >= 3)
-        return 0;
-    if (v.refining) {                                   /* in a step of its own, because it takes as long as a search */
-        v.refining = 0;
-        if (v.best_s > v.t && v.best_s > v.now + LEAD / 2) {
-            to = v.best_to;
-            if (v.best_fade == FADE)
-                to = refine(v.rd + v.best_s - v.t, to);
-            order(v.best_s, to, v.best_fade);
-        }
-        v.s = v.due > v.t ? v.due : v.t;
+    int s, k = plans.next & (JUMPS - 1);
+    if (v.state != 1 && plans.until && absolute(platter_at(plans.until) - plan_at(plans.until)) > 200) {
+        drop();                                         /* the tempo has changed */
         return 1;
     }
-    if (v.anchoring) {                                  /* the last jump before a kick: tries several moments */
-        int i = v.try_s;
-        if (i < v.last + CUT - FADE) {
-            v.try_s += 330;
-            from = v.rd + i - v.t;
-            to = v.kick - v.due + i;
-            if ((to > from ? to : from) + FADE + 200 > v.front)
-                return 1;
-            c = search(from, to - TOLERANCE, to + TOLERANCE, to, TOLERANCE, 3932, &k);
-            if (k < to - TOLERANCE)
-                k = to - TOLERANCE;
-            if (k > to + TOLERANCE)
-                k = to + TOLERANCE;
-            c -= penalty(from, k, FADE);
-            if (c > v.best) {
-                v.best = c;
-                v.best_s = i;
-                v.best_to = k;
-                v.best_fade = FADE;
-            }
+    s = jump[k].s;
+    if (plans.next < plans.exact && v.put - v.got < 3 && s < v.now + ORDER) {
+        if (s < v.now + LEAD / 2 || s < v.t) {          /* too late */
+            drop();
             return 1;
         }
-        v.anchoring = 0;
-        v.refining = 1;
+        order(s, s + jump[k].way);
+        plans.next++;
         return 1;
     }
-    if (v.s < v.now + LEAD)
-        v.s = v.now + LEAD;
-    if (v.s > v.now + LEAD + 9000)
-        return 0;
-    v.s += 440;
-    c = platter_at(v.s > v.t ? v.s : v.t);
-    for (k = v.kicks - 1, p = -1; k >= 0 && k >= v.kicks - KICKS && kick[k & (KICKS - 1)] > c; k--)
-        p = kick[k & (KICKS - 1)];                      /* the first one that the platter has not reached at that time */
-    if (p >= 0) {
-        v.kick = p;
-        v.due = time_of(p);
-        v.last = v.t + p - v.rd;
-        v.last = (v.last < v.due ? v.last : v.due) - 40 - CUT - MARGIN;      /* after this it is too late */
-        if (v.s >= v.last - 5000) {
-            if (absolute(v.rd + v.due - v.t - p) <= TOLERANCE) {
-                v.s = v.due;                            /* it is in place already */
-                return 1;
-            }
-            v.best = 16384;
-            v.best_s = v.last;
-            v.best_to = p - v.due + v.last;
-            v.best_fade = CUT;
-            v.try_s = v.s < v.last ? v.s : v.last;
-            if (v.try_s < v.t + 200)
-                v.try_s = v.t + 200;
-            v.anchoring = 1;
-            return 1;
+    if (v.state == 1) {
+        search();
+        if (plans.round == plans.rounds)
+            follow();
+        return 1;
+    }
+    if (v.state) {
+        if (plans.exact == plans.jumps)
+            v.state = 0;
+        else {
+            k = plans.exact++ & (JUMPS - 1);
+            s = jump[k].s;
+            plans.last = jump[k].way = refine(s + plans.last, s + jump[k].way) - s;
         }
+        return 1;
     }
-    from = v.rd + v.s - v.t;
-    off = from - platter_at(v.s);
-    late = -off * way;
-    if (v.s - v.t < 1300 || (p >= 0 && v.s + FADE + 400 > v.last - 2000 && late < LIMIT))
-        return 1;
-    need = late + REACH * 3 / 10;
-    need = need <= 0 ? 0 : need >= LIMIT + REACH * 3 / 10 ? 32768 : (need << 15) / (LIMIT + REACH * 3 / 10);
-    low = way > 0 ? (off + 180 > -REACH ? off + 180 : -REACH) : -REACH;                 /* a jump of at least 4 ms, and against the drift */
-    high = way > 0 ? REACH : (off - 180 < REACH ? off - 180 : REACH);
-    if (need < 4915 || high - low < 40)
-        return 1;
-    drift = absolute(v.speed - 2048);
-    aim = 5512 * drift / 2048;                          /* land ahead of the platter by half of what will be lost until the next jump */
-    aim = way * (aim < REACH * 6 / 10 ? aim : REACH * 6 / 10);
-    k = platter_at(v.s);
-    if (k + high + FADE + 200 > v.front || from + FADE + 200 > v.front)
-        return 1;
-    /* the best likeness there is would not be enough, because an attack is too near to every jump from here */
-    k = penalty(from, from, FADE);
-    if (32768 - k < 32276 - (24576 * cube(need) >> 15) && late <= LIMIT * 16 / 10)
-        return 1;
-    k = platter_at(v.s);
-    c = search(from, k + low, k + high, k + aim, REACH, 9830, &to);
-    /* the preference has only chosen the place; what counts now is the likeness alone */
-    off = (to - k - aim) * 256 / REACH;
-    c += (off * off >> 8) * 9830 / 256;
-    c -= penalty(from, to, FADE);
-    if (c >= 32276 - (24576 * cube(need) >> 15) || late > LIMIT * 16 / 10) {
-        v.best_s = v.due = v.s;
-        v.best_to = to;
-        v.best_fade = FADE;
-        v.refining = 1;
-    }
-    return 1;
+    return plans.until < v.now + EARLIER && begin_plan();
 }
 
 /* ---- the timer */
@@ -918,21 +1123,25 @@ FAST static void tick(void)
     if (v.put != v.got) {
         volatile struct jump *j = &v.queue[v.got & 3];
         int past = wrapped((pointer(READ) - pointer(RING_START)) / 2 - j->from);
+        if (past > 20000) {                             /* the player has jumped forward: look() will see it, too */
+            v.synced = 0;
+            return;
+        }
         if (past > 400) {
             too_late();
             return;
         }
         if (past >= -22) {
-            DSP(FADE_BITS) = j->fade == CUT ? 8 : 10;
-            DSP(FADE_AT) = SECOND - j->fade;
+            DSP(FADE_BITS) = 10;
+            DSP(FADE_AT) = SECOND - FADE;
             DSP(JUMP) = 2 * wrapped(j->to - j->from);
-            DSP(COUNT) = SECOND - j->fade;
-            v.busy = j->fade / 44 + 3;
+            DSP(COUNT) = SECOND - FADE;
+            v.busy = FADE / 44 + 3;
             return;
         }
     }
     if (DSP(COUNT) > 8000 && DSP(COUNT) < 20000) {
-        if (absolute(wrapped((pointer(READ) - pointer(POSITION)) / 2)) < LIMIT * 5 / 2)     /* 45 ms */
+        if (absolute(wrapped((pointer(READ) - pointer(POSITION)) / 2)) < LIMIT)
             DSP(COUNT) = 4000;                          /* everything is fine. Without this, the DSP would jump by itself after half a second */
         else
             too_late();
@@ -957,28 +1166,31 @@ FAST static void leave(void)
     give_back();
 }
 
-FAST static void begin(void)
+/* starts from nothing. Only the kick of the song is kept: if it is heard again, it does not have to be learned */
+RARE static void begin(void)
 {
-    int i, start = pointer(RING_START);
-    v.on = v.synced = v.lost = 0;
+    int i, start = pointer(RING_START), back = play_behind > 12 ? 6000 : play_behind > 1 ? (play_behind - 1) * 588 : 0;
+    v.on = v.synced = v.lost = v.changed = 0;
     give_back();
-    v.busy = v.anchoring = v.refining = v.found = v.attacks = v.kicks = v.low1 = v.low2 = v.band1 = v.band2 = v.band3 = v.band4 = v.roughest = 0;
-    v.after = v.earlier = v.learned = v.active = v.reference = v.choices = v.next_rise = v.least = v.risen = v.in_vain = 0;
+    v.busy = v.state = v.found = v.kicks = v.low1 = v.low2 = v.band1 = v.band2 = v.band3 = v.band4 = v.below = v.level_low = v.level_mid = v.level_high = 0;
+    v.after = v.earlier = v.active = v.fresh = v.choices = v.next_rise = v.risen = v.in_vain = 0;
+    v.kept = v.learned = v.learned && v.reference;
+    if (!v.kept)
+        v.reference = v.least = 0;
     v.pending = v.hit = -1;
     v.put = v.got = 0;
-    for (i = 0; i < 8; i++)
-        v.rough[i] = 0;
+    plans.next = plans.exact = plans.jumps = plans.until = 0;
     for (i = 0; i < 64; i++)
         energy[i] = 0;
     for (i = 0; i < RISES; i++)
         rises[i] = 0;
-    v.was_attack = 1;
     v.platter = wrapped((pointer(POSITION) - start) / 2) + RING;
     v.sound = v.platter + wrapped((pointer(READ) - pointer(POSITION)) / 2);
-    v.now = v.t = v.s = 0;
+    v.now = v.t = 0;
     v.rd = v.sound;
-    v.front = ((v.sound < v.platter ? v.sound : v.platter) + 2048) & ~63;
-    v.start = v.scan = v.tried = v.front >> 5;
+    v.front = ((v.sound < v.platter ? v.sound : v.platter) - back + 63) & ~63;          /* a little of what is over: in a loop, its beginning */
+    v.start = v.scan = v.tried = v.heard = v.front >> 5;
+    v.blocked = v.scan - 1000;
     v.mark = v.front;
     v.mark_platter = v.platter;
     v.last_sample = 0;
@@ -995,14 +1207,33 @@ FAST static void again(int sound, int platter)
     v.now += samples_heard(platter - v.platter);
     v.sound = sound;
     v.platter = platter;
-    v.t = v.s = v.now;
+    v.t = v.now;
     v.rd = sound;
     if (v.lost) {
         v.mark = v.front;
         v.mark_platter = platter;
     }
-    v.put = v.got = v.busy = v.anchoring = v.refining = v.lost = 0;
+    v.put = v.got = v.busy = v.state = v.lost = 0;
+    plans.next = plans.exact = plans.jumps = plans.until = 0;
     v.synced = 1;
+}
+
+/* The platter is at another place, or the new pitch lock was off for a while. If this music is known already, as in a loop, nothing has to be done again. 1 = so it is */
+RARE static int carry_on(void)
+{
+    int i, platter = v.platter + wrapped((pointer(POSITION) - pointer(RING_START)) / 2 - v.platter % RING);
+    if (v.changed || platter < v.start * 32 || platter < v.front - 235000 || platter > v.front - 4096)
+        return 0;
+    for (i = 256; i < 16000 && platter + i + 64 < v.front; i += 2500)
+        if (!same(platter + i))
+            return 0;
+    v.platter = platter;
+    v.now += 100;
+    again(platter + wrapped((pointer(READ) - pointer(POSITION)) / 2), platter);
+    v.mark = v.front;
+    v.mark_platter = platter;
+    v.on = 1;
+    return 1;
 }
 
 /* enough is known: from now on, the DSP does not jump by itself. If nothing gets planned all the same, it does so after half a second */
@@ -1011,6 +1242,7 @@ FAST static void take(void)
     int i;
     for (i = 0; i < 17; i++)
         DSP(TABLE + i) = 22050;
+    plans.next = plans.exact = plans.jumps = plans.until = 0;
     v.since = v.ms;
     v.taken = 1;
 }
@@ -1020,8 +1252,9 @@ FAST static int look(void)
 {
     int start = pointer(RING_START), platter, sound, now;
     platter = v.platter + wrapped((pointer(POSITION) - start) / 2 - v.platter % RING);
-    if (platter - v.platter > 20000 || platter < v.platter - 200) {     /* another place: cue point, search, next track */
-        begin();
+    if (platter - v.platter > 20000 || platter < v.platter - 200 || v.changed) {        /* another place: loop, cue point, search, next track */
+        if (!carry_on())
+            begin();
         return 1;
     }
     if (v.busy)
@@ -1052,10 +1285,10 @@ FAST static void work(void)
         jumping = look();
         front = v.platter + (play_ahead < 230 ? play_ahead - 5 : 225) * 588 - 64;       /* 3 s */
         /* The rest takes about as long as the listening. So this has to be twice as fast as the music, or the plans will come too late */
-        if (!v.taken && !v.lost && v.front - v.platter > SECOND * 3 / 2 && known() - v.platter > SECOND && (int)(v.ms - v.resume) >= 0
+        if (!v.taken && !v.lost && limit() - v.platter > 13000 && absolute(v.sound - v.platter) < 700 && (int)(v.ms - v.resume) >= 0
             && (v.front >= front || v.front - v.mark > 2 * (v.platter - v.mark_platter)))
             take();
-        if (v.taken && !jumping && v.front - v.platter > (v.front < front ? SECOND * 3 / 2 : SECOND) && known() - v.platter > SECOND * 3 / 4 && plan())
+        if (v.taken && !jumping && plan())
             continue;
         if (detect(v.front >= front || v.front - v.platter > SECOND * 2))
             continue;
@@ -1077,7 +1310,7 @@ void pitch_step(void)
     v.speed = (s16)DSP(SPEED);
     if (setting(SET_LOCK) && prop_get(0x0C) == 1 && dsp_program == 0 && DSP(LOCK) && platter_follow && platter_lock_count >= 41 && v.speed >= 1700 && v.speed <= 2400
         && !(DSP(0xB4) & 0x600) && DSP(0x8B) == 0x6220) {       /* not paused, no jump of the player, and not the short loop that is played when there is no audio */
-        if (!v.on)
+        if (!v.on && !(v.front && carry_on()))
             begin();
         work();
     } else if (v.on)

@@ -13,6 +13,7 @@ media_get_track_count   = 0x0090a114;
 play_req_goto_track     = 0x009064cc;
 play_get_bpm            = 0x00905d78;
 play_ahead              = 0x000002a8;
+play_behind             = 0x000002ac;
 prop_get                = 0x00919da4;
 prop_set                = 0x00919e8c;
 ui_claim_lcd_keys       = 0x0090ce94;

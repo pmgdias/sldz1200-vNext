@@ -2,6 +2,18 @@
 
 Versions of the modified SL-DZ1200 firmware. The number is `VERSION` in `mod/build.py`; from 1.1 on the unit shows it when it is switched on. What has been confirmed on a real turntable is listed in [docs/modifying.md](docs/modifying.md#what-is-known-from-the-real-unit).
 
+## 1.1.009
+
+Only simulated so far. Replace both `.DAT` files. Everything new is about the [new pitch lock](docs/modifying.md#new-pitch-lock); all figures are simulated.
+
+- **Better sound between the kicks.** The jumps are now planned together, from one kick to the next, so that they are heard least: bass and middle are compared separately, and the treble decides when. In voices and synths there are 65 to 70 % fewer flaws than with 1.1.008, in claps and hats 85 to 95 %. Measured with 68 songs of the owner. Kicks stay as whole as before, and with a steady beat they land within about 4 ms of each other. See [Between the kicks](docs/pitch-lock.md#between-the-kicks).
+- **It takes over much sooner after loading or searching:** after 0.3 to 0.7 seconds at 320 kbps, before it was 3 to 5.4 (B8).
+- **It works in loops,** also in those of half a beat. In 1.1.008 the original made all the jumps in a loop of one beat (F39).
+- **After a strong push of the platter** it is back after 0.6 seconds instead of 1.2, and the kick does not have to be learned again.
+- **The tempo slider:** when it is moved, the sound stays within 17 ms of the platter instead of 30.
+- It needs no more of the processor than before: 15 to 18 % of the time, up to 20 % in music without a steady kick.
+- Known limits: claps and hats land a little less exactly than with 1.1.008, at +6 % on average 4.1 instead of 3.0 ms beside their usual place, at -12 % 5.5 instead of 3.5 (original: 3.1 and 8.0). At +16 and -16 % the jumps are so close together that some of them can be heard. If two kicks follow each other within 170 ms, both are a few milliseconds beside their place. In a few songs the wrong sound is learned as the kick, or none.
+
 ## 1.1.008
 
 Runs on a real turntable since 27 December 2026. The owner reports that the new pitch lock works beautifully about 80 % of the time, but not always. All figures below are simulated. Replace both `.DAT` files.

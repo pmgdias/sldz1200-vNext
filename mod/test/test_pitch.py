@@ -364,7 +364,7 @@ def controls():
         d.tempo(percent)
         d.play(.7)
         most = max(most, abs(d.sound - d.platter))
-    ok &= expect("tempo changed on the way: the sound stays with the platter, in ms, at most 35", most < 35 * 44.1, True)
+    ok &= expect("tempo changed on the way: the sound stays with the platter, in ms, at most 25", most < 25 * 44.1, True)
     d = Deck(x, 6)
     d.play(2, every=2)
     before = d.own
@@ -405,6 +405,74 @@ def middle():
     return ok
 
 
+def loops():
+    """a loop: at its end the DSP puts platter and sound at its beginning (seen in its program, in the emulator). What is known about the music stays, so the new pitch lock goes on (F39).
+    1.1.008 began from nothing at every pass, and never took over in a loop of one beat"""
+    ok = True
+    x, drum, on, _ = compare.song("909", "4x4", 125, 0, bars=10)
+    for beats, percent in ((1, 6), (4, 6), (.5, 8), (2, -8)):
+        d, begin, length = Deck(x, percent), 4 * 21168 - 200, int(beats * 21168)
+        d.play((begin + length) / 44100 / (d.speed / 2048) - .002)
+        s0, own, passes = d.s, d.own, 0
+        for i in range(8000):
+            if d.platter >= begin + length:
+                if d.fade:                                     # in the middle of a jump: this ends it
+                    s, r, q, f = d.splices.pop()
+                    if d.s > s:
+                        d.splices.append((s, r, q, d.s - s))
+                        d.sound = q + d.s - s
+                d.splices.append((d.s, d.sound, begin, 1))
+                d.base, d.since, d.sound, d.count, d.fade, passes = begin, d.s, begin, 0, None, passes + 1
+                d.show()
+            d.play(.001, every=1 if i % 20 == 0 else 2)
+        y, lag, t, bad, n = play(drum, [v for v in d.splices if v[0] + v[3] < d.s], d.s), 0, 0, 0, 0
+        for s, r, q, f in d.splices + [(d.s, 0, 0, 1)]:        # each kick of each pass that is not cut off by the end of the loop
+            for p in on:
+                i = p - lag
+                if max(t, s0 + 44100) <= i < s - 6700 and p + 6700 < begin + length:
+                    a, b = drum[p:p + 6615].sum(1).astype(float), y[i:i + 6615].sum(1)
+                    n, bad = n + 1, bad + (np.sum((a - b) ** 2) > .1 * np.sum(a ** 2))
+            t, lag = s + f, q - s
+        print(f"         {beats} beats at {percent:+} %: {passes} passes, {d.own - own} jumps of the DSP itself, {len(d.splices)} in all, kicks damaged {bad} of {n}")
+        ok &= expect("  the DSP makes at most 2 of them, no kick damaged", (d.own - own <= 2, bad), (True, 0))
+    return ok
+
+
+def arrives_slowly():
+    """after a jump to a new place, a song of 320 kbps arrives at only 1.35 times normal speed. The new pitch lock has to begin with little music in advance (B8): 1.1.008 waited for 1.5 s of
+    it, for 4.3 s at +6 % and 5.4 at +12 %"""
+    ok = True
+    x = compare.song("909", "4x4", 125, 0, bars=6)[0]
+    for percent in (6, 12, -8):
+        d, first = Clock(x, percent), None
+        for i in range(200):
+            d.uc.mem_write(d.at["play_ahead"], struct.pack("<i", int(min(650, 25 + (1.35 - d.speed / 2048) * 75 * i / 40))))
+            d.play(.025, 6, 3)
+            if first is None and d.uc.mem_read(d.late + 7, 1)[0]:
+                first = i / 40
+        late, = struct.unpack("<H", d.uc.mem_read(d.late, 2))
+        print(f"         {percent:+} %: takes over after {first} s, {late} jumps too late, {d.own} of the DSP itself")
+        ok &= expect("  after 1.2 s at the latest, and no jump too late", (first is not None and first <= 1.2, late), (True, 0))
+    return ok
+
+
+def between_kicks():
+    """voices, synths and hats (F42): the jumps have to be where they are heard least. Flaws a second above -10 dB, in bass, middle and treble, see analysis/pitchlock/between.py"""
+    from between import flaws
+    found, seconds = {"original": [], "new": []}, 0
+    for kind, pattern, bpm, percent in (("909", "4x4", 125, 6), ("909", "4x4", 121, -6), ("hard", "4x4", 138, 12), ("808", "4x4", 118, -3)):
+        x = compare.song(kind, pattern, bpm, LEAD)[0]
+        ratio = round(2048 * (1 + percent / 100)) / 2048
+        n = int(len(x) / ratio) - 12000
+        d = Deck(x, percent).play(n / 44100)
+        found["original"] += flaws(x, original(x, d.speed, n))
+        found["new"] += flaws(x, pieces(d.splices, n))
+        seconds += n / 44100
+    a, b = (np.sum(np.array(v) > -10, 0) / seconds for v in found.values())
+    print(f"         flaws a second in bass / middle / treble: original {a.round(2)}, new {b.round(2)}")
+    return expect("  at most a third of the original's, all together", bool(b.sum() < a.sum() / 3), True)
+
+
 CASES = compare.CASES["chosen with these"] + compare.CASES["not used before"] + compare.CASES["+16 and -16 %"]
 def memory():
     """the internal RAM and the end of the heap that the new code uses belong to nobody else: SC's original and new code play a card, with cue points and jumps"""
@@ -434,14 +502,14 @@ def memory():
     return expect("used by the original", others, set())
 
 
-# Two songs in which kicks are missed by the detector or too long to be avoided. There they land within up to 15 ms, see docs/pitch-lock.md
-HARD = [("808", "4x4", 125, 6), ("hard", "break", 165, 6)]
+# Kicks that are too long to be avoided, are missed by the detector, or follow each other after 160 ms: then there is no place for a jump between them, and at -5 % they are 8 ms apart
+HARD = [("808", "4x4", 125, 6), ("hard", "break", 165, 6), ("909", "break", 100, -5)]
 PARTS = {f"songs{i}": lambda c=c: songs([c], 25, 16 if c in HARD else 8) for i, c in enumerate(CASES)}
 # with real time. Main screen as it is, twice as slow, and with memory that is twice as slow as assumed
 PARTS.update({"clock_main": lambda: real(CASES[0], 6), "clock_main_fast": lambda: real(("909", "4x4", 125, 16), 6), "clock_main_back": lambda: real(("909", "4x4", 125, -16), 6),
               "clock_hard": lambda: real(("hard", "4x4", 140, -6), 6), "clock_break": lambda: real(("909", "break", 174, 4), 6), "clock_page": lambda: real(CASES[0], 1),
               "clock_slow": lambda: real(CASES[0], 12), "clock_memory": lambda: real(CASES[0], 8, slower=1.5), "clock_edge": edge, "clock_hopeless": hopeless})
-PARTS.update({"dsp_faster": lambda: dsp(6), "dsp_slower": lambda: dsp(-6), "controls": controls, "memory": memory, "middle": middle})
+PARTS.update({"dsp_faster": lambda: dsp(6), "dsp_slower": lambda: dsp(-6), "controls": controls, "memory": memory, "middle": middle, "loops": loops, "arrives_slowly": arrives_slowly, "between_kicks": between_kicks})
 
 if __name__ == "__main__":
     good = all([PARTS[p]() for p in sys.argv[1:] or PARTS])

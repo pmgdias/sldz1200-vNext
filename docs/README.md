@@ -3,9 +3,9 @@
 Modified firmware for the Technics SL-DZ1200, and documentation of how the original works. New code is added to Panasonic's v2.3 programs; everything else in them stays as it is. Panasonic's source code and its
 documentation of the firmware are not available. What is known comes from analysing the two public update files.
 
-* **Current version:** 1.1.006, reported from a real turntable on 27 December 2026. All versions are in the [changelog](../CHANGELOG.md).
-* **[1.1.008](#new-in-11008) runs on the turntable.** Its new pitch lock works well about 80 % of the time, but [not always](pitch-lock.md#where-the-original-is-still-in-charge) (B8).
-* **Still only simulated:** [1.1.007](#new-in-11007), and what is new in [1.1.005](#new-in-11005) and [1.1.006](#new-in-11006), except the new pitch lock, which works on the turntable. Everything up to 1.1.004 is in the table below.
+* **Current version:** 1.1.009, only simulated so far. The last one reported from a real turntable is 1.1.008, on 27 December 2026. All versions are in the [changelog](../CHANGELOG.md).
+* **[1.1.008](#new-in-11008) runs on the turntable.** Its new pitch lock works well about 80 % of the time, but [not always](pitch-lock.md#where-the-original-is-still-in-charge).
+* **Still only simulated:** [1.1.009](#new-in-11009), which is meant to change that, [1.1.007](#new-in-11007), and what is new in [1.1.005](#new-in-11005) and [1.1.006](#new-in-11006), except the new pitch lock, which works on the turntable. Everything up to 1.1.004 is in the table below.
 * **Before installing anything,** read [Going back to the original firmware](rollback.md). The way back works in the simulation, but has not been tried on the turntable yet.
 
 The firmware files belong to Panasonic and are not part of this repository, and neither are finished builds. To [build the firmware](modifying.md#building) you need the two original v2.3 files.
@@ -28,9 +28,19 @@ The firmware files belong to Panasonic and are not part of this repository, and 
 
 The most important limits: at most 999 songs on a card, no exFAT, and sample pads and panel data can only be saved to cards up to 2 GB. The rest is under [Limits of this version](modifying.md#limits-of-this-version).
 
+## New in 1.1.009
+
+As of 28 December 2026. Works in the simulation, not tried on the turntable yet.
+
+| ID | What |
+|---|---|
+| F42 | The [new pitch lock](modifying.md#new-pitch-lock) sounds better between the kicks: 65 to 95 % fewer flaws in voices, synths, claps and hats |
+| B8 | It takes over after 0.3 to 0.7 s when a song has been loaded, not after 3 to 5 |
+| F39 | It works in loops, and goes on at once after cue pads and pushes |
+
 ## New in 1.1.008
 
-As of 27 December 2026. Works in the simulation, not tried on the turntable yet.
+As of 27 December 2026. Runs on the turntable: the new pitch lock works well about 80 % of the time, but not always.
 
 | ID | What |
 |---|---|
@@ -74,7 +84,7 @@ As of 27 December 2026. All of it is built and works in the simulation. From the
 
 The most important tests that are open. The complete list is in the [backlog](backlog.md#tests-on-the-turntable).
 
-* The new pitch lock in 1.1.008 (T29, T28) and its figures (T24), DIGITAL OUT (T25)
+* The new pitch lock in 1.1.009 (T31), and its figures (T24), DIGITAL OUT (T25)
 * Everything else that was new in 1.1.005 (T19 to T23), the cue points for each song with a card whose music exists elsewhere
 * Going back to the original firmware (T1)
 * Ten minutes or more of 320 kbps at +16 % (T4)

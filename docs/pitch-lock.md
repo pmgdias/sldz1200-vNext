@@ -1,6 +1,6 @@
 # Better pitch lock
 
-How pitch lock works today, why it damages kick drums, and what could replace it. Researched on 25 and 26 December 2026. **Method D has been in the firmware since version 1.1.005, switched off at first. In the first test on the turntable it came too late and sounded worse than the original. Since version 1.1.006 it works there (27 December 2026), and from version 1.1.007 on it is switched on from the start. Version 1.1.008 learns the kick of the song, which matters for real music.**
+How pitch lock works today, why it damages kick drums, and what could replace it. Researched on 25 and 26 December 2026. **Method D has been in the firmware since version 1.1.005, switched off at first. In the first test on the turntable it came too late and sounded worse than the original. Since version 1.1.006 it works there (27 December 2026), and from version 1.1.007 on it is switched on from the start. Version 1.1.008 learns the kick of the song, which matters for real music. Version 1.1.009 plans the jumps in another way, so that voices, synths and hats suffer less, see [Between the kicks](#between-the-kicks).**
 
 **In short:** the original jumps about four times per second without looking at the music, and damages about half of all kick drums. With look-ahead, the unit could play nearly all kicks undamaged and place them more exactly than today. This is method D below, [F28](backlog.md#features) in the backlog. It needs 34 words of changed DSP code and new C code in SC.
 
@@ -54,7 +54,7 @@ The ARM can look ahead because the next seconds of audio are already in SC's mem
 * **Hats and claps** between the kicks still move by 18 to 19 ms. To match, a jump must skip whole waves of the bass, and at 55 Hz one wave lasts 18 ms.
 * **Kicks that are not recognised** are treated as in C. In such a song the kicks landed within up to 14 ms. All were found in 14 of the 17 songs, and 75, 79 and 97 % in the others: two with long 808 kicks, one with a fast breakbeat. In real songs this is what decides, see [below](#real-music).
 * **The songs above are synthetic.** With real music, versions up to 1.1.007 were much worse. That is why 1.1.008 has another detector, see [below](#real-music).
-* **Loops:** when the platter jumps back, everything that is known about the music is thrown away, and the original makes the jumps until enough is known again: 0.7 to 1 s after a cue pad **[run]**. In a loop of 1 beat the new pitch lock is never in charge, in one of 4 beats 60 % of the time (F39).
+* **Loops** (solved in 1.1.009)**:** when the platter jumps back, everything that is known about the music is thrown away, and the original makes the jumps until enough is known again: 0.7 to 1 s after a cue pad **[run]**. In a loop of 1 beat the new pitch lock is never in charge, in one of 4 beats 60 % of the time (F39).
 * **Putting hats and claps in place, too,** does not work with these means: with every hat as exact as a kick, 64 to 71 % of the kicks are damaged. **[run]**
 
 ## How it is built
@@ -166,6 +166,17 @@ The synthetic songs did not get worse, the four breakbeats among them included: 
 
 Which of these the owner hears is not known (B8).
 
+**[run]** Version 1.1.009 closes most of these gaps:
+
+| | 1.1.008 | 1.1.009 |
+|---|---|---|
+| a new place at 320 kbps, +6 / +12 / -8 % | 4.3 / 5.4 / 2.9 s | 0.5 / 0.7 / 0.3 s |
+| a correction by hand of 12 % for 0.3 s | 1.2 s | 0.6 s, 0.5 of them because the original needs that long to hold the tempo again |
+| loop of 1 beat, share of the time in charge | 0 % | 97 to 100 % |
+| loop of 4 beats | 67 % | 99 % |
+
+It begins with about half a second of music in advance, keeps what it knows when the platter jumps to a place that has been analysed already, and always keeps the pattern of the kick. At the end of a loop the DSP puts platter and sound together at its beginning, as seen in its program in the emulator.
+
 ### Between the kicks
 
 **[run]** The owner reports that with 1.1.008 the kicks are good about 90 % of the time, and asks for the rest to become better, too. So on 27 December 2026 the flaws of the jumps were measured in three bands, see [`between.py`](../analysis/pitchlock/between.py): the difference of the two pieces that are faded into each other, against the level of the music around. Above -10 dB counts as a flaw; no listening test stands behind this limit. 44 real songs that were not used for finding the method, all in Python:
@@ -181,7 +192,24 @@ Below 300 Hz the flaws fall from 0.2 to 0.7 a second to 0.1 to 0.2. Of the stron
 * **What is wrong in 1.1.008:** it compares the pieces in one signal in which the bass is loudest, so it does not notice voices and synths. And it takes the first jump that is good enough.
 * **What the search does:** between two kicks it looks for the cheapest sequence of jumps. Bass and middle are compared separately, each against its own level. The treble never matches, so there it jumps where it is quiet.
 * **It can be cheap.** Following only the one or two cheapest paths is nearly as good as all of them: 0.24 to 0.6 million multiplications a second with one path. The search of 1.1.008 needs about 0.5 (estimated).
-* **Not known:** whether SC manages it in real time, how it sounds, and how it does in music without a steady kick, where it cannot plan from kick to kick. This is F42.
+* **Without a steady kick** it does as well: it plans half a second and uses the first 0.3 s of that.
+
+### In SC's code, since version 1.1.009
+
+**[run]** [`pitch.c`](../mod/sc/pitch.c), "planning". Flaws a second above -10 dB in bass / middle / treble, SC's compiled code, 68 songs that were not used before:
+
+| | +6 % | -12 % | Kicks damaged |
+|---|---|---|---|
+| 1.1.008 | 0.4 / 1.3 / 1.4 | 0.4 / 1.8 / 1.7 | 1.4 / 2.0 % |
+| **1.1.009** | **0.1 / 0.4 / 0.1** | **0.1 / 0.6 / 0.3** | **1.7 / 0.7 %** |
+
+* One value for 32 samples is enough for the comparison, 40 bytes for each place that is compared. Places are 64 samples apart; the exact one is found at the end, with the full sampling rate. A finer search brings nothing.
+* The comparison is only made from the cheapest way of the moment. Following two or four of them is no better.
+* Being away from the platter costs little. So the jumps are fewer (3.8 instead of 4.2 a second at +6 %), but claps and hats land less exactly: on average 4.1 ms beside their usual place at +6 % and 5.5 at -12 %. With 1.1.008 it was 3.0 and 3.5, with the original 3.1 and 8.0.
+* A kick that the platter reaches while a jump is still fading has to count as well. Without that, single kicks landed 10 ms late.
+* In real time on the main screen it needs 15 to 16 % of the time with a steady kick, 17 to 18 without, 20 at most. No jump came too late.
+
+**Not known:** how it sounds on the turntable (T31).
 
 ## Open questions
 

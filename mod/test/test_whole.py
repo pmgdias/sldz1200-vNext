@@ -17,11 +17,12 @@ for folder in ("pitchlock", "emulators"):
 import compare  # noqa: E402
 from pitchlock import play  # noqa: E402
 from sc_unit import MD, Medium, Unit  # noqa: E402
+from test_measure import symbols  # noqa: E402
 from unicorn import UC_HOOK_BLOCK, UC_HOOK_CODE, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE  # noqa: E402
 
 NEW = os.path.join(os.path.dirname(os.path.abspath(IMAGE)), "DZ12SC.DAT")
 RING, AUDIO, CONFIG, MAIN_LOOP = 882000, 0xF8A89C, 0x18C4ED4, 0x942A6C
-BASE, BUFFERS, MOVE_TO, POSITION, SPEED = 0x40100, 0x4020C, 0x40154, 0x4016A, 0x4015A
+BASE, BUFFERS, MOVE_TO, POSITION, SPEED, STOP, COMMAND, LOOP = 0x40100, 0x4020C, 0x40154, 0x4016A, 0x4015A, 0x40180, 0x40168, 0x401AA
 LOCK, SPEED_NOW, JUMP, READ, RING_START, FADE_AT, BITS, COUNT, TABLE = (0x40000 + 2 * a for a in (0xAC, 0xBF, 0xC4, 0x7042, 0x7044, 0x70AD, 0x70B0, 0x70B1, 0x29A7))
 
 
@@ -30,7 +31,7 @@ class Whole(Unit):
 
     def __init__(self, path, song, new, sdram=None):
         self.waits = {**clocks.WAITS, clocks.SDRAM: sdram or clocks.WAITS[clocks.SDRAM]}
-        self.spent, self.costs, self.song, self.passes, self.orders, self.moved_to = 0, {}, song, [], [], 0
+        self.spent, self.costs, self.song, self.passes, self.orders, self.moved_to, self.passes_of_loop = 0, {}, song, [], [], 0, 0
         self.sound, self.fade, self.count, self.splices, self.own, self.s = None, None, 0, [], 0, 0
         super().__init__(path, MD(card=Medium("sd", [[(len(song) // 588, "ARTIST - A LONG TITLE THAT HAS TO RUN")]])), switches={"SELECT": 0})
         self.uc.hook_add(UC_HOOK_CODE, lambda *a: self.passes.append(self.ms), None, MAIN_LOOP, MAIN_LOOP)
@@ -83,6 +84,16 @@ class Whole(Unit):
                 self.own += not j
                 self.w16(JUMP, 0)
         super().dsp(ms)
+        c, at = self.r16(COMMAND), self.r32hl(POSITION)
+        if self.program == "fx" and c & 0x400 and self.r16(LOOP) & 1 and at == self.r32hl(STOP):          # the end of a loop: platter and sound go to its beginning
+            self.w32hl(POSITION, self.r32hl(MOVE_TO))
+            self.w32hl(READ, self.r32hl(MOVE_TO))
+            self.w16(COMMAND, c & ~0x400)
+            self.w16(COUNT, 0)
+            self.passes_of_loop += 1
+            if self.sound is not None:
+                self.sound = self.platter = (self.r32hl(MOVE_TO) - self.r32hl(BASE)) // 2
+                self.count, self.fade = 0, None
         if self.r32hl(MOVE_TO) != self.moved_to:               # the player wants to go to another place
             self.moved_to = self.r32hl(MOVE_TO)
             self.orders.append(self.ms)
@@ -178,7 +189,50 @@ def keys():
     return expect("  all of them jump, and the average is later by, in ms, at most 5", bool(means[True] - means[False] <= 5 and max(means.values()) < 100), True)
 
 
-PARTS = {"main": lambda: lock("909", 7), "hard": lambda: lock("hard", 5), "slow_memory": lambda: lock("909", 7, sdram=18), "page": lambda: lock("909", 7, page=True), "compared": compared, "keys": keys}
+def in_charge(u, ms):
+    """for how much of this time the new pitch lock makes the jumps"""
+    taken, n = symbols()["v"] + 11, 0
+    for _ in range(ms // 20):
+        u.run(20)
+        n += u.r(taken, 1)[0]
+    return n / (ms // 20)
+
+
+def loop(beats, percent=6):
+    """a loop that is set with the keys (F39). 1.1.008: never in charge in a loop of one beat"""
+    u, beat = Whole(NEW, song("909")[0], True), 480 / (1 + percent / 100)
+    u.tempo(int(100 * percent))
+    u.run(700)
+    u.switch("LOCK", 1)
+    u.run(2500)
+    u.press("LOOP_IN", 60, 0)
+    u.run(beats * beat - 60)
+    u.press("LOOP_OUT", 60, 0)
+    u.run(1000)
+    own, n = u.own, u.passes_of_loop
+    share = in_charge(u, 7000)
+    print(f"         {beats} beats: {u.passes_of_loop - n} passes, in charge {100 * share:.0f} % of the time, jumps of the DSP itself {u.own - own}")
+    return expect("  the loop runs, and the new pitch lock stays in charge for 95 % of the time", (u.passes_of_loop - n >= 7000 / beats / beat - 2, share >= .95), (True, True))
+
+
+def push():
+    """the platter is pushed by hand for 0.3 s (B8). The original then needs 0.5 s until it holds the tempo again. 1.1.008 began from nothing after that: 1.2 s"""
+    u, gaps = Whole(NEW, song("909")[0], True), []
+    u.wheel = 502                                              # +6 %
+    u.tempo(600)
+    u.run(700)
+    u.switch("LOCK", 1)
+    u.run(3000)
+    for by in (1.12, .85):
+        u.wheel = round(502 * by)
+        t = .3 * (1 - in_charge(u, 300))
+        u.wheel = 502
+        gaps.append(round(t + 3 * (1 - in_charge(u, 3000)), 2))
+    print(f"         without the new pitch lock for {gaps} s")
+    return expect("  at most 0.85 s", max(gaps) <= .85, True)
+
+
+PARTS = {"main": lambda: lock("909", 7), "hard": lambda: lock("hard", 5), "slow_memory": lambda: lock("909", 7, sdram=18), "page": lambda: lock("909", 7, page=True), "compared": compared, "keys": keys, "loop1": lambda: loop(1), "loop4": lambda: loop(4), "push": push}
 
 if __name__ == "__main__":
     good = all([PARTS[p]() for p in sys.argv[1:] or PARTS])
