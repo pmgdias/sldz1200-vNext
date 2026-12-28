@@ -347,7 +347,7 @@ def controls():
     d = Deck(x, 6).play(4)
     ok &= expect("NEW: the DSP does not jump by itself", (d.own <= 1, len(d.splices) > 5), (True, True))
     for what, action in (("switched off in the menu", lambda: d.uc.mem_write(d.at["cfg_block"] + 12, b"\xEF\xFF\xFF\xFF")), ("PITCH LOCK off", lambda: d.set(0x0C, 0)),
-                         ("scratching", lambda: d.uc.mem_write(d.at["platter_lock_count"], bytes(4))), ("pause", lambda: d.put(0xB4, 0x400)), ("no audio: short loop", lambda: d.put(0x8B, 0x1260))):
+                         ("scratching: platter.c switches it off", lambda: d.put(LOCK, 0)), ("pause", lambda: d.put(0xB4, 0x400)), ("no audio: short loop", lambda: d.put(0x8B, 0x1260))):
         d = Deck(x, 6).play(2)
         action()
         d.play(.1)
@@ -401,7 +401,8 @@ def middle():
         missing = [k for k in on if first + 1000 < k < last - 1000 and min(abs(p + 100 - k) for p in found) > 600]
         k = np.array(compare.judge(drum[at:], [p - at for p in on if p >= at], play(drum[at:], [(s, r - at, q - at, f) for s, r, q, f in pieces(d.splices, n)], n), ratio, compare.kick(kind)[1]), float)[3:]
         print(f"         {kind} {bpm} {percent:+} %, from {at / 44100:.2f} s: {len(found)} kicks, {len(wrong)} of them wrong, {len(missing)} missing; damaged {np.sum(k[:, 1] > -10)} of {len(k)}")
-        ok &= expect("  every kick, nothing else, none damaged", (len(wrong), len(missing), int(np.sum(k[:, 1] > -10))), (0, 0, 0))
+        # an 808 kick lasts 600 ms. That is longer than the time between two jumps, so some of its end is always touched
+        ok &= expect("  every kick, nothing else, none damaged (808: a quarter at most)", (len(wrong), len(missing), bool(np.mean(k[:, 1] > -10) <= (.25 if kind == "808" else 0))), (0, 0, True))
     return ok
 
 
@@ -459,18 +460,42 @@ def arrives_slowly():
 def between_kicks():
     """voices, synths and hats (F42): the jumps have to be where they are heard least. Flaws a second above -10 dB, in bass, middle and treble, see analysis/pitchlock/between.py"""
     from between import flaws
-    found, seconds = {"original": [], "new": []}, 0
+    found, seconds, away = {"original": [], "new": []}, 0, []
+
+    def distance(places, splices):
+        """how far from the platter each of these places of the song is heard, in ms"""
+        out, t, lag = [], 0, 0
+        for s, r, q, f in splices + [(n, 0, 0, 0)]:
+            out += [abs(p - lag - p / ratio) / 44.1 for p in places if t <= p - lag < s + f // 2]
+            t, lag = s + f // 2, q - s
+        return out
     for kind, pattern, bpm, percent in (("909", "4x4", 125, 6), ("909", "4x4", 121, -6), ("hard", "4x4", 138, 12), ("808", "4x4", 118, -3)):
-        x = compare.song(kind, pattern, bpm, LEAD)[0]
+        x, _, on, other = compare.song(kind, pattern, bpm, LEAD)
         ratio = round(2048 * (1 + percent / 100)) / 2048
         n = int(len(x) / ratio) - 12000
         d = Deck(x, percent).play(n / 44100)
+        away += distance([p for p in other if LEAD + 88200 < p and min(abs(p - k) for k in on) > 1500], pieces(d.splices, n))
         found["original"] += flaws(x, original(x, d.speed, n))
         found["new"] += flaws(x, pieces(d.splices, n))
         seconds += n / 44100
     a, b = (np.sum(np.array(v) > -10, 0) / seconds for v in found.values())
     print(f"         flaws a second in bass / middle / treble: original {a.round(2)}, new {b.round(2)}")
-    return expect("  at most a third of the original's, all together", bool(b.sum() < a.sum() / 3), True)
+    print(f"         claps and hats: {np.mean(away):.1f} ms from the platter on average, 90 % within {np.quantile(away, .9):.1f}")
+    return expect("  flaws: at most a third of the original's, all together. Claps and hats: 6 ms on average, at most", (bool(b.sum() < a.sum() / 3), bool(np.mean(away) < 6)), (True, True))
+
+
+def missing():
+    """a kick that cannot be heard, here because it has been cut out: the kicks before and after it come at regular intervals, so its place is known (since 1.1.010)"""
+    x, _, on, _ = compare.song("909", "4x4", 125, 0, bars=6)
+    x, gone, place = x.copy(), on[12], symbols()["kick"]
+    x[gone - 200:gone + 9000] = 0
+    d, found = Deck(x, 6), set()
+    while d.platter < gone + 20000:
+        d.play(.05)
+        found |= {int(p) - RING for p in np.frombuffer(bytes(d.uc.mem_read(place, 256)), "<i4")}
+    near = min(abs(p + 100 - gone) for p in found) / 44.1
+    print(f"         nearest place in the list: {near:.1f} ms from the missing kick")
+    return expect("  at most 3 ms", bool(near <= 3), True)
 
 
 CASES = compare.CASES["chosen with these"] + compare.CASES["not used before"] + compare.CASES["+16 and -16 %"]
@@ -509,7 +534,7 @@ PARTS = {f"songs{i}": lambda c=c: songs([c], 25, 16 if c in HARD else 8) for i, 
 PARTS.update({"clock_main": lambda: real(CASES[0], 6), "clock_main_fast": lambda: real(("909", "4x4", 125, 16), 6), "clock_main_back": lambda: real(("909", "4x4", 125, -16), 6),
               "clock_hard": lambda: real(("hard", "4x4", 140, -6), 6), "clock_break": lambda: real(("909", "break", 174, 4), 6), "clock_page": lambda: real(CASES[0], 1),
               "clock_slow": lambda: real(CASES[0], 12), "clock_memory": lambda: real(CASES[0], 8, slower=1.5), "clock_edge": edge, "clock_hopeless": hopeless})
-PARTS.update({"dsp_faster": lambda: dsp(6), "dsp_slower": lambda: dsp(-6), "controls": controls, "memory": memory, "middle": middle, "loops": loops, "arrives_slowly": arrives_slowly, "between_kicks": between_kicks})
+PARTS.update({"dsp_faster": lambda: dsp(6), "dsp_slower": lambda: dsp(-6), "controls": controls, "memory": memory, "middle": middle, "loops": loops, "arrives_slowly": arrives_slowly, "between_kicks": between_kicks, "missing": missing})
 
 if __name__ == "__main__":
     good = all([PARTS[p]() for p in sys.argv[1:] or PARTS])

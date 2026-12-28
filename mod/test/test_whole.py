@@ -216,7 +216,8 @@ def loop(beats, percent=6):
 
 
 def push():
-    """the platter is pushed by hand for 0.3 s (B8). The original then needs 0.5 s until it holds the tempo again. 1.1.008 began from nothing after that: 1.2 s"""
+    """the platter is pushed by hand for 0.3 s (B8). The original then needs 0.5 s until it holds the tempo again. 1.1.008 began from nothing after that:
+    1.2 s; 1.1.009 waited for it: 0.6 s"""
     u, gaps = Whole(NEW, song("909")[0], True), []
     u.wheel = 502                                              # +6 %
     u.tempo(600)
@@ -229,7 +230,7 @@ def push():
         u.wheel = 502
         gaps.append(round(t + 3 * (1 - in_charge(u, 3000)), 2))
     print(f"         without the new pitch lock for {gaps} s")
-    return expect("  at most 0.85 s", max(gaps) <= .85, True)
+    return expect("  at most 0.5 s", max(gaps) <= .5, True)
 
 
 PARTS = {"main": lambda: lock("909", 7), "hard": lambda: lock("hard", 5), "slow_memory": lambda: lock("909", 7, sdram=18), "page": lambda: lock("909", 7, page=True), "compared": compared, "keys": keys, "loop1": lambda: loop(1), "loop4": lambda: loop(4), "push": push}

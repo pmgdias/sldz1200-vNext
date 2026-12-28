@@ -2,6 +2,18 @@
 
 Versions of the modified SL-DZ1200 firmware. The number is `VERSION` in `mod/build.py`; from 1.1 on the unit shows it when it is switched on. What has been confirmed on a real turntable is listed in [docs/modifying.md](docs/modifying.md#what-is-known-from-the-real-unit).
 
+## 1.1.010
+
+Only simulated so far. Replace both `.DAT` files. Everything new is about the [new pitch lock](docs/modifying.md#new-pitch-lock); all figures are simulated.
+
+- **Claps and hats are in time.** At a strong clap or hat the sound now has to be near the platter, too, and it may jump with a short fade of 12 instead of 23 ms. In 52 songs of the owner they land on average 2.8 ms beside their usual place at +6 %, and 3.4 at -12 %. With 1.1.009 it was 4.3 and 5.2, with the original about 3 and 8.
+- **Missed kicks:** if the kicks come at regular intervals and one is not recognised, for example behind a loud sound, its place is known all the same.
+- **Pushing and braking the platter:** the new pitch lock stays in charge as long as the speed is between about -17 and +17 %. In the simulation it is away for 0.4 seconds at most, before it was 0.6.
+- **Music without a steady kick:** guessed kicks no longer keep the sound away from the platter.
+- Voices, synths and hats have 15 to 35 % more flaws than with 1.1.009, but still 55 to 80 % fewer than with 1.1.008. That is the price for the better timing.
+- It needs 17 % of the processor's time, 1.1.009 needed 15 to 16. In music without a steady kick it is 18 to 19, at most 21.
+- Known limits: as in 1.1.009, except for claps and hats.
+
 ## 1.1.009
 
 Only simulated so far. Replace both `.DAT` files. Everything new is about the [new pitch lock](docs/modifying.md#new-pitch-lock); all figures are simulated.

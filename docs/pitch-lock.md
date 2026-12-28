@@ -1,6 +1,6 @@
 # Better pitch lock
 
-How pitch lock works today, why it damages kick drums, and what could replace it. Researched on 25 and 26 December 2026. **Method D has been in the firmware since version 1.1.005, switched off at first. In the first test on the turntable it came too late and sounded worse than the original. Since version 1.1.006 it works there (27 December 2026), and from version 1.1.007 on it is switched on from the start. Version 1.1.008 learns the kick of the song, which matters for real music. Version 1.1.009 plans the jumps in another way, so that voices, synths and hats suffer less, see [Between the kicks](#between-the-kicks).**
+How pitch lock works today, why it damages kick drums, and what could replace it. Researched on 25 and 26 December 2026. **Method D has been in the firmware since version 1.1.005, switched off at first. In the first test on the turntable it came too late and sounded worse than the original. Since version 1.1.006 it works there (27 December 2026), and from version 1.1.007 on it is switched on from the start. Version 1.1.008 learns the kick of the song, which matters for real music. Version 1.1.009 plans the jumps in another way, so that voices, synths and hats suffer less, see [Between the kicks](#between-the-kicks), and 1.1.010 also keeps [claps and hats in time](#claps-and-hats-in-time).**
 
 **In short:** the original jumps about four times per second without looking at the music, and damages about half of all kick drums. With look-ahead, the unit could play nearly all kicks undamaged and place them more exactly than today. This is method D below, [F28](backlog.md#features) in the backlog. It needs 34 words of changed DSP code and new C code in SC.
 
@@ -208,6 +208,26 @@ Below 300 Hz the flaws fall from 0.2 to 0.7 a second to 0.1 to 0.2. Of the stron
 * Being away from the platter costs little. So the jumps are fewer (3.8 instead of 4.2 a second at +6 %), but claps and hats land less exactly: on average 4.1 ms beside their usual place at +6 % and 5.5 at -12 %. With 1.1.008 it was 3.0 and 3.5, with the original 3.1 and 8.0.
 * A kick that the platter reaches while a jump is still fading has to count as well. Without that, single kicks landed 10 ms late.
 * In real time on the main screen it needs 15 to 16 % of the time with a steady kick, 17 to 18 without, 20 at most. No jump came too late.
+
+### Claps and hats in time
+
+**[run]** In 1.1.009 the kicks are exact, but claps and hats land less exactly than before. Since 1.1.010 it costs the more to be away from the platter at a strong attack in the treble, the farther it is and the stronger the attack. At all other moments it still costs little. SC's compiled code, 52 songs that were not used for choosing the numbers:
+
+| | Claps and hats beside their usual place, +6 / -12 % | 90 % of them within | Flaws a second, middle / treble, +6 % | -12 % | Kicks damaged |
+|---|---|---|---|---|---|
+| Original | 3.1 / 8.0 ms | 6 / 14 ms | 2.9 / 2.6 | 2.7 / 2.4 | 50 / 50 % |
+| 1.1.008 | 3.0 / 3.5 ms | 9 / 9 ms | 1.3 / 1.4 | 1.8 / 1.7 | 1.4 / 2.0 % |
+| 1.1.009 | 4.3 / 5.2 ms | 10 / 13 ms | 0.5 / 0.2 | 0.6 / 0.4 | 2.1 / 2.4 % |
+| **1.1.010** | **2.8 / 3.4 ms** | **6 / 8 ms** | **0.5 / 0.3** | **0.8 / 0.5** | **2.2 / 2.0 %** |
+
+The rows for the original and 1.1.008 come from other songs of the same collection.
+
+* **Short fades** of 12 ms are tried as well, but only to places near the platter, and the long ones only in every second round. That makes the bass cleaner, and there is more room between a kick and a clap.
+* **The bass counts twice.** That halves its flaws and costs nothing else.
+* **Missed kicks** are filled in if the last ones came at regular intervals. Nearly all damaged kicks come from few songs: 4 of 68 with 1.1.009, and in three of them single kicks had not been recognised.
+* **Guessed kicks:** as long as no pattern is known, the largest attacks count as kicks. If they are close together, less of each is left alone, and being beside them costs less. Otherwise there is no place left for a jump, and the sound drifts away.
+* **Tried without success:** steps or places that are closer together, following several ways, left and right in turns instead of their sum, the deep bass as a sign for kicks, and still less cost for being away from the platter.
+* **Load:** the search was split into small functions whose data are in internal RAM, because the stack is five times as slow. In real time on the main screen it needs 17 % of the time.
 
 **Not known:** how it sounds on the turntable (T31).
 
