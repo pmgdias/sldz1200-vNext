@@ -233,6 +233,43 @@ def lock():
     return ok
 
 
+def second():
+    """the second page: size of the beat jump, and how the key is written"""
+    down = [PREVIOUS] * 5
+    ok, asked = True, lambda u, i: u.call(symbols()["setting"], i)
+    u = Unit()
+    ok &= expect("after INITIALIZE: 16 beats, Gm", (asked(u, 3), asked(u, 4)), (3, 1))
+    u.menu()
+    u.press(*down[:4])
+    first = u.picture
+    u.press(PREVIOUS)
+    page = u.picture
+    u.shot("settings 2")
+    ok &= expect("one more line down: another page", (u.screen, page != first, 0 < far(u, (0, 104)) < 62.5), (FUNCTION, True, True))
+    seen = []
+    for key in (PLUS, MINUS, MINUS, MINUS, MINUS, PLUS, PLUS, PLUS, PLUS):
+        u.press(key)
+        seen.append(u.word >> 5 & 3)
+    ok &= expect("  + and - step through 2, 4, 8, 16 beats and stop at the ends", seen, [3, 2, 1, 0, 0, 1, 2, 3, 3])
+    ok &= expect("  the other settings stay", (u.word, u.picture == page), (0xFFFFFFFF, True))
+    u.press(PREVIOUS, MINUS)
+    ok &= expect("key as 6A", (u.word, asked(u, 4)), (0xFFFFFF7F, 0))
+    u.press(PREVIOUS, PREVIOUS)
+    ok &= expect("  this is the last line", u.screen, FUNCTION)
+    u.press(PLUS, NEXT, NEXT)
+    ok &= expect("up again: the first page", (u.word, u.picture == first), (0xFFFFFFFF, True))
+    for angle in range(4):
+        u = Unit()
+        u.set(0x0E, angle)
+        u.menu()
+        u.press(*down)
+        u.shot(f"settings 2 angle {angle}")
+        page, picture = bytes(u.uc.mem_read(u.at["lcd_base_layer"], 0x4000)), u.picture
+        hidden = sum(page[i] != 0 and picture[i] != page[i] for i in range(42 * 128, 0x4000))
+        ok &= expect(f"angle {angle}: dots of the text hidden by the key legend", hidden, 0)
+    return ok
+
+
 def surroundings():
     u = Unit()
     allowed = [(0x4000, 0x3C00), (u.at["lcd_bmp_file"], 2110), (u.at["lcd_base_layer"], 0x4000), (0x17C0000 - 0x2000, 0x2000), (0x18D4B40, 0x28000), (u.at["cfg_block"] + 12, 4), (u.at["cfg_dirty"], 1),
@@ -259,7 +296,7 @@ def surroundings():
     return ok & expect("less than 2 KB of the stack used (8 KB are there)", u.lowest > 0x17C0000 - 2048, True)
 
 
-PARTS = dict(bend=bend, effects=effects, menu=menu, lock=lock, surroundings=surroundings)
+PARTS = dict(bend=bend, effects=effects, menu=menu, lock=lock, second=second, surroundings=surroundings)
 
 if __name__ == "__main__":
     args = sys.argv[1:]

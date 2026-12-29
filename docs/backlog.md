@@ -45,6 +45,8 @@ Order and procedure: [Trying it on the turntable, in small steps](modifying.md#t
 | T31 | 1 | open | [New pitch lock](modifying.md#new-pitch-lock) of 1.1.010 (or 1.1.009), best with the songs in which 1.1.008 was not good, at about +6 and -6 %: listen to voices, synths and hats between the kicks, and whether claps and hats are in time; load a song while another one plays; loops of 1 and 4 beats; push and brake the platter; move the tempo slider. Compare NEW with ORIGINAL, and read `NEW`, `LOAD` and `LATE` on the [measurement page](modifying.md#measurement-page) | clearly fewer flaws than with 1.1.008; the same quality right after loading and in loops; `NEW` near 100 %, `LATE 0`; keys and display as quick as before |
 | T29 | 2 | open | [New pitch lock](modifying.md#new-pitch-lock) of 1.1.008 with real music, best songs in which kicks still sounded weak or doubled with 1.1.006 or 1.1.007: play them at about +6 and -6 %, start one at a cue point in the middle, and compare NEW with ORIGINAL | Better with 1.1.009, see T31. First report on 27 December 2026: works beautifully about 80 % of the time, not consistently (B8). Missing: when it fails (song, tempo, after loading, in a loop, after a nudge), and `NEW` and `LATE` at that moment. `NEW 100% LOAD 12%` was reported later, without saying how it sounded. Passed if the kicks sound whole and steady; `LATE 0`; keys and display as quick as before |
 | T28 | 1 | open | [New pitch lock](modifying.md#new-pitch-lock) of 1.1.007, also possible with 1.1.008: after the update, look at PITCH LOCK on the settings page; play the songs that were used with 1.1.006; choose ORIGINAL, switch off and on, then NEW again | the page shows NEW without having been touched; it sounds at least as good as in 1.1.006; ORIGINAL is kept |
+| T32 | 1 | open | The new row of the main screen in 1.1.011: [BPM with two digits](modifying.md#beats-per-minute) and the [key](modifying.md#key-of-the-song), from the usual distance and at all four display angles; a song of which the tempo is known exactly; tempo slider and all ranges; a song without a key in its tag; the two new lines of the settings page | everything can be read; the two digits come after about 17 s and are right; the key follows the tempo; keys and display do not become slower, also with PITCH LOCK off |
+| T33 | 1 | open | [Beat jump](modifying.md#beat-jump) of 1.1.011, together with a second deck or a metronome: TRIM + and - with 16, 8 and 4 beats, with PITCH LOCK on and off, soon after each other, near the beginning and the end of a song, in a loop, in pause | the beat goes on; no click and no gap; the second deck stays together with it after ten jumps |
 | T30 | 2 | open | Relay play between the two decks of the owner, with the firmware they have now. The first step for F41. Connect the CONTROL jacks with a 3.5 mm stereo cable while both are off. MODE to TURNTABLE and Auto Cue on, best an audio CD in each. Deck 2 waits at its cue point; on deck 1 a track plays to its end. Then the other way round | the waiting deck starts by itself, in both directions. Written down: the length of the gap, and what each deck shows below DZ1200 when it is switched on |
 
 ## Features
@@ -89,12 +91,13 @@ Order and procedure: [Trying it on the turntable, in small steps](modifying.md#t
 | F41 | 2 | open | Deck sync: two decks connected with a cable at their CONTROL jacks keep their beats together, see [deck sync](#f41-deck-sync). In three steps: start on the beat, match the tempo, hold the beats together. Both decks need the new firmware. First T30 | large |
 | F42 | 1 | simulated | New pitch lock: better sound between the kicks. Looks for the cheapest sequence of jumps from kick to kick, and compares bass, middle and treble separately. Asked for by the owner on 27 December 2026. In the simulation with 68 real songs 65 to 95 % fewer flaws in voices, synths and hats, at the same load, see [Between the kicks](pitch-lock.md#between-the-kicks). To be tried: T31 | done in 1.1.009 |
 | F43 | 1 | simulated | New pitch lock: claps and hats in time, short fades, missed kicks filled in, in charge while the platter is pushed. Asked for by the owner on 28 December 2026 as "more improvements on the pitch lock". See [Claps and hats in time](pitch-lock.md#claps-and-hats-in-time). To be tried: T31 | done in 1.1.010 |
-| F44 | 2 | open | Musical key of the song on the main screen, dark letters on a light box, from the tag, see [details](#f44-to-f46-key-exact-bpm-and-beat-jump) | small |
-| F45 | 2 | open | Exact BPM with two digits after the dot, such as `125.30`, measured with the kick detector of F40, see [details](#f44-to-f46-key-exact-bpm-and-beat-jump) | medium |
-| F46 | 2 | open | Beat jump with TRIM - and +, with an indicator on the main screen. Needs F45, see [details](#f44-to-f46-key-exact-bpm-and-beat-jump) | medium |
+| F44 | 1 | simulated | Musical key of the song on the main screen, dark letters on a light box, from the tag, see [details](#f44-to-f46-key-exact-bpm-and-beat-jump). To be tried: T32 | done in 1.1.011 |
+| F45 | 1 | simulated | Exact BPM with two digits after the dot, such as `125.30`, measured with the kick detector of F40, see [details](#f44-to-f46-key-exact-bpm-and-beat-jump). To be tried: T32 | done in 1.1.011 |
+| F46 | 1 | simulated | Beat jump with TRIM - and +, with an indicator on the main screen, see [details](#f44-to-f46-key-exact-bpm-and-beat-jump). To be tried: T33 | done in 1.1.011 |
 | F47 | 2 | open | Song browser: BANK - and + jump to the previous and next first letter, in the list of folders, too. The list goes folder by folder, so in ALL SONGS a letter comes again in every folder. SC knows only the names around the selected one, so MD has to look for the place: a new question, for example number 9 of command 0A, which is free. To check first: that the original ignores the two keys while the browser is open. By the notes they only work on the main screen, but this was not tried | small |
 | F48 | 2 | open | AIFF files as songs (`.aif`, `.aiff`): 16 or 24 bits, 44.1 or 48 kHz, as with [WAV files](modifying.md#wav-files). The samples are the same with their bytes in the other order, so [`wav.c`](../mod/src/wav.c) can do most of it. New are the header and the place of the ID3 tag. AIFF-C only if it is not compressed. As with WAV files, a card that already contains such files changes its track numbers and its identity, and cue points stored in the unit for the whole card are not found any more | small |
 | F49 | 3 | open | FLAC files as songs: 16 or 24 bits, 44.1 or 48 kHz. **Open: whether MD's ARM processor (54 MHz) is fast enough.** It has to deliver more than 1.16 times real time for +16 %. For comparison: WAV files with 24 bits and with 48 kHz, which are only converted, reach 1.93 on the unit. So the first step is a decoder alone, measured in the simulation and then with the decoder test of the [measurement page](modifying.md#measurement-page). The rest only if that is fast enough: jumps within a song (the blocks differ in size), artist, title, BPM and key from FLAC's own kind of tag, damaged files. MD has room: about 1.5 MB of flash and 0.8 MB of RAM are free in 1.1.010. The card is no limit, because the files are smaller than WAV files. The same change of track numbers as with F48 | large |
+| F50 | 3 | open | Store the measured tempo of F45 with the song in `POINTS.DAT`, where 32 bytes for every song are still unused. Then the two digits are there at once the next time. The unit would write to the card once for every new song, not only after changes of cue points, so the owner has to decide. Every change there needs `test_storage.py` | small |
 
 Details: [Possible next steps](modifying.md#possible-next-steps) for F2 to F6 and F10, [feature proposals](../SL-DZ1200-feature-proposals.md) for F12 to F30. The IDs in brackets are those of the proposals and have nothing to do with the numbers of this page. What was dropped is listed [there](../SL-DZ1200-feature-proposals.md#5-dropped-or-already-there), too.
 
@@ -216,7 +219,7 @@ Open: how long the pulse is and whether one can be sent at every beat, how to ch
 
 ### F44 to F46: key, exact BPM and beat jump
 
-Chosen by the owner from a list of ideas on 29 December 2026, together with F47 to F49. Nothing has been built or tried.
+Chosen by the owner from a list of ideas on 29 December 2026, together with F47 to F49. Done in 1.1.011, only simulated so far. Left for later, if the owner wants it: storing the measured tempo on the card (F50).
 
 **Layout:** chosen for all three from mockups on 29 December 2026. Rows and columns are counted from 0 at the top left of the 128 x 128 picture; everything not listed stays where it is.
 
@@ -229,6 +232,7 @@ Chosen by the owner from a list of ideas on 29 December 2026, together with F47 
 | 82 to 92 | 52 to 72 | light box with the key, always filled. These columns are for three characters; two need 55 to 69, one 58 to 66 |
 | 84 to 90 | from 54, 57 or 60 | the key in font 3 (6 x 8), dark, with 2 dots of light around the letters |
 | 82 to 93 | 77 to 109 | tempo in font 15, tighter than today: cells of the digits from columns 83, 91 and 102, dot at 100 to 101 (rows 92 to 93). A 1 as tens digit is one dot further right. The digits keep their places, only the sign moves: 6 columns wide, it ends at column 90 without tens, at 85 before a 1, otherwise at 82 |
+| 82 to 93 | 77 to 109 | the same with RANGE at 8 %, where the original shows two digits after the dot (not in the mockups): cells from columns 83, 94 and 102, dot at 92 to 93, sign up to column 82. As wide as `-50.0` |
 | 82 to 88 | 111 to 117 | `%` of the original, one dot further right |
 | 95 to 103 | 20 to 37 | REC, one row higher than today |
 | 95 to 103 | 43 to 64 | box with the size of the jump, `<16>` in the small font of the song browser. For about a second after a key it is filled and shows `+16` or `-16` |
@@ -240,35 +244,35 @@ To watch out for:
 
 * The original draws the tempo with 8 dots for every character, also for the dot. So the new spacing has to be drawn by the new code. The time for that has not been measured.
 * A filled REC or AUTO CUE box means "on". The key box is always filled, like the label MP3 of the original.
-* [`test_names.py`](../mod/test/test_names.py) expects rows 81 to 104 to be as in the original.
 
-Not decided:
+Chosen while writing the code, not confirmed by the owner:
 
-* With a loop there is no beat jump (see F46). In the mockup the jump box disappears then, and REC and AUTO CUE go back to where they are today. Suggested instead: they stay in place.
-* Songs without a key in the tag, and CDs, were not in the mockups. Suggested: no key box.
+* While a loop runs there is no beat jump. The jump box disappears then, and REC and AUTO CUE stay in place. In the mockup they moved.
+* A song without a key in the tag has no key box. With CD selected the row stays as in the original.
+* The key is the one that is heard. `Gm` or `6A` can be chosen on the settings page, `Gm` at first.
+* The jump has 16 beats at first; 2, 4 and 8 can be chosen there, too.
 
 **F44, key:**
 
 * It is in the ID3 tag (`TKEY`), which MD already reads for artist, title and BPM. All 529 test songs of the owner have it, written like `Gm`, `Dbm` or `D#m`. Other programs may write `8A` there.
 * With PITCH LOCK off, the key moves with the tempo, by a semitone for about 6 %. At +16 % it is 2.6 semitones higher, at -16 % 3.0 lower. With PITCH LOCK on it stays.
-* Open: `Gm` or the notation `6A`, or a setting for it; and whether the display shows the key of the tag or the one that is heard at this tempo. The mockups show the one that is heard.
 
 **F45, exact BPM:**
 
 * The tags do not help: all 529 songs have whole numbers there. The original also measures whole numbers only.
 * The detector of F40 puts 96 to 98 % of the kicks within 2 ms of the right place **[run]**. With that scatter and an exact tempo, two digits after the dot need about 30 s of music (calculated). The list of kicks covers only 5.9 s, so the measurement has to be continued from one list to the next.
 * Until then, the display should show the whole number from the tag without a dot, not `125.00`. Nothing moves when the two digits appear.
-* The result can be stored with the song in `POINTS.DAT`, where 32 bytes for every song are still unused. Then it is there at once the next time.
-* The detector runs only with PITCH LOCK on and set to NEW, and not while the platter is moved by hand. F45 needs it with PITCH LOCK off, too, as F41 does. It is the larger part of the work. SC's internal RAM is nearly full: about 300 bytes are left in 1.1.010.
+* Measured with the kicks that 1.1.010 finds in 100 real songs, 50 s of each: 92 show digits, 91 of them exact to 0.01, one is 0.02 beside. They come after 17 s in most songs, 48 at most. The other 8 show none in that time, because there is no steady kick or none was learned **[run]**.
+* The result is remembered for the last 64 songs until the unit is switched off, see F50.
+* With PITCH LOCK off the detector runs only until the tempo is known. F41 could use it in the same way. SC's internal RAM is nearly full: about 250 bytes are left.
 * Without a steady kick, the tag or the original's measurement remains.
 * It also helps F41 and F22, for which a whole number is not exact enough.
 
 **F46, beat jump:**
 
-* TRIM - and + do nothing on the main screen unless a loop is set **[run]**. With a loop they keep their function, so there is no beat jump then. F22 may want the same keys for loops.
-* The indicator is always there, except with a loop, see the layout above. Open: how the size is chosen (4, 8, 16 beats; perhaps on the settings page).
-* Forward, a jump is only immediate within the music in memory, normally more than 8 s. 16 beats at 125 BPM are 7.7 s. After such a jump the memory has to fill again, at 320 kbps with 1.35 times normal speed, so a second one right after it has to wait.
-* The jump has to be exact to the sample. The original counts positions in 1/75 s, so it would land up to 7 ms beside the beat, and that adds up. F22 has the same problem with loops.
+* TRIM - and + do nothing on the main screen, also with a loop **[run]**. (An earlier note said that they move the points of a loop. That was wrong.) F22 may want the same keys for loops.
+* Forward, a jump is only immediate within the music in memory, normally more than 8 s. 16 beats at 125 BPM are 7.7 s. If the music is not there, the jump is made as soon as it is, within 3 s, otherwise not at all. After 16 beats the memory needs about 20 s at 320 kbps until the next 16 are possible (calculated).
+* The original counts positions in 1/75 s, so it would land up to 7 ms beside the beat. The DSP can go to any sample. With its real program the jump is exact to about 10 samples (0.2 ms), with a pause of about 2 ms **[run]**. What is missing is added to the next jump.
 * The new pitch lock should stay in charge after the jump, as it does after a cue pad since F39.
 
 ## Development tools

@@ -1,4 +1,5 @@
-/* SC processor: settings of the new firmware, their page in the FUNCTION menu, and the first thing that is set there: pitch bend with TYPE - and +.
+/* SC processor: settings of the new firmware, their pages in the FUNCTION menu, and what the keys do on the main screen: pitch bend with TYPE - and +, jumps by beats with TRIM - and +
+   (beat.c).
 
    The settings are bits of the last word of the settings block in the EEPROM (1FFC). The original reads and writes this word together with contrast and display
    angle, but never uses it. After INITIALIZE all its bits are 1, so 1 has to mean the default everywhere.
@@ -17,19 +18,21 @@ void lcd_draw_text_box(int x, int y, const char *text, int font, u32 colours, in
 extern u32 prop_values[];
 extern u32 cfg_block[4];
 extern u8 cfg_dirty;                                    /* 1 = the main loop writes the block */
-extern u16 ui_function_row;                             /* 0 = contrast, 1 = auto cue level; from FIRST on the lines of the new page */
+extern u16 ui_function_row;                             /* 0 = contrast, 1 = auto cue level; from FIRST on the lines of the new pages */
 
 enum { P_TEMPO = 0x08, P_RESET = 0x09, P_VINYL = 0x1F, P_EFFECT = 0x21, P_BENDING = 0x18 };     /* the last one: bit 0 = TYPE + is held, bit 1 = TYPE - */
-enum { K_TYPE_PLUS = 0x1018, K_TYPE_MINUS = 0x1019 };
-enum { FIRST = 2, LINES = 3 };
+enum { K_TRIM_PLUS = 0x100D, K_TRIM_MINUS = 0x100E, K_TYPE_PLUS = 0x1018, K_TYPE_MINUS = 0x1019 };
+enum { FIRST = 2, LINES = 5, ON_PAGE = 3 };
 #define NORMAL 10000                                    /* tempo in 0.01 % */
 #define FASTEST 15000
 
-struct setting { const char *name; u8 shift, bits; const char *values[4]; };        /* values in the order of the bits; 0 = not used */
+struct setting { const char *name; u8 shift, bits; const char *values[4]; };        /* values in the order of the bits */
 static const struct setting settings[LINES] = {
     [SET_BEND] = { "PITCH BEND", 0, 2, { "4 %", "1 %", "OFF", "2 %" } },
     [SET_POINTS] = { "CUE PADS, LOOP", 2, 1, { "WHOLE CARD", "EACH SONG" } },
     [SET_LOCK] = { "PITCH LOCK", 4, 1, { "ORIGINAL", "NEW" } },
+    [SET_JUMP] = { "BEAT JUMP", 5, 2, { "2 BEATS", "4 BEATS", "8 BEATS", "16 BEATS" } },
+    [SET_KEY] = { "SONG KEY", 7, 1, { "6A", "Gm" } },
 };
 static const u8 bend_order[4] = { 2, 1, 3, 0 };         /* what + steps through: off, 1, 2, 4 % */
 static const u8 bend_size[4] = { 4, 1, 0, 2 };
@@ -54,6 +57,8 @@ int vn_keys(u32 id, u32 value)
 {
     u32 key = id & 0xFFFF, bit = key == K_TYPE_PLUS ? 1 : key == K_TYPE_MINUS ? 2 : 0;
     int screen = prop_get(M_OPEN);
+    if ((key == K_TRIM_PLUS || key == K_TRIM_MINUS) && (value & 0xFF) && !(value >> 8 & 0xFF) && screen == MAIN)
+        beat_key(key == K_TRIM_PLUS);                   /* the original does nothing with them there */
     if (bit && !(value & 0xFF))
         prop_values[P_BENDING] &= ~bit;
     else if (bit && !prop_get(P_VINYL) && !prop_get(P_EFFECT) && (screen == MAIN || screen == BROWSER))
@@ -80,14 +85,14 @@ int vn_reset(u32 id)                                    /* RESET does not look a
     return bend() ? 0 : prop_get(id);
 }
 
-/* ---- the page in the FUNCTION menu */
+/* ---- the pages in the FUNCTION menu */
 
 static void draw_lines(void)
 {
-    int i;
-    for (i = 0; i < LINES; i++) {
+    int i, top = (ui_function_row - FIRST) / ON_PAGE * ON_PAGE;
+    for (i = top; i < LINES && i < top + ON_PAGE; i++) {
         const char *value = settings[i].values[get(i)];
-        int y = 44 + 20 * i, on = ui_function_row == FIRST + i, n = 0;          /* from the title bar (row 41) down to the key legend, which begins in row 105 at the sides */
+        int y = 44 + 20 * (i - top), on = ui_function_row == FIRST + i, n = 0;          /* from the title bar (row 41) down to the key legend, which begins in row 105 at the sides */
         short r[4] = { 24, y - 1, 103, y + 18 };
         while (value[n])
             n++;
@@ -116,8 +121,12 @@ static void change(int step)
         if (k < 0 || k > 3)
             return;
         set(0, bend_order[k]);
-    } else
-        set(i, step > 0);
+    } else {
+        k = get(i) + step;
+        if (k < 0 || k >= 1 << settings[i].bits)
+            return;
+        set(i, k);
+    }
     draw_lines();
     lcd_update();
 }

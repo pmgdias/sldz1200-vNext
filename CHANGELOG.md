@@ -2,6 +2,18 @@
 
 Versions of the modified SL-DZ1200 firmware. The number is `VERSION` in `mod/build.py`; from 1.1 on the unit shows it when it is switched on. What has been confirmed on a real turntable is listed in [docs/modifying.md](docs/modifying.md#what-is-known-from-the-real-unit).
 
+## 1.1.011
+
+Only simulated so far. Replace both `.DAT` files. Everything new is on the main screen, for songs from the card. The places of BPM, key, tempo and jump were chosen by the owner from mockups.
+
+- **BPM with two digits after the dot,** such as `125.30`. The unit measures the tempo from the kicks while the song plays; until then the whole number of the tag is shown. In 100 songs of the owner, 92 got their two digits within 50 seconds, most of them after 17, and 91 of these are exact to 0.01. It needs a steady kick, and works with pitch lock on or off. See [Beats per minute](docs/modifying.md#beats-per-minute).
+- **Key of the song,** from the tag (`TKEY`), dark on a light box. It is the key that is heard: without pitch lock it moves with the tempo. As `Gm` or as `6A`. See [Key of the song](docs/modifying.md#key-of-the-song).
+- **Beat jump:** TRIM - and TRIM + jump 16 beats back or forward, and the beat goes on. 2, 4 and 8 beats can be chosen, too. The size stands between REC and AUTO CUE. In the simulation the jumps land within 1 ms of the beat, also ten after each other. See [Beat jump](docs/modifying.md#beat-jump).
+- **Settings:** a third page in the FUNCTION menu, one line below PITCH LOCK, with BEAT JUMP and SONG KEY.
+- While the unit listens for the tempo with pitch lock off, one pass of SC's main loop takes 25 instead of 23.5 ms. That ends after about half a minute.
+- The tempo is written closer together to make room, and REC and AUTO CUE are one row higher.
+- Known limits: at 320 kbps, two jumps of 16 beats forward need about 20 seconds between them, because the music has to be in memory; two of 8 beats do not. While a loop runs there is no beat jump. The unit remembers the measured tempo of the last 64 songs, but only until it is switched off. With CD selected, everything is as before.
+
 ## 1.1.010
 
 Only simulated so far. Replace both `.DAT` files. Everything new is about the [new pitch lock](docs/modifying.md#new-pitch-lock); all figures are simulated.

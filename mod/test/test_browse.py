@@ -379,9 +379,10 @@ def others():
     ok = True
     for what, medium in (("an audio CD", 0), ("an MP3 disc", 2), ("nothing", 0xFFFFFFFF)):
         b, old = Browser(NAMES, medium=medium), Browser(NAMES, medium=medium, sc=os.path.join(STOCK, "DZ12SC.DAT"))
+        before = b.picture[128 * 81:128 * 105]
         b.press(EXECUTE)
         old.press(EXECUTE)
-        ok &= expect(f"EXECUTE with {what}: like the original", (b.screen, b.picture[128 * 81:128 * 105] == old.picture[128 * 81:128 * 105]), (MAIN, True))
+        ok &= expect(f"EXECUTE with {what}: nothing, like the original", (b.screen, old.screen, b.picture[128 * 81:128 * 105] == before), (MAIN, MAIN, True))
     b = Browser(NAMES)
     b.set(0x400B, 0)
     b.press(EXECUTE)
@@ -422,9 +423,10 @@ def surroundings():
     ok = True
     a, b = Browser(NAMES, track=5), Browser(NAMES, track=5, groups=[("Alpha", 0, 4), ("Beta", 4, 3), ("Gamma", 7, 2)])
     old = Browser(NAMES, track=5, sc=os.path.join(STOCK, "DZ12SC.DAT"))
-    def rest(p):                                               # what the main screen with artist and title (test_names.py) leaves as it was
-        return p[:128 * 19] + p[128 * 81:128 * 105]
-    ok &= expect("main screen looks as in the original, except for artist, title, time box, track number and CUE BANK", rest(a.picture) == rest(old.picture), True)
+    def rest(p):                                               # what the main screen leaves as it was. Its own rows are tested in test_names.py
+        return p[:128 * 19]
+    row = a.picture[128 * 81:128 * 105]
+    ok &= expect("main screen: CD and SD as in the original", rest(a.picture) == rest(old.picture), True)
     old.press(EXECUTE)
     a.run(310)
     ok &= expect("EXECUTE does nothing there in the original", (old.screen, rest(old.picture) == rest(a.picture)), (MAIN, True))
@@ -440,7 +442,7 @@ def surroundings():
             x.run(50)
             seen.add(rest(x.picture))
         pictures.append(seen)
-    ok &= expect("main screen after the browser as after an original screen", (a.screen, pictures[0] == pictures[1]), (MAIN, True))
+    ok &= expect("main screen after the browser as after an original screen, BPM and tempo as before", (a.screen, pictures[0] == pictures[1], a.picture[128 * 81:128 * 105] == row), (MAIN, True, True))
     a.shot("main")
     new, stock = table(os.path.join(OUT, "DZ12SC.DAT")), table(os.path.join(STOCK, "DZ12SC.DAT"))
     ok &= expect("changed screens", [hex(i) for i in range(32) if new[i] != stock[i]], ["0x11", "0x15", "0x1d"])

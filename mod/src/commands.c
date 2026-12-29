@@ -49,16 +49,21 @@ u32 vn_media_cmd_dispatch(const u8 *msg)
     return orig_media_cmd_dispatch(msg);                /* 00 status, 01 select, 02 stop, 03 type: as for SD-Audio */
 }
 
-static void bpm_text(char *to, u32 bpm)
+static void bpm_text(char *to, u32 bpm, int key)
 {
-    static const char head[] = "BPM:";
-    if (!bpm)
+    static const char form[] = "BPM:000 KEY:00";
+    if (!bpm && key < 0)
         return;
-    memcpy(to, head, 4);
+    memcpy(to, form, sizeof form);
     to[4] = '0' + bpm / 100;
     to[5] = '0' + bpm / 10 % 10;
     to[6] = '0' + bpm % 10;
-    to[7] = 0;
+    if (key < 0)
+        to[7] = 0;
+    else {
+        to[12] = '0' + key / 10;
+        to[13] = '0' + key % 10;
+    }
 }
 
 /* Answers about the folders, 32 bytes. Numbers: 'F', 1, then number of folders, number of this one, first song, number of songs, low byte first. Zeros = there is none */
@@ -88,7 +93,8 @@ static void folder_answer(u32 part, u32 n, char *to)
 
 /* Commands 08 and 0A: titles. The original SC always sends 0 as the third argument of 0A. The main screen of the modified SC (../sc/mainscreen.c) asks for
    1, 2 = artist and 3, 4 = title, first and second 32 characters, taken from the tag. Without a tag, and for SD-Audio, it gets what there is.
-   5 = beats per minute from the tag, as the text BPM:128, or nothing. The browser (../sc/browser.c) asks for the folders: 6 = numbers of folder n, 7 = numbers of the
+   5 = beats per minute and key from the tag, as the text BPM:128 KEY:19, or BPM:128, or nothing. 000 = not there; the numbers of the keys are those of track_key.
+   The browser (../sc/browser.c) asks for the folders: 6 = numbers of folder n, 7 = numbers of the
    folder with song n, 8 = name of folder n. 10 to 13 (hexadecimal) = measurements, see measure.c; bits 8-31 are a position in the song.
    20 to 2E = what is stored on the card, see storage.c. */
 u32 vn_media_cmd_title(const u8 *msg)
@@ -138,7 +144,7 @@ u32 vn_media_cmd_title(const u8 *msg)
             lock();
             copy[0] = 0;
             if (vn.active && part == 5)
-                bpm_text(copy, track_bpm(&tracks[song]));
+                bpm_text(copy, track_bpm(&tracks[song]), track_key(&tracks[song]));
             else if (vn.active)
                 memcpy(copy, track_name(&tracks[song], part < 3), sizeof copy);
             unlock();

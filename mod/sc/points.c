@@ -240,6 +240,7 @@ int vn_screen_events(u32 id, u32 value)
         loop_pass();
         step();
         output_step();
+        beat_step();
         pitch_step();
     }
     return r;

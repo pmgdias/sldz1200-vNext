@@ -231,6 +231,23 @@ The rows for the original and 1.1.008 come from other songs of the same collecti
 
 **Not known:** how it sounds on the turntable (T31).
 
+## Exact tempo
+
+**[run]** Since version 1.1.011 the places of the kicks also give the tempo of the song, for [BPM with two digits and the beat jump](modifying.md#beats-per-minute). [`beat.c`](../mod/sc/beat.c) lays a straight line through them, counted in half beats. Measured on 29 December 2026 with the kicks that SC's compiled code finds in 100 songs of the owner, 50 s of each:
+
+| | Songs |
+|---|---|
+| show two digits | 92 of 100, after 17 s in most songs, 48 at most |
+| exact to 0.01 beats per minute from the first moment | 91 of these 92; the other one is 0.02 beside |
+| show none in this time, because there is no steady kick or none was learned | 8 |
+
+60 of the songs were used while the method was developed, 40 only afterwards: there, 36 show digits, and all of them are right.
+
+* **Within a song the kicks lie on their grid to 0.1 to 0.5 ms.** But when the detector learns a better pattern of the kick, all later places move by the same 1 to 7 ms. So every such section gets its own offset, and all have the same tempo. Without that, three of the first 20 songs were 0.01 to 0.02 beside.
+* **The tag is where it begins.** It says which of 87 and 174 is meant. If the last eight kicks come at even distances that do not fit the tag, the kicks count.
+* The digits are shown when the probable error is below 0.003 and 40 beats have been covered. Values within 0.01 of a whole number are shown as that number.
+* **Without pitch lock,** or with the original's, the detector runs only until the tempo is known.
+
 ## Open questions
 
 1. **Has SC's ARM processor enough time?** In 1.1.005 it had not. [What was wrong, and what was changed](modifying.md#the-new-pitch-lock). 1.1.006 works on the turntable. In the simulation it needs about 16 % of the time, also in 1.1.008; `NEW` and `LOAD` on the [measurement page](modifying.md#measurement-page) show how much it is on the turntable. First report, with 1.1.008 on that page: `NEW 100% LOAD 12%`.

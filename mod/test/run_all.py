@@ -8,6 +8,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+import test_beat
 import test_both
 import test_browse
 import test_card
@@ -32,7 +33,7 @@ import test_whole
 OUT = os.path.dirname(os.path.abspath(test_card.IMAGE))
 STOCK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "firmware")
 
-JOBS = [("test_whole.py", p) for p in test_whole.PARTS] + [("test_stress.py", str(seed)) for seed in range(1, 5)] + [("test_both.py", p) for p in test_both.PARTS] + [("test_disc.py", "")] + [("test_play.py", p) for p in test_play.PARTS] + [("test_repair.py", p) for p in test_repair.PARTS]       # long ones first
+JOBS = [("test_beat.py", p) for p in test_beat.PARTS] + [("test_whole.py", p) for p in test_whole.PARTS] + [("test_stress.py", str(seed)) for seed in range(1, 5)] + [("test_both.py", p) for p in test_both.PARTS] + [("test_disc.py", "")] + [("test_play.py", p) for p in test_play.PARTS] + [("test_repair.py", p) for p in test_repair.PARTS]       # long ones first
 JOBS += [("test_controller.py", p) for p in test_controller.PARTS] + [("test_files.py", p) for p in test_files.PARTS] + [("test_damage.py", first) for first in ("0", "100", "200", "300", "1000", "1100", "1200", "1300")] + [("test_exfat.py", p) for p in test_exfat.PARTS]
 JOBS += [("test_browse.py", p) for p in test_browse.PARTS] + [("test_names.py", p) for p in test_names.PARTS] + [("test_settings.py", p) for p in test_settings.PARTS] + [("test_points.py", p) for p in test_points.PARTS]
 JOBS += [("test_storage.py", p) for p in test_storage.PARTS]

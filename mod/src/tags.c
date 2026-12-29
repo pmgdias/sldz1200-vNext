@@ -1,10 +1,10 @@
-/* Artist, title and beats per minute of a song for the main screen of SC: from the ID3 tag. If artist or title are missing there, from the name of the file. */
+/* Artist, title, beats per minute and musical key of a song for the main screen of SC: from the ID3 tag. If artist or title are missing there, from the name of the file. */
 #include "vnext.h"
 
 #define MAX_FRAMES 200                  /* parts of a tag that are looked at */
 #define MAX_SLOW 16384                  /* a tag with "unsynchronisation" has to be read byte by byte: no further than this */
 
-static struct { const struct track *track; char artist[NAME_SIZE], title[NAME_SIZE], bpm[NAME_SIZE]; } now;     /* the last song that was asked for */
+static struct { const struct track *track; char artist[NAME_SIZE], title[NAME_SIZE], bpm[NAME_SIZE], key[NAME_SIZE]; } now;     /* the last song that was asked for */
 
 void tags_forget(void) { now.track = 0; }
 
@@ -161,7 +161,7 @@ static void read_id3v2(struct reader *r, u32 start)
             ;
     }
     head = version == 2 ? 6 : 10;
-    for (count = 0; count < MAX_FRAMES && !(now.artist[0] && now.title[0] && now.bpm[0]); count++) {
+    for (count = 0; count < MAX_FRAMES && !(now.artist[0] && now.title[0] && now.bpm[0] && now.key[0]); count++) {
         char *to = 0;
         in.left = head;
         for (i = 0; i < head; i++) {
@@ -180,6 +180,8 @@ static void read_id3v2(struct reader *r, u32 start)
             to = now.title;
         else if (version == 2 ? !memcmp(f, "TBP", 3) : !memcmp(f, "TBPM", 4))
             to = now.bpm;
+        else if (version == 2 ? !memcmp(f, "TKE", 3) : !memcmp(f, "TKEY", 4))
+            to = now.key;
         begin = in.pos;
         in.left = size;
         if (to && !to[0] && (version == 2 || !(f[9] & (version == 3 ? 0xC0 : 0x0C)))) {     /* neither compressed nor encrypted */
@@ -306,7 +308,7 @@ static void look_at(const struct track *t)
         return;
     r = examiner_open(t);
     now.track = t;
-    now.artist[0] = now.title[0] = now.bpm[0] = 0;
+    now.artist[0] = now.title[0] = now.bpm[0] = now.key[0] = 0;
     if (t->wav && !(start = wav_chunk(r, t->size, "id3 ", &size)))
         start = wav_chunk(r, t->size, "ID3 ", &size);
     if (start || !t->wav)
@@ -335,4 +337,33 @@ u32 track_bpm(const struct track *t)
     if ((*s == '.' || *s == ',') && s[1] >= '5' && s[1] <= '9')
         v++;
     return v >= 40 && v <= 250 ? v : 0;
+}
+
+/* Musical key as a number: 0 to 11 = C, Db ... B major, 12 to 23 = the same in minor, -1 = not in the tag. Programs write it as Gm, G minor, F# or Dbmaj, or with the numbers
+   of the circle of fifths: 6A and 6B (Camelot), 11m and 11d (Open Key) */
+int track_key(const struct track *t)
+{
+    static const u8 notes[7] = { 9, 11, 0, 2, 4, 5, 7 };                /* A to G */
+    const char *s = now.key;
+    int n, v, minor;
+    look_at(t);
+    v = leading(s, &n);
+    if (v >= 1 && v <= 12) {
+        char c = s[n] & 0xDF;
+        if (c == 'A' || c == 'B')
+            return (7 * v + (c == 'A' ? 1 : 4)) % 12 + (c == 'A') * 12;
+        return c == 'M' || c == 'D' ? (7 * v + (c == 'M' ? 2 : 5)) % 12 + (c == 'M') * 12 : -1;
+    }
+    v = (s[0] & 0xDF) - 'A';
+    if (v < 0 || v > 6)
+        return -1;
+    v = notes[v];
+    if (*++s == '#')
+        v++, s++;
+    else if (*s == 'b')
+        v += 11, s++;
+    while (*s == ' ')
+        s++;
+    minor = (s[0] == 'm' || s[0] == 'M') && (s[1] & 0xDF) != 'A' && !(s[0] == 'M' && !s[1]);       /* Gm, Gmin, G minor; but G major, Gmaj, GM */
+    return *s && (*s & 0xDF) != 'M' ? -1 : v % 12 + minor * 12;
 }

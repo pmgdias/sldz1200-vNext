@@ -123,6 +123,7 @@ void storage_work(void);                /* after an answer: what takes longer */
 #define NAME_SIZE 65                    /* of artist and title, with the 0 at the end */
 const char *track_name(const struct track *t, int artist);
 u32 track_bpm(const struct track *t);   /* 0 = not in the tag */
+int track_key(const struct track *t);   /* 0 to 11 = major from C on, 12 to 23 = minor, -1 = not in the tag */
 void tags_forget(void);                 /* the card has changed */
 
 #endif

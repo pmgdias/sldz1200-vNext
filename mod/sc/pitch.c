@@ -10,6 +10,8 @@
    - plan(): in the main loop. Decides on the jumps up to the next kick, about half a second in advance.
    - vn_tick(): in the interrupt of the 1 ms timer. Gives a jump to the DSP when the sound has arrived there.
 
+   beat.c measures the tempo of the song from the kicks. If this pitch lock is not in use, only the first two parts run, until the tempo is known ("quiet").
+
    One pass of the main loop can take 25 ms and more, most of it for drawing, and in that time the four tasks take turns of 1 ms. So every pass does what is left to do, for up to a
    third of the time that everything else has taken, and not a fixed number of steps; and during this time the main loop keeps its turn. As long as nothing is known about the music,
    and for some seconds after a jump that came too late, the DSP jumps by itself exactly as in the original.
@@ -76,6 +78,7 @@ static struct {
     volatile u8 taken;                                  /* 1 = the jumps are planned here, 0 = the DSP makes them as in the original */
     volatile u8 alone;                                  /* the main loop keeps its turn */
     u8 changed;                                         /* the music in memory is not the one that was analysed */
+    u8 quiet;                                           /* 1 = only listening, for the tempo: the DSP goes on as in the original */
     u8 state;                                           /* of the plans, see plan() */
     volatile u32 ms;                                    /* counted by the timer */
     u32 ended, resume, since;                           /* end of the last pass; when to try again; when the jumps were taken over */
@@ -605,6 +608,7 @@ RARE static void put_kick(int at)
                 kick[v.kicks++ & (KICKS - 1)] = k += gap;
     }
     kick[v.kicks++ & (KICKS - 1)] = at;
+    beat_kick(at);
 }
 
 /* a new pattern has been compared with everything that is known: from now on, its kicks count */
@@ -612,6 +616,7 @@ RARE static void complete(void)
 {
     int k;
     forget(v.platter);
+    beat_pattern();
     for (k = v.fresh > KICKS ? v.fresh - KICKS : 0; k < v.fresh; k++)
         if (fresh_kick[k & (KICKS - 1)] > v.platter)
             put_kick(fresh_kick[k & (KICKS - 1)]);
@@ -1342,6 +1347,8 @@ void vn_tick(int exinf)
         tick_rotate_tasks(exinf);
     if (ready)
         tick();
+    if (beat_busy)
+        beat_tick();
 }
 
 /* ---- the main loop */
@@ -1371,7 +1378,7 @@ RARE static void begin(void)
     for (i = 0; i < RISES; i++)
         rises[i] = 0;
     v.platter = wrapped((pointer(POSITION) - start) / 2) + RING;
-    v.sound = v.platter + wrapped((pointer(READ) - pointer(POSITION)) / 2);
+    v.sound = v.quiet ? v.platter : v.platter + wrapped((pointer(READ) - pointer(POSITION)) / 2);               /* without pitch lock, READ is an old value */
     v.now = v.t = 0;
     v.rd = v.sound;
     v.front = ((v.sound < v.platter ? v.sound : v.platter) - back + 63) & ~63;          /* a little of what is over: in a loop, its beginning */
@@ -1443,6 +1450,10 @@ FAST static int look(void)
             begin();
         return 1;
     }
+    if (v.quiet) {
+        v.platter = platter;
+        return 0;
+    }
     if (v.busy)
         return 1;                                       /* two sounds. The platter is only needed for listening, and it is near enough */
     sound = v.sound + wrapped((pointer(READ) - start) / 2 - v.sound % RING);
@@ -1471,7 +1482,7 @@ FAST static void work(void)
         jumping = look();
         front = v.platter + (play_ahead < 230 ? play_ahead - 5 : 225) * 588 - 64;       /* 3 s */
         /* If there is more music in memory, it is better to listen a little longer. The rest takes about as long as the listening. So this has to be twice as fast as the music, or the plans will come too late */
-        if (!v.taken && !v.lost && limit() - v.platter > (v.front >= front ? 13000 : 26000) && absolute(v.sound - v.platter) < 700 && (int)(v.ms - v.resume) >= 0
+        if (!v.quiet && !v.taken && !v.lost && limit() - v.platter > (v.front >= front ? 13000 : 26000) && absolute(v.sound - v.platter) < 700 && (int)(v.ms - v.resume) >= 0
             && (v.front >= front || v.front - v.mark > 2 * (v.platter - v.mark_platter)))
             take();
         if (v.taken && !jumping && plan())
@@ -1491,17 +1502,26 @@ FAST static void work(void)
 /* in every pass of the main loop */
 void pitch_step(void)
 {
-    int speed, steady = platter_lock_count >= 41;
+    int speed, steady = platter_lock_count >= 41, locked = setting(SET_LOCK) && prop_get(0x0C) == 1 && DSP(LOCK), before = 0;
     if (v.ready != READY)
         return;
     speed = (s16)DSP(SPEED);
+    if (v.quiet == locked) {                            /* the key was pressed, or the setting changed. What is known about the music stays, see carry_on() */
+        if (v.on)
+            leave();
+        v.quiet = !locked;
+        before = locked;
+    }
     /* After a push by hand, the original needs half a second until it holds the tempo exactly again. Until then the speed varies a little. That is no reason to give up what is known: it
        is only made smoother. When somebody scratches, platter.c switches pitch lock off */
     v.speed = steady || !v.on ? speed : v.speed + ((speed - v.speed) >> 2);
-    if (setting(SET_LOCK) && prop_get(0x0C) == 1 && dsp_program == 0 && DSP(LOCK) && platter_follow && speed >= 1700 && speed <= 2400 && (steady || v.on || v.front)
+    if ((locked ? platter_follow && speed >= 1700 && speed <= 2400 && (steady || v.on || v.front) : speed >= 900 && speed <= 3300 && beat_wanted()) && dsp_program == 0
         && !(DSP(0xB4) & 0x600) && DSP(0x8B) == 0x6220) {       /* not paused, no jump of the player, and not the short loop that is played when there is no audio */
-        if (!v.on && !(v.front && carry_on())) {
-            if (!steady)
+        if (!v.on && v.front && carry_on()) {
+            if (before)                                 /* it has been listening already, for the tempo: what it is ahead shows that it is fast enough, see take() in work() */
+                v.mark = v.mark_platter;
+        } else if (!v.on) {
+            if (locked && !steady)
                 return;
             begin();
         }

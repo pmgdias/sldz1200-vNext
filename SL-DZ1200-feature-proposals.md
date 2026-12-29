@@ -161,7 +161,7 @@ MP3 with variable bit rate has worked since version 1.0: length headers, tags at
 - **Notes:**
   - It adds something the platter cannot do. Once the platter runs steadily, SC ignores deviations between about -11 and +7 % in the ±16 % range and plays at exactly the set tempo **[run]**. Small corrections by hand have no lasting effect.
   - The bend can be added to the set tempo inside SC. Up to a few percent it stays within this window, so the platter does not interfere.
-  - Decided on 26 December 2026: TYPE - and +. On the main screen they do nothing unless an effect is on **[run]**. The same is true of TRIM - and + unless a loop is set.
+  - Decided on 26 December 2026: TYPE - and +. On the main screen they do nothing unless an effect is on **[run]**. The same is true of TRIM - and +, also with a loop.
 
 #### B5. Pitch lock off while scratching
 

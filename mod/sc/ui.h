@@ -25,7 +25,7 @@ enum { MAIN = 0x11, BROWSER = 0x15 };                   /* screens */
 enum { P_PLAY = 0, P_STATE = 1, P_MEDIUM = 2, P_MEDIUM_ID = 3, P_ALBUM = 4, P_TRACK = 5, P_FRAME = 6, P_REMAIN = 7, P_ANGLE = 0x0E, P_SD = 0x12, P_CD_PLAYER = 0x13, P_AUTO_CUE = 0x1D,
        P_ALBUMS = 0x56, P_TRACKS = 0x57, P_LENGTH = 0x58 };
 #define FREE 2020                                       /* bytes of lcd_bmp_file for the screen that is open; behind them are song_points and song_bpm, see link.ld */
-struct bpm { u32 medium; int track; u32 value; };       /* from the tag; value 0 = not there. track with album in bits 12-23 */
+struct bpm { u32 medium; int track; u32 value, key; };  /* from the tag; 0 = not there. track with album in bits 12-23. key: 1 to 12 = C, Db ... B major, 13 to 24 = minor */
 extern struct bpm song_bpm;
 
 enum { K_EXECUTE = 0x1010, K_PLUS = 0x1021, K_MINUS = 0x1022, K_NEXT = 0x1023, K_PREVIOUS = 0x1024 };
@@ -52,13 +52,26 @@ void window_line(int i, const char *text);              /* row 0 to 6: centred, 
 void window_close(void);
 
 /* settings.c */
-enum { SET_BEND, SET_POINTS, SET_LOCK };                        /* lines of the page */
-u32 setting(int i);                                     /* SET_POINTS: 1 = the points belong to the song, 0 = to the card. SET_LOCK: 1 = the new pitch lock, 0 = that of the original */
+enum { SET_BEND, SET_POINTS, SET_LOCK, SET_JUMP, SET_KEY };      /* lines of the page */
+u32 setting(int i);                                     /* SET_POINTS: 1 = the points belong to the song, 0 = to the card. SET_LOCK: 1 = the new pitch lock, 0 = that of the original.
+                                                           SET_JUMP: 0 to 3 = 2, 4, 8, 16 beats. SET_KEY: 1 = Gm, 0 = 6A */
 
 /* points.c */
 enum { PAGE_QUESTION = 1, PAGE_NOT_CREATED, PAGE_NOT_SAVED };
 int points_page(void);
 void points_answer(int yes);
+
+/* beat.c */
+void beat_step(void);
+extern volatile u8 beat_busy;                           /* 1 = beat_tick has something to do, */
+void beat_tick(void);                                   /* in the interrupt of the timer */
+void beat_kick(int place);
+void beat_pattern(void);
+int beat_wanted(void);
+int beat_bpm(void);                                     /* exact tempo of the song in 0.01 beats per minute, 0 = not measured yet */
+int beat_size(void);                                    /* of a jump, 0 = not possible */
+int beat_jumping(void);                                 /* beats of the jump that is being made or was just made; negative = back */
+void beat_key(int forward);
 
 /* output.c */
 void output_step(void);

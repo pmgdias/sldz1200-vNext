@@ -269,7 +269,8 @@ def clock(case, original_ms, others=3, slower=1):
 def real(case, original_ms, others=3, slower=1):
     d, k, late, *_ = clock(case, original_ms, others, slower)
     most = 2 if case[1] == "break" else 1                                 # as many as without a limit of time, see the parts "songs"
-    return expect(f"  no jump too late, at most {most} of the kicks damaged, all within 5 ms", (late, bool(np.sum(k[:, 1] > -10) <= most), bool(np.ptp(k[:, 0]) < 5)), (0, True, True))
+    # 6 ms: with the memory 1 to 4 % faster or slower, the same case gives 2.8 to 5.6 ms with 1.1.010 and 3.7 to 5.6 with 1.1.011. A limit of 5 was a matter of luck
+    return expect(f"  no jump too late, at most {most} of the kicks damaged, all within 6 ms", (late, bool(np.sum(k[:, 1] > -10) <= most), bool(np.ptp(k[:, 0]) < 6)), (0, True, True))
 
 
 def edge():

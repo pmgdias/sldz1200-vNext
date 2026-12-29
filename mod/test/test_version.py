@@ -64,7 +64,7 @@ def shown():
         ok &= expect("  text on the display", [same(s.read(picture, *r)) for r in rows(want)], [same(t) for t in want])
         ok &= expect("  DZ1200 itself looks as before", picture[:0x52 * 128] == a.pictures[7][1][:0x52 * 128], True)
         ok &= expect("  all other pictures, up to the main screen, are the same", [p[1] for p in s.pictures[:8]] == [p[1] for p in a.pictures[:8]], True)
-        rest = lambda p: p[:128 * 19] + p[128 * 44:128 * 105]            # without artist, title, track number and CUE BANK, see test_names.py
+        rest = lambda p: p[:128 * 19] + p[128 * 44:128 * 81]             # without artist, title, BPM, tempo, track number and CUE BANK, see test_names.py
         ok &= expect("  main screen, too, except for the new lines", [rest(p[1]) for p in s.pictures[9:]] == [rest(p[1]) for p in a.pictures[8:]], True)
         far = reach(picture, 0x52), reach(a.pictures[8][1], 0x60)
         print(f"         distance from the middle of the display: {far[0]:.0f} dots (lowest lines of the original main screen: {far[1]:.0f})")

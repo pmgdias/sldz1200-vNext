@@ -81,7 +81,10 @@ FILES = [
 # TBPM or TBP in the tag, answer of MD
 BPM = [(frame(b"TBPM", b"\0" + b"128"), b"BPM:128"), (frame(b"TBPM", b"\0" + b"95"), b"BPM:095"), (frame(b"TBPM", utf16("127.95")), b"BPM:128"), (frame(b"TBPM", b"\3" + b"174,49", 4), b"BPM:174"),
        (frame(b"TBP", b"\0" + b"140", 2), b"BPM:140"), (frame(b"TBPM", b"\0" + b"0"), b""), (frame(b"TBPM", b"\0" + b"fast"), b""), (frame(b"TBPM", b"\0" + b"12800"), b""), (b"", b""),
-       (PICTURE + frame(b"TBPM", b"\0" + b" 133 "), b"BPM:133")]
+       (PICTURE + frame(b"TBPM", b"\0" + b" 133 "), b"BPM:133"), (frame(b"TBPM", b"\0" + b"126") + frame(b"TKEY", b"\0" + b"Gm"), b"BPM:126 KEY:19"),
+       (frame(b"TKEY", utf16("F#")) + frame(b"TBPM", utf16("99")), b"BPM:099 KEY:06"), (frame(b"TKEY", b"\0" + b"8A"), b"BPM:000 KEY:21"), (frame(b"TKEY", b"\3" + b"D#m", 4), b"BPM:000 KEY:15"),
+       (frame(b"TBP", b"\0" + b"128", 2) + frame(b"TKE", b"\0" + b"Dbm", 2), b"BPM:128 KEY:13"), (frame(b"TKEY", b"\0" + b"Bb") + frame(b"TBPM", b"\0" + b"140"), b"BPM:140 KEY:10"),
+       (frame(b"TBPM", b"\0" + b"125") + frame(b"TKEY", b"\0" + b"All"), b"BPM:125"), (frame(b"TKEY", b"\0" + b"12B - Energy 6"), b"BPM:000 KEY:04")]
 
 
 def bpm():
@@ -159,8 +162,8 @@ SONGS = [("", ""), ("Harbour Lights", "Second Floor"), ("Harbour Lights", "Late 
 
 
 class Screen(Browser):
-    def __init__(self, songs=SONGS, bpm=(), **k):
-        self.songs, self.parts, self.bpm = songs, [], dict(bpm)      # bpm = {track: value}
+    def __init__(self, songs=SONGS, bpm=(), key=(), **k):
+        self.songs, self.parts, self.bpm, self.key = songs, [], dict(bpm), dict(key)      # {track: value}; key: number as in tags.c
         super().__init__([t for _, t in songs], **k)
 
     def answer(self, code, a):
@@ -169,7 +172,8 @@ class Screen(Browser):
         if code == 0x0A and self.part and self.part & 0xFF < 0x20:
             self.parts.append((song(a), self.part))
             if self.part == 5:
-                return (b"BPM:%03d" % self.bpm[song(a)] if song(a) in self.bpm else b"").ljust(32, b"\0")
+                value = b"BPM:%03d" % self.bpm.get(song(a), 0) + (b" KEY:%02d" % self.key[song(a)] if song(a) in self.key else b"")
+                return (value if song(a) in self.bpm or song(a) in self.key else b"").ljust(32, b"\0")
             text = self.songs[song(a)][self.part > 2].encode()
             return text[0 if self.part & 1 else 32:][:32].ljust(32, b"\0")
         return super().answer(code, a)
@@ -185,6 +189,156 @@ def far(b, rows):
     return max((((x - 63.5) ** 2 + (y - 63.5) ** 2) ** 0.5 for y in range(*rows) for x in range(128) if p[128 * y + x]), default=0)
 
 
+def symbols():
+    from test_measure import symbols                           # not at the top: that file needs this one
+    return symbols()
+
+
+def row(b, whole=None, part=None, key="", tempo="0.0", jump="", lit=False, auto=False, rec=False):
+    """rows 81 to 104 as in the table of docs/backlog.md, F44 to F46, with the fonts and pictures of the original"""
+    p = [bytearray(128) for _ in range(128)]
+
+    def put(x, y, rows, v=1):
+        for j, r in enumerate(rows):
+            for i, d in enumerate(r):
+                if d:
+                    p[y + j][x + i] = v
+
+    def glyph(font, c):
+        w, h, _, _, at = struct.unpack("<4HI", b.uc.mem_read(0x1D0A00 + 20 * font, 12))
+        return [[g >> (7 - x) & 1 for x in range(w)] for g in b.uc.mem_read(at + (ord(c) - 32) * h, h)]
+
+    def small(x, y, text):
+        for i, c in enumerate(text):
+            g = b.call(symbols()["small_glyph"], ord(c))
+            put(x + 5 * i, y, [[g >> (27 - 4 * j - k) & 1 for k in range(4)] for j in range(7)])
+
+    def picture(x, y, n):
+        w, h, at = struct.unpack("<HHI", b.uc.mem_read(0x235EA4 + 8 * n, 8))
+        dots = b.uc.mem_read(at, w * h)
+        put(x, y, [[d == 1 for d in dots[w * j:w * j + w]] for j in range(h)])
+    put(35, 81, [[int(c) for c in r] for r in ("11001100101", "10101010111", "11001100101", "10101000101", "11001000101")])
+    if whole:
+        for i, c in enumerate(f"{whole:3d}"):
+            if c != " ":
+                put(9 + 8 * i + (i == 0 and c == "1"), 82, glyph(15, c))
+        if part is not None:
+            put(35, 92, [[1, 1]] * 2)
+            small(38, 87, f"{part:02d}")
+    if key:
+        n = len(key)
+        put(61 - 3 * n, 82, [[1] * (6 * n + 3)] * 11)
+        for i, c in enumerate(key):
+            put(62 - 3 * n + 6 * i, 84, glyph(3, c), 0)
+    digits, sign = tempo.lstrip("+-"), tempo[0] if tempo[0] in "+-" else ""
+    end, places = (82, (83, 94, 102)) if digits[1] == "." and len(digits) == 4 else (90, (91, 102))
+    if len(digits) == 4 and digits[2] == ".":
+        end, places = (85, (84, 91, 102)) if digits[0] == "1" else (82, (83, 91, 102))
+    for x, c in zip(places, digits.replace(".", "")):
+        put(x, 82, glyph(15, c))
+    put(92 if places[1] == 94 else 100, 92, [[1, 1]] * 2)
+    if sign:
+        put(end - 6, 82, glyph(15, sign))
+    put(110, 82, glyph(13, "%"))
+    picture(20, 95, 11 if rec else 19)
+    picture(70, 95, 8 if auto else 18)
+    if jump:
+        small(43 + (23 - 5 * len(jump)) // 2, 96, jump)
+        for y in range(95, 104):
+            for x in range(43, 65):
+                p[y][x] = p[y][x] ^ 1 if lit else p[y][x] | (y in (95, 103) or x in (43, 64))
+    return [bytes(r) for r in p[81:105]]
+
+
+def layout():
+    """BPM with two digits, key, tempo, boxes: every value at its place, also right after it has changed"""
+    MINOR, CARD = 12, 0x1000000
+    b = Screen(track=1, bpm={1: 125, 2: 95, 3: 161}, key={1: 7 + MINOR, 2: 6, 3: 1 + MINOR})
+
+    def player(track, half=0):
+        """what the playback task would do; half: as if the unit had measured this song before"""
+        b.uc.mem_write(b.at["play_track_id"], struct.pack("<I", CARD | track))
+        if half:
+            b.uc.mem_write(symbols()["results"], struct.pack("<3I", CARD | track, b.get(3), round(1323000 * 256 / half)))
+        b.set(5, track)
+
+    def check(what, **k):
+        got = dots(b, (81, 105)) == row(b, **k)
+        if not got:
+            b.shot("BAD " + what.strip())
+        return expect(what, (got, far(b, (81, 105)) < 62.5), (True, True))
+    b.set(0x0B, 1)
+    b.run(60)
+    ok = check("no tempo known: no jump", key="Gm")
+    b.set(0x0A, 125)
+    player(1)
+    b.run(700)
+    ok &= check("value of the tag: a whole number", whole=125, key="Gm", jump="<16>")
+    b.shot("row 125")
+    player(2)
+    b.set(0x0A, 95)
+    b.run(700)
+    ok &= check("below 100, another key", whole=95, key="F#", jump="<16>")
+    player(1, 125.30)
+    b.set(0x0A, 125)
+    b.run(700)
+    ok &= check("measured before: two digits at once", whole=125, part=30, key="Gm", jump="<16>")
+    b.shot("row 125.30")
+    for percent, whole, part, key, shown in ((10600, 132, 82, "Abm", "+6.0"), (9400, 117, 78, "F#m", "-6.0"), (11600, 145, 35, "Bbm", "+16.0"), (8800, 110, 26, "Fm", "-12.0"), (10005, 125, 36, "Gm", "+0.0")):
+        b.set(8, percent)
+        b.set(0x0A, round(125 * percent / 10000))
+        b.run(60)
+        ok &= check(f"tempo {shown}: key and BPM follow", whole=whole, part=part, key=key, tempo=shown, jump="<16>")
+    b.set(0x0B, 0)
+    b.set(8, 10625)
+    b.run(60)
+    ok &= check("range 8 %: two digits", whole=133, part=13, key="Abm", tempo="+6.25", jump="<16>")
+    b.shot("row +6.25")
+    b.set(0x0C, 1)
+    b.run(60)
+    ok &= check("pitch lock: the key stays", whole=133, part=13, key="Gm", tempo="+6.25", jump="<16>")
+    b.set(9, 1)
+    b.run(60)
+    ok &= check("RESET", whole=125, part=30, key="Gm", tempo="0.00", jump="<16>")
+    b.set(0x0B, 3)
+    b.set(9, 0)
+    b.set(8, 5000)
+    b.set(0x0A, 63)
+    b.run(60)
+    ok &= check("-50 %", whole=62, part=65, key="Gm", tempo="-50.0", jump="<16>")
+    b.shot("row -50")
+    b.set(0x0C, 0)
+    b.set(8, 10000)
+    b.set(0x0A, 125)
+    b.set(0x1D, 1)
+    b.set(0x15, 4)
+    b.run(60)
+    ok &= check("AUTO CUE on, recording", whole=125, part=30, key="Gm", jump="<16>", auto=True, rec=True)
+    b.set(0x1D, 0)
+    b.set(0x15, 0)
+    b.set(0x23, 1)
+    b.run(60)
+    ok &= check("a loop runs: no jump, the other boxes stay", whole=125, part=30, key="Gm")
+    b.set(0x23, 0)
+    b.press(0x100D)
+    ok &= check("TRIM + : the box is filled", whole=125, part=30, key="Gm", jump="+16", lit=True)
+    b.shot("row jump")
+    b.press(0x100E)
+    ok &= check("TRIM - ", whole=125, part=30, key="Gm", jump="-16", lit=True)
+    b.run(4500)
+    ok &= check("  and back", whole=125, part=30, key="Gm", jump="<16>")
+    b.press(EXECUTE)
+    b.uc.mem_write(b.at["cfg_block"] + 12, struct.pack("<I", 0xFFFFFF1F | 1 << 5))
+    b.press(PREVIOUS)
+    b.run(700)
+    ok &= check("back from another screen, now with 4 beats and the key as 6A", whole=125, part=30, key="6A", jump="<4>")
+    b.call(0x927A70)
+    b.call(0x9277F0)
+    b.run(1000)
+    ok &= check("after PLEASE WAIT", whole=125, part=30, key="6A", jump="<4>")
+    return ok
+
+
 def look():
     ok = True
     for i in range(len(SONGS)):
@@ -194,7 +348,7 @@ def look():
         ok &= expect(f"song {i}: asked once for every part", b.parts, [(i, 1)] + [(i, 2)] * (len(SONGS[i][0]) >= 32) + [(i, 3), (i, 5)])
         old.run(500)
         b.run(1)
-        ok &= expect("  CD, SD and tempo as in the original", (dots(b, (0, 19)) == dots(old, (0, 19)), dots(b, (81, 105)) == dots(old, (81, 105))), (True, True))
+        ok &= expect("  CD and SD as in the original, new rows for BPM and tempo", (dots(b, (0, 19)) == dots(old, (0, 19)), dots(b, (81, 105)) == row(b, tempo="0.00")), (True, True))       # range 8 %
         ok &= expect("  CUE BANK two rows higher", dots(b, (105, 113)) == dots(old, (107, 115)), True)
         ok &= expect("  inside the visible circle", (far(b, (19, 44)) < 62.5, far(b, (105, 128)) < 60), (True, True))
         ok &= expect("  artist, title", (any(map(any, dots(b, (20, 31)))), any(map(any, dots(b, (31, 44))))), tuple(bool(t) for t in SONGS[i]))
@@ -613,7 +767,7 @@ def playing():
     return ok & (md.slowest < 400)
 
 
-PARTS = dict(tags=tags, bpm=bpm, beats=beats, counting=counting, look=look, remain=remain, changes=changes, box=box, silent=silent, cd=cd, surroundings=surroundings, together=together, playing=playing)
+PARTS = dict(tags=tags, bpm=bpm, layout=layout, beats=beats, counting=counting, look=look, remain=remain, changes=changes, box=box, silent=silent, cd=cd, surroundings=surroundings, together=together, playing=playing)
 
 if __name__ == "__main__":
     args = sys.argv[1:]
