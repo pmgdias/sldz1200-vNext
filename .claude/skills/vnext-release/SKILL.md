@@ -17,6 +17,12 @@ releases/                ignored by git: contains Panasonic's code
     original/            same three files, Panasonic's v2.3
 ```
 
+Releases before 1.1.010 have no `update-card.img` any more: the user had them deleted on 2026-12-29 to save space, and their `SHA256SUMS` still lists them. `make_card_image.py` makes the same image again, byte for byte, from the two `.DAT` files. `--mb 64` is needed:
+
+```sh
+python analysis/scripts/make_card_image.py card.img --mb 64 --md releases/1.0/DZ12MD.DAT --sc releases/1.0/DZ12SC.DAT
+```
+
 ## Steps
 
 Before step 1, show the open bugs, tests, features and development tools and wait for the answer, as described in the `vnext-build` skill under "Show the backlog first". The release script builds, too.
@@ -30,7 +36,7 @@ Before step 1, show the open bugs, tests, features and development tools and wai
    python .claude/skills/vnext-release/scripts/make_release.py
    ```
 
-   It builds and tests both variants and creates the folder only if everything passed. Never assemble a release by hand to get around a failed check.
+   It builds and tests both variants and creates the folder only if everything passed. Never assemble a release by hand to get around a failed check. Its two builds in `mod/` are deleted when the release is complete, and stay after a failure.
 5. For a change to `build.py`, `hooks.py`'s SC part or anything about memory layout, also run `analysis/scripts/rollback_test.py --full` with the released files.
 6. Give the user the folder, the display lines, the test result, and what is still unconfirmed on the unit.
 

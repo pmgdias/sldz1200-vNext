@@ -9,6 +9,7 @@ Makes releases/VERSION (VERSION from mod/build.py):
     original/                                  the same set with Panasonic's v2.3, for the way back
     SHA256SUMS                                 all files of the release
 Stops if the source has uncommitted changes, the changelog has no section for the version, a test fails or the release exists.
+The two builds it makes in mod/ are deleted once the release is complete. After a failure they stay, to find out why.
 """
 import argparse
 import hashlib
@@ -95,6 +96,19 @@ def assemble(version, commit, full, bitrate=None):
     return target
 
 
+def tidy(target, full, bitrate):
+    """deletes the two builds that this run has made, but only if the release holds the same files"""
+    for part, source in (("", full), ("original", os.path.join(full, "stock")), ("bitrate-only", bitrate)):
+        for name in SET:
+            if read(os.path.join(target, part, name)) != read(os.path.join(source, name)):
+                stop(f"{os.path.join(target, part, name)} is not the same as in {source}. Do not use this release; the builds were kept")
+    for folder in (full, bitrate):
+        try:
+            shutil.rmtree(folder)
+        except OSError as e:
+            print(f"the release is complete, but {folder} could not be deleted ({e}). It is no longer needed; delete it by hand")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--gcc", default=find_gcc())
@@ -119,7 +133,9 @@ def main():
         stop(f"{', '.join(failed)}: build or tests failed; no release was made")
     if git("diff", "--name-only", commit, "HEAD", "--", *SOURCE) or git("status", "--porcelain", "--", *SOURCE):
         stop("the source changed while the release was being built; no release was made")
-    print("\nrelease: " + assemble(version, commit, built["full"], built["bitrate"]))
+    target = assemble(version, commit, built["full"], built["bitrate"])
+    tidy(target, built["full"], built["bitrate"])
+    print("\nrelease: " + target)
 
 
 if __name__ == "__main__":

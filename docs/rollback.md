@@ -24,6 +24,7 @@ impossible.
 
 2. **Prepare the update card.** The boot loader is strict. Use a card of 64 MB or less that was formatted in the unit, or write `mod/out/stock/update-card.img` to a card from 128 MB to 2 GB with a raw image writer; this erases the card, or [whatever drive is selected](firmware-update.md#cards-from-128-mb-to-2-gb).
    Larger cards that are formatted in the usual way are refused. See [which cards work](firmware-update.md#which-cards-work).
+   If the image is not there, make it again from the two files in `firmware/`: `python make_card_image.py card.img --mb 64` in `analysis/scripts`.
 3. **Install the original v2.3 files once, with this card.** It changes nothing on a unit that already has v2.3, and it proves that your card, the pads and the
    procedure work, before anything depends on them. If your unit still has an older version, this step is the point of no return to it: only v2.3 is publicly
    available.
