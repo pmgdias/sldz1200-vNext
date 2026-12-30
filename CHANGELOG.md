@@ -2,6 +2,16 @@
 
 Versions of the modified SL-DZ1200 firmware. The number is `VERSION` in `mod/build.py`; from 1.1 on the unit shows it when it is switched on. What has been confirmed on a real turntable is listed in [docs/modifying.md](docs/modifying.md#what-is-known-from-the-real-unit).
 
+## 1.1.012
+
+Only simulated so far. Replace both `.DAT` files.
+
+- **BPM with two digits from the first second.** Until the unit has measured the tempo, it shows the value of the tag times the tempo, for example `129.38` for 125 at +3.5 %. If the tag is wrong by 0.1 or more, the measured value replaces it, in most songs after 3 to 18 seconds instead of 17 to 30. With the kicks of 180 songs of the owner, 167 are right at once and 178 in the end. Two digits therefore no longer mean that the tempo was measured. A song without a value in its tag shows a whole number at first, as before. See [Beats per minute](docs/modifying.md#beats-per-minute).
+- **Song browser: BANK - and BANK +** jump to the previous and next first letter, in the list of folders, too. Held down, they go on letter by letter. On the main screen they choose the cue bank, as before. See [Song browser](docs/modifying.md#song-browser).
+- **AIFF files** (`.aif`, `.aiff`) with 16 or 24 bits and 44.1 or 48 kHz, stereo or mono, like WAV files. AIFF-C only if it is not compressed. Artist, title, BPM and key come from an ID3 tag in the file. See [WAV and AIFF files](docs/modifying.md#wav-files).
+- **WAV files with certain other parts in front of the music** were copied byte by byte from the card, which took much of the processor's time. Now they are nearly as fast as the others.
+- **If there were AIFF files on a card before, its track numbers and its identity change,** because they are now in the list. Cue points that the unit has stored for the whole card are not found any more. Cards without AIFF files keep theirs.
+
 ## 1.1.011
 
 Only simulated so far. Replace both `.DAT` files. Everything new is on the main screen, for songs from the card. The places of BPM, key, tempo and jump were chosen by the owner from mockups.

@@ -46,7 +46,7 @@ static struct {
     u32 id, kind;                                       /* the same as the player has it, and the kind of medium */
     int size;                                           /* half a beat in samples as assumed; 0 = not known */
     int half;                                           /* as measured, in 1/256 samples */
-    int sure;                                           /* 1 = good enough for a jump, 2 = also for two digits after the dot */
+    int sure;                                           /* 1 = good enough for a jump and to correct a wrong tag, 2 = exact to 0.01 */
     int kept;                                           /* the last result with sure = 2; 0 = none */
     int bpm, tag;                                       /* in 0.01, for the display; the value of the tag that belongs to it */
     u8 started, fresh, doubt, finished;                 /* fresh: a new section; doubt: the tag is not to be believed */
@@ -132,17 +132,24 @@ static int folded(int half)
     return half;
 }
 
+/* The tag is shown at once, because it is exact in most songs. The first measurement comes after a few seconds and may be up to 0.06 beside, so until the final one
+   only a difference of 0.1 counts: otherwise the last digit would change with every kick */
 static void publish(void)
 {
     int i, v, whole;
-    b.tag = tagged();
-    b.bpm = 0;
-    if (!b.kept)
+    if (b.tag != tagged()) {
+        b.tag = tagged();
+        b.bpm = 100 * b.tag;
+    }
+    if (!b.kept && !b.sure)
         return;
-    i = folded(b.kept);
+    i = folded(b.kept ? b.kept : b.half);
     v = ((s64)HALF_MINUTE * 25600 + i / 2) / i;
     whole = (v + 50) / 100 * 100;
-    b.bpm = absolute(v - whole) < 2 ? whole : v;        /* 0.01 is as exact as it gets, and nearly all songs have a whole number */
+    if (absolute(v - whole) < (b.kept ? 2 : 10))         /* 0.01 is as exact as it gets, and nearly all songs have a whole number */
+        v = whole;
+    if (b.kept || absolute(v - b.bpm) >= 10)
+        b.bpm = v;
 }
 
 static void measure(void)
@@ -164,8 +171,10 @@ static void measure(void)
     if (v >= t.kk)
         return;
     b.sure = 1;                                         /* the length of half a beat is known to one sample, */
-    if (16 * v >= t.kk || b.high - b.low < 80)
+    if (16 * v >= t.kk || b.high - b.low < 80) {
+        publish();
         return;
+    }
     b.sure = 2;                                         /* or to a quarter of one. At 125 beats per minute that is 0.003 */
     if (!b.kept) {
         i = next_result++ & 63;
@@ -313,7 +322,7 @@ int beat_wanted(void)
     return 1;
 }
 
-/* beats per minute at normal speed in 0.01, 0 = not measured */
+/* beats per minute at normal speed in 0.01, from the tag until they are measured; 0 = neither */
 int beat_bpm(void) { return b.bpm; }
 
 /* which song is it? */
@@ -331,7 +340,7 @@ static void follow_song(void)
     song &= SONG;
     b.song = song = kind == 1 && song >> 24 && (song & 0xFFF) < BLOCK ? song : 0;
     b.medium = medium;
-    b.size = b.kept = b.doubt = b.finished = b.attempts = b.gaps = b.before = b.heard = 0;
+    b.size = b.kept = b.doubt = b.finished = b.attempts = b.gaps = b.before = b.heard = b.bpm = b.tag = 0;
     wish.beats = wish.lit = move.late = 0;
     clear();
     for (i = 0; i < 64; i++)

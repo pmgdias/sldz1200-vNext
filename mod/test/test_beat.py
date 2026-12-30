@@ -30,8 +30,8 @@ class Deck(Whole):
         else:
             super().request(p)
 
-    def measured(self):
-        """beats per minute with two digits, as beat_bpm() returns them"""
+    def shown(self):
+        """beats per minute with two digits, as beat_bpm() returns them: from the tag until they are measured"""
         return self.beat("bpm") / 100
 
     def beat(self, name):
@@ -54,7 +54,7 @@ class Deck(Whole):
 
 
 def tempo(bpm, locked):
-    """in the tag is a whole number"""
+    """in the tag is a whole number. It is shown at once, and replaced as soon as the unit knows better"""
     u = Deck(bpm, bars=16)
     if locked:
         u.tempo(600)
@@ -62,11 +62,14 @@ def tempo(bpm, locked):
     u.run(1000)
     u.passes.clear()
     start = u.ms
-    while not u.measured() and u.ms < start + 24000:
+    seen = [u.shown()]
+    while not u.beat("kept") and u.ms < start + 24000:
         u.run(250)
-    slow = np.diff(u.passes)
-    print(f"         {bpm} BPM, pitch lock {'on' if locked else 'off'}: {u.measured():.2f} after {(u.ms - start) / 1000 + 1:.0f} s; a pass of the main loop takes {slow.mean():.1f} ms, {slow.max():.0f} at most")
-    return expect("  exact to 0.01", abs(u.measured() - bpm) < .0101, True)
+        seen.append(u.shown())
+    slow, better = np.diff(u.passes), next((i for i, v in enumerate(seen) if abs(v - bpm) < .1), 0)
+    print(f"         {bpm} BPM, pitch lock {'on' if locked else 'off'}: {seen[better]:.2f} after {better / 4 + 1:.0f} s, {u.shown():.2f} after {(u.ms - start) / 1000 + 1:.0f} s; a pass of the main loop takes {slow.mean():.1f} ms, {slow.max():.0f} at most")
+    ok = expect("  the tag at once, then nothing that is far away", (seen[0], all(v == u.tag or abs(v - bpm) < .1 for v in seen)), (u.tag, True))
+    return ok & expect("  exact to 0.01 in the end", (u.beat("kept") > 0, abs(u.shown() - bpm) < .0101), (True, True))
 
 
 class Quick(test_pitch.Deck):
@@ -101,9 +104,9 @@ def tags(cases):
     ok = True
     for what, kind, pattern, bpm, tag, want in cases:
         got = Quick(compare.song(kind, pattern, bpm, 0, bars=20)[0], tag).listen(32)
-        shown = [v for v in got if v]
-        print(f"         {what}: {bpm} BPM, in the tag {tag}: {shown[-1] if shown else 'nothing'}" + (f" after {len(got) - len(shown) + 1} s" if shown else ""))
-        ok &= expect("  right from the first moment", (bool(shown), all(abs(v - want) < .0151 for v in shown)), (True, True))
+        right = next((i + 1 for i, v in enumerate(got) if abs(v - want) < .1), None)
+        print(f"         {what}: {bpm} BPM, in the tag {tag}: {got[0]:.2f} at first, {got[-1]:.2f} in the end, right after {right} s")
+        ok &= expect("  the tag, and then nothing that is far away", (got[0], all(v == tag or abs(v - want) < .1 for v in got), abs(got[-1] - want) < .0151), (tag, True, True))
     return ok
 
 
@@ -119,7 +122,7 @@ def stops():
         u.w32(u.at["results"] + 4 * i, v)
     u.w32(u.at["b"] + 8, 0)                                    # as if the song had just been loaded
     u.run(1000)
-    ok &= expect("measured before: shown at once, and it does not listen", (u.measured(), on()), (124.5, 0))
+    ok &= expect("measured before: shown at once, and it does not listen", (u.shown(), on()), (124.5, 0))
     u.passes.clear()
     u.run(1000)
     print(f"         a pass of the main loop takes {passes:.1f} ms while it listens, {np.diff(u.passes).mean():.1f} afterwards")

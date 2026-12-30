@@ -1,10 +1,10 @@
-/* Inner loops for WAV files with 24 bits or 48 kHz. They need so much of the processor's time that they run from internal RAM, where every instruction takes one clock
+/* Inner loops for WAV files with 24 bits or 48 kHz, for AIFF files, and for samples that do not begin at a multiple of 4 bytes. They need so much of the processor's time that they run from internal RAM, where every instruction takes one clock
    instead of six and more: wav.c copies everything between fast_start and fast_end there. So the code must not depend on its address, and must not use constants
    that lie elsewhere. */
         .syntax unified
         .arm
         .section .text.fast, "ax"
-        .global fast_start, fast_end, fast_convert, fast_spread, fast_pack
+        .global fast_start, fast_end, fast_convert, fast_spread, fast_pack, fast_swap, fast_shift
 fast_start:
 
 /* void fast_convert(const int (*samples)[2], const int *filter, u32 *out)
@@ -87,6 +87,45 @@ fast_pack:
         subs    r2, r2, #2
         bgt     1b
         ldmia   sp!, {r4-r6, lr}
+        bx      lr
+
+/* void fast_swap(u32 *pairs, u32 count): the two bytes of every sample change places. count is rounded up to a multiple of 4 */
+fast_swap:
+        stmdb   sp!, {r4-r6, lr}
+        mov     r12, #0xFF
+        orr     r12, r12, #0xFF0000
+1:      ldmia   r0, {r2-r5}
+        .irp    r, r2, r3, r4, r5
+        and     r6, r12, \r
+        and     \r, r12, \r, lsr #8
+        orr     \r, \r, r6, lsl #8
+        .endr
+        stmia   r0!, {r2-r5}
+        subs    r1, r1, #4
+        bgt     1b
+        ldmia   sp!, {r4-r6, lr}
+        bx      lr
+
+/* void fast_shift(const u32 *from, u32 *to, u32 words, u32 bits): leaves out the first bits (8, 16 or 24) and moves everything behind them. words is rounded up to a multiple of 4.
+   to may be the same as from. One word more is read */
+fast_shift:
+        stmdb   sp!, {r4-r8, lr}
+        rsb     r12, r3, #32
+        ldr     r4, [r0], #4
+1:      ldmia   r0!, {r5-r8}
+        mov     r4, r4, lsr r3
+        orr     r4, r4, r5, lsl r12
+        mov     r5, r5, lsr r3
+        orr     r5, r5, r6, lsl r12
+        mov     r6, r6, lsr r3
+        orr     r6, r6, r7, lsl r12
+        mov     r7, r7, lsr r3
+        orr     r7, r7, r8, lsl r12
+        stmia   r1!, {r4-r7}
+        mov     r4, r8
+        subs    r2, r2, #4
+        bgt     1b
+        ldmia   sp!, {r4-r8, lr}
         bx      lr
         .align  2
 fast_end:

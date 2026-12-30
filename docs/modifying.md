@@ -8,7 +8,7 @@ How to change the v2.3 firmware, shown with three changes that already exist as 
 
 The display shows [which firmware is running](#which-firmware-is-running) when the unit is switched on.
 
-> **Status: this page describes version 1.1.011, which has only been simulated, like 1.1.009 and 1.1.010. 1.1.008 and all versions from 1.0 to 1.1.006 have been running on a real turntable** (December 2026); 1.1.007 has not been reported. New in 1.1.009: the [new pitch lock](#new-pitch-lock) sounds better between the kicks, takes over sooner, and works in loops. New in 1.1.010: claps and hats are in time as well. New in 1.1.011: BPM with [two digits after the dot](#beats-per-minute), the [key of the song](#key-of-the-song), and a [beat jump](#beat-jump) with TRIM. With 1.1.008 the new pitch lock works well there about 80 % of the time, but [not always](pitch-lock.md#where-the-original-is-still-in-charge). New in 1.1.008 is that the [new pitch lock](#new-pitch-lock) learns the kick of the song. New in 1.1.007 are shorter jumps of the [new pitch lock](#new-pitch-lock), and that it is on from the start. Of what was new in 1.1.005 and 1.1.006, only the [new pitch lock](#new-pitch-lock) has been reported so far: in 1.1.005 it sounded worse than the original, in 1.1.006 it works. The rest of these two versions has only been simulated. What was new in 1.1.004 works there: folders in the song browser, WAV files with 24 bits and with 48 kHz, and scratching with pitch lock. In 1.1.003 the [measurement page](#measurement-page) has given its first figures there; [WAV files](#wav-files) and songs of 320 kbps at +16 % play cleanly; the [song browser](#song-browser) and [artist and title](#artist-and-title) are readable, and [beats per minute](#beats-per-minute) from the tag appear. What was seen, and which points are still open, is listed under [What is known from the real unit](#what-is-known-from-the-real-unit).
+> **Status: this page describes version 1.1.012, which has only been simulated, like 1.1.009 to 1.1.011. 1.1.008 and all versions from 1.0 to 1.1.006 have been running on a real turntable** (December 2026); 1.1.007 has not been reported. New in 1.1.009: the [new pitch lock](#new-pitch-lock) sounds better between the kicks, takes over sooner, and works in loops. New in 1.1.010: claps and hats are in time as well. New in 1.1.011: BPM with [two digits after the dot](#beats-per-minute), the [key of the song](#key-of-the-song), and a [beat jump](#beat-jump) with TRIM. New in 1.1.012: the two digits at once, [AIFF files](#wav-files), and BANK - and + in the [song browser](#song-browser). With 1.1.008 the new pitch lock works well there about 80 % of the time, but [not always](pitch-lock.md#where-the-original-is-still-in-charge). New in 1.1.008 is that the [new pitch lock](#new-pitch-lock) learns the kick of the song. New in 1.1.007 are shorter jumps of the [new pitch lock](#new-pitch-lock), and that it is on from the start. Of what was new in 1.1.005 and 1.1.006, only the [new pitch lock](#new-pitch-lock) has been reported so far: in 1.1.005 it sounded worse than the original, in 1.1.006 it works. The rest of these two versions has only been simulated. What was new in 1.1.004 works there: folders in the song browser, WAV files with 24 bits and with 48 kHz, and scratching with pitch lock. In 1.1.003 the [measurement page](#measurement-page) has given its first figures there; [WAV files](#wav-files) and songs of 320 kbps at +16 % play cleanly; the [song browser](#song-browser) and [artist and title](#artist-and-title) are readable, and [beats per minute](#beats-per-minute) from the tag appear. What was seen, and which points are still open, is listed under [What is known from the real unit](#what-is-known-from-the-real-unit).
 > Everything else has only been simulated. The simulation runs the unit's real programs, not a rewrite of them. Read [Going back to the original firmware](rollback.md) before installing anything.
 
 **[run]** marks results from the simulation.
@@ -33,7 +33,7 @@ This is possible because
 | Card size | up to 1 GB for SD-Audio (2 GB fails because of an error), 2 GB for the unit's own files | 2 GB, 32 GB and 128 GB cards tested |
 | File systems | FAT12, FAT16 | also FAT32 and exFAT |
 | Songs on a card | 999 | 4,995 |
-| WAV files from the card | | 16 or 24 bits, 44.1 or 48 kHz |
+| WAV and AIFF files from the card | | 16 or 24 bits, 44.1 or 48 kHz |
 | Scratching with pitch lock | same pitch at every speed | sounds like a record |
 | Cue pads and loop | for the whole card | for each song, on cards above 2 GB |
 | Time box | | also a progress bar |
@@ -41,7 +41,7 @@ This is possible because
 | BPM | whole number | two digits after the dot |
 | Key of the song | | from the tag, also at another tempo |
 | Jump by 2 to 16 beats | | with TRIM - and + |
-| DIGITAL OUT | only for discs | also for MP3 and WAV files from the card |
+| DIGITAL OUT | only for discs | also for MP3, WAV and AIFF files from the card |
 | Damaged place in an MP3 file on the card | the song ends there | silence of the same length, then the song goes on |
 | Track names on the display | from SD-Audio | file names |
 | A card that cannot be played | NO SD AUDIO TRACK | says why, see [below](#what-the-display-says-about-a-card) |
@@ -76,6 +76,7 @@ From version 1.1.001 on, EXECUTE on the main screen opens a list of all songs on
 |---|---|---|
 | EXECUTE | closes the browser | same |
 | - and + below the display | up and down; hold to scroll, after ten steps ten songs at a time | YES and NO |
+| BANK - and + | since 1.1.012: to the previous and next first letter; hold to go on | - |
 | previous track | to the folders; closes the browser if there are none | - |
 | next track | loads the selected song | - |
 
@@ -87,6 +88,7 @@ From version 1.1.001 on, EXECUTE on the main screen opens a list of all songs on
 * **Folders**, from version 1.1.004 on: if there are songs in more than one folder, "previous track" leads from the songs to a list of the folders, and "next track" opens the selected one. The first line, ALL SONGS, is the complete list, and `>` marks the folder of the loaded song.
   * A folder that lies in another one is shown with it: `CD 1 (ALBUM)`. Songs outside of all folders are under NO FOLDER. Folders without songs are not shown.
   * The folder only limits what the list shows. After the last song of a folder, the next one on the card plays, as before.
+* **BANK - and +**, from version 1.1.012 on: BANK + goes to the next name that begins with another letter, BANK - to the first name with the present letter, and then to the letter before. They stay inside the open folder. In ALL SONGS the list goes folder by folder, so a letter comes again in every folder. The first character counts, so songs whose names begin with numbers are passed digit by digit.
 * The key legend follows DISPLAY ANGLE. The keys keep their function in every position.
 
 ### Artist and title
@@ -103,7 +105,7 @@ From version 1.1.002 on, the main screen shows artist and title of the song when
 
 ### WAV files
 
-From version 1.1.003 on, the card can also contain WAV files. **[run]**
+From version 1.1.003 on, the card can also contain WAV files. **[run]** From version 1.1.012 on, the same is true for **AIFF files** (`.aif` and `.aiff`), see below. **[run]**
 
 * They have to be uncompressed, with **16 or 24 bits and 44.1 or 48 kHz**, stereo or mono; before 1.1.004 only 16 bits and 44.1 kHz. Files with other sampling rates, 32 bits or floating point stay in the list and are skipped, like MPEG-2 files.
 * SC plays 16 bits and 44.1 kHz. Of 24 bits the lowest 8 are left out. 48 kHz is converted: flat up to 15 kHz, 1.4 dB less at 18 kHz, false tones at least 58 dB below the music. The way in which the original converts MP3 files with 48 kHz leaves them only 22 dB below at 10 kHz. **[run]**
@@ -113,15 +115,25 @@ From version 1.1.003 on, the card can also contain WAV files. **[run]**
 * **If there were WAV files on a card before, its track numbers and its identity change.** Cue points that were stored for this card are not found any more. Cards without WAV files keep theirs.
 * The same can happen once more with version 1.1.004 if there are files with 24 bits or 48 kHz on the card, because their playing time now counts. The track numbers do not change.
 
+**AIFF files** are treated like WAV files: the same four formats, stereo or mono, and the same sound. What is different:
+
+* AIFF-C files only play if they are not compressed: the kinds `NONE`, `twos` and `sowt`. Others, such as `ima4` or floating point, stay in the list and are skipped.
+* Artist, title, BPM and key come from an ID3 tag in the file (a part named `ID3 `). The texts in the parts `NAME` and `AUTH` are not read; then the file name counts.
+* The [measurement page](#measurement-page) shows `AIF`. In the simulation the most demanding kind, 24 bits with 48 kHz, arrives at 3.1 times real time, the same as a WAV file at 3.4. That WAV file reached 1.93 on the turntable, and 1.16 is needed for +16 %.
+* **A card on which there were AIFF files before gets other track numbers and another identity,** as with WAV files.
+
 ### Beats per minute
 
 From version 1.1.003 on, the main screen shows the BPM from the ID3 tag (`TBPM`), corrected by the tempo. **[run]** Without a value in the tag, the unit measures it as before.
 
-**Two digits after the dot,** as in `125.30`, since version 1.1.011, for songs from the card. **[run]** The unit measures them from the kicks while the song plays:
+**Two digits after the dot,** as in `125.30`, since version 1.1.011, for songs from the card. **[run]** The unit measures the tempo from the kicks while the song plays:
 
-* At first the whole number from the tag is shown. The two digits follow after about 17 seconds of music, and nothing moves when they do. In 100 songs of the owner, 92 got them within 50 seconds, 91 of these exact to 0.01, see [Exact tempo](pitch-lock.md#exact-tempo).
-* It needs a steady kick, as in house and techno. Without one, the whole number stays.
-* The last 64 songs are remembered until the unit is switched off: there the digits are shown at once.
+* **At first it shows the value of the tag times the tempo,** since 1.1.012 with two digits: 125 in the tag and +3.5 % give `129.38` at once. In 1.1.011 it was a whole number for about 17 seconds.
+* If the tag is wrong by 0.1 or more, the measured value replaces it as soon as it is known, in most songs after 3 to 5 seconds of music. The final value follows after about 17 seconds and is exact to 0.01.
+* With the kicks of 180 songs of the owner, 167 were right at once, and 178 in the end; 10 were corrected after 3 to 18 seconds and two after about 40, see [Exact tempo](pitch-lock.md#exact-tempo).
+* **So two digits do not mean that the tempo was measured.** Measuring needs a steady kick, as in house and techno. Without one, the value of the tag stays, right or wrong.
+* A song without a value in its tag shows the whole number of the original until the tempo has been measured.
+* The last 64 songs are remembered until the unit is switched off: there the measured value is shown at once.
 * If the value in the tag is wrong and the kicks come at even distances, the measured value counts.
 * It also works with pitch lock off or with the original's. Then the unit listens to the music only until the tempo is known.
 
@@ -361,6 +373,8 @@ the edge as the lowest line of the original main screen.
 For the folders, MD notes the first song and the number of songs of every folder while it searches the card ([`library.c`](../mod/src/library.c)). The browser asks for them with command 0A and three new values of its third argument, see
 [`commands.c`](../mod/src/commands.c). An older MD program answers with nothing, and then there is no list of folders.
 
+For BANK - and + the browser asks MD for the place where the first letter changes (value 9), because it knows only the names around the selected one. The original uses these keys only on the main screen; while the browser is open it ignores them **[run]**.
+
 A song is loaded with `play_req_goto_track`, the function behind the track keys. Track numbers do not change, so stored cue points stay valid.
 
 ### Artist and title on the main screen
@@ -385,6 +399,10 @@ A WAV file needs no decoder. [`wav.c`](../mod/src/wav.c) copies its samples into
 For 24 bits and 48 kHz there is work to do for the ARM processor: a filter with 12 factors for every sample ([`make_filter.py`](../mod/make_filter.py)). From SDRAM that would take too long, so the inner loops
 ([`fast.S`](../mod/src/fast.S)), the factors and the samples of one block lie in internal RAM, in a part that the original only clears at start-up. The simulator reports it if anything else ever uses it. A block of 1/75 s has exactly 640 samples at 48 kHz, so
 every block can be calculated from its place in the file.
+
+In an AIFF file, every number has its high byte first. `wav.c` reads its samples in the same way and then exchanges the two bytes that are used. With 24 bits it begins one byte earlier, so that the first two bytes of a sample take the place of the second and third.
+The music in an AIFF file normally begins at a place that is not a multiple of 4, and that also happens in WAV files with other parts in front. A plain copy then goes byte by byte: 24 bits with 48 kHz arrived at 2.4 instead of 3.1 times real time **[run]**.
+So the file is read from the last multiple of 4 on, and a loop in internal RAM moves everything into its place.
 
 For the beats per minute, one address in SC's program is changed: where it asks its beat detector, it now asks `vn_bpm` in [`mainscreen.c`](../mod/sc/mainscreen.c), which knows the value from the tag. The correction by the tempo is the original's.
 
@@ -524,12 +542,12 @@ In `sc_app`:
 | Memory of MD | Range |
 |---|---|
 | Name of the firmware in flash | from `0016e830`, 44 bytes |
-| New code in flash | from `00170000`, 60 KB used; the limit is `002effff` |
-| New code and variables in SDRAM | `00e00000-0102ff60`; free up to `010fffff` |
-| Internal RAM, only while a WAV file with 24 bits or 48 kHz plays | `00003400-0000685b`; reserved up to `000073ff` |
+| New code in flash | from `00170000`, 62 KB used; the limit is `002effff` |
+| New code and variables in SDRAM | `00e00000-01030593`; free up to `010fffff` |
+| Internal RAM, only while an AIFF file or a WAV file with 24 bits or 48 kHz plays | `00003400-0000689b`; reserved up to `000073ff` |
 | Semaphore | 7 (unused by the original) |
 
-New code of SC lies in its flash from `002811e0` to `0028ccb7`; up to `0028ffff` is possible. Its variables are at `018a2fd0-018a380d`, and those of the new pitch lock and of the tempo at `018d4b40-018fcb3f` and in internal RAM, `00004000-00007bff`. The version with the bit-rate change only contains neither the browser nor artist and title, and does not change pitch lock.
+New code of SC lies in its flash from `002811e0` to `0028ce4f`; up to `0028ffff` is possible. Its variables are at `018a2fd0-018a380d`, and those of the new pitch lock and of the tempo at `018d4b40-018fcb3f` and in internal RAM, `00004000-00007bff`. The version with the bit-rate change only contains neither the browser nor artist and title, and does not change pitch lock.
 
 ## What was tested
 
@@ -544,9 +562,9 @@ New code of SC lies in its flash from `002811e0` to `0028ccb7`; up to `0028ffff`
 | [`test_stress.py`](../mod/test/test_stress.py) | random commands and card changes, with tasks interrupted at arbitrary points: in the end everything works, and an SDHC card never gets to the original start-up |
 | [`test_events.py`](../mod/test/test_events.py) | quick cueing, pulling the card while playing, a loose card contact, cue points in other tracks, changing to CD and back, saving pads while a card is selected, a decoder that does not answer, SD-Audio cards and unreadable small cards going to the original code, but never an SDHC card, not even if cards are exchanged while the unit is busy |
 | [`test_version.py`](../mod/test/test_version.py) | the start-up screen, drawn by SC's original code, shows the text of the MD program; it also tells when the MD file is the original or does not answer; everything else on the way to the main screen is as before |
-| [`test_browse.py`](../mod/test/test_browse.py) | the song browser together with SC's original screens and MD's names: keys, folders, 999 songs, 999 folders, question, pause, auto cue, display angles, card removed, MD silent; it writes only to its own memory; browsing while a song plays leaves no gap, and the chosen song starts with its first block |
+| [`test_browse.py`](../mod/test/test_browse.py) | the song browser together with SC's original screens and MD's names: keys, folders, BANK keys, 999 songs, 999 folders, question, pause, auto cue, display angles, card removed, MD silent; it writes only to its own memory; browsing while a song plays leaves no gap, and the chosen song starts with its first block |
 | [`test_names.py`](../mod/test/test_names.py) | artist and title: tags of all versions and encodings, also damaged ones and with pictures, and file names; SC's original main screen with the new lines: running text, remaining time, quick changes, browser, PLEASE WAIT, card removed or changed, CD, 999 songs, MD silent or older; the row of BPM, key and tempo and the boxes below it, dot for dot in 20 situations; everything else on the screen is as in the original; reading tags while a song plays leaves no gap |
-| [`test_wav.py`](../mod/test/test_wav.py) | WAV files of all accepted kinds: every sample arrives at SC as expected, also from a fragmented file; tones and speed with 48 kHz; files that cannot be used are refused; changes between WAV and MP3, also in the middle of a request; unreadable sectors, card pulled out; SC's original player plays a card with both kinds without a gap; the identity of a card without WAV files is the same as in 1.1.002, and with files of 16 bits and 44.1 kHz as in 1.1.003 |
+| [`test_wav.py`](../mod/test/test_wav.py) | WAV and AIFF files of all accepted kinds, some of them written by ffmpeg: every sample arrives at SC as expected, also from a fragmented file; tones and speed with 48 kHz; files that cannot be used are refused; changes between WAV and MP3, also in the middle of a request; unreadable sectors, card pulled out; SC's original player plays a card with both kinds without a gap; the identity of a card without WAV files is the same as in 1.1.002, and with files of 16 bits and 44.1 kHz as in 1.1.003 |
 | [`test_pitchlock.py`](../mod/test/test_pitchlock.py) | scratching with pitch lock, with SC's real DSP program: no click, pitch like a record, return after half a second; corrections by hand, tempo RESET, INSTANT CHANGE, pause, saving pads and pitch lock off give the same values for the DSP as the original |
 | [`test_measure.py`](../mod/test/test_measure.py) | the figures agree with times taken from outside; both tests, also interrupted by requests, with a decoder that hangs and a card that is pulled out; nothing of the decoder test reaches SC; the page at all display angles, with large numbers, with MD silent or older |
 | [`test_both.py`](../mod/test/test_both.py) | SC's original program and the modified MD program together: SC finds the tracks, plays a whole card without a gap and skips a file that cannot be played |
@@ -555,7 +573,7 @@ New code of SC lies in its flash from `002811e0` to `0028ccb7`; up to `0028ffff`
 | [`test_points.py`](../mod/test/test_points.py) | cue pads and loop follow the song with SC's original keys, player requests and EEPROM code; quick changes; question, YES, NO, no answer; MD silent; in the part `together`, both real programs with a card |
 | [`test_settings.py`](../mod/test/test_settings.py) | both pages in the FUNCTION menu, no text hidden by the key legend at any display angle, storage in the EEPROM, pitch bend at all tempos, with RESET, in reverse and with effects on |
 | [`test_pitch.py`](../mod/test/test_pitch.py) | SC's real code plans the jumps for 19 test songs: 2 of 296 kicks damaged. Loops, audio that arrives slowly, flaws between the kicks, claps and hats in time, a missing kick. With the real DSP program, the sound is the calculated one. Cue points, tempo changes, scratching, pause; nobody else uses the memory it takes. In the parts `clock_...`, every instruction takes the time that it needs on the unit: with 5 to 60 ms for a pass of the main loop no jump comes too late, and if there is far too little time, the original does them all |
-| [`test_beat.py`](../mod/test/test_beat.py) | tempo and beat jump with the complete SC program in real time: 125 and 123.4 beats per minute exact to 0.01, with pitch lock on and off; songs whose tag is missing, wrong or counted twice as fast; the detector stops when the tempo is known; jumps with the keys land within 2 ms, also when MD delivers only 1.35 times as fast as the music, and the music never stops. With SC's real DSP program: 0.2 ms beside the beat, 1.3 ms of silence, no click |
+| [`test_beat.py`](../mod/test/test_beat.py) | tempo and beat jump with the complete SC program in real time: the value of the tag at once, then 125 and 123.4 beats per minute exact to 0.01, with pitch lock on and off; songs whose tag is missing, wrong or counted twice as fast; the detector stops when the tempo is known; jumps with the keys land within 2 ms, also when MD delivers only 1.35 times as fast as the music, and the music never stops. With SC's real DSP program: 0.2 ms beside the beat, 1.3 ms of silence, no click |
 | [`test_whole.py`](../mod/test/test_whole.py) | the same with the complete SC program: kernel, all tasks, interrupts, display. The new pitch lock is in charge after two seconds, on the main screen and on the measurement page, also with slower memory than assumed; 0 of 25 kicks damaged at +7 %, all within 5 ms. Cue pads react 3 ms later than with the original pitch lock. Loops set with the keys, and a push of the platter |
 | [`test_repair.py`](../mod/test/test_repair.py) | damaged MP3 files with constant and variable bit rate, mono and stereo: the sound behind the damage is that of ffmpeg, at the right time, and nothing is louder than the song. Missing pieces, unreadable sectors, a card that fails completely, WAV files |
 | [`test_output.py`](../mod/test/test_output.py) | DIGITAL OUT is open for files and closed for SD-Audio, messages and an older MD program; PLAY SELECT, other cards, card removed |

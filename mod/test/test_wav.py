@@ -1,10 +1,12 @@
-"""WAV files: which ones are accepted, whether every sample arrives at SC unchanged, and changes between WAV and MP3.
+"""WAV and AIFF files: which ones are accepted, whether every sample arrives at SC unchanged, and changes between WAV and MP3.
 
     python test_wav.py [part ...]
 """
 import os
 import struct
+import subprocess
 import sys
+import tempfile
 
 import numpy as np
 
@@ -40,6 +42,29 @@ def wav(pcm, hz=44100, bits=16, kind=1, before=b"", behind=b"", size=None, exten
         f += struct.pack("<HHI", 22, bits, 3) + struct.pack("<H", kind) + bytes.fromhex("000000001000800000aa00389b71")
     body = b"WAVE" + chunk(b"fmt ", f) + before + chunk(b"data", samples(pcm, bits), size) + behind
     return b"RIFF" + struct.pack("<I", len(body)) + body
+
+
+def aiff(pcm, hz=44100, bits=16, kind=None, before=b"", behind=b"", size=None, offset=0, last=False):
+    """kind = compression of an AIFF-C file, None = plain AIFF; last: the format stands behind the samples"""
+    def part(name, data, size=None):
+        return name + struct.pack(">I", len(data) if size is None else size) + data + bytes(len(data) & 1)
+    exponent = hz.bit_length() - 1
+    f = struct.pack(">HIHHQ", pcm.shape[1], len(pcm), bits, 16383 + exponent, hz << 63 - exponent)
+    data = samples(pcm, bits)
+    if kind != b"sowt":
+        data = np.frombuffer(data, np.uint8).reshape(-1, bits // 8)[:, ::-1].tobytes()
+    parts = [part(b"COMM", f + (kind + b"\x0enot compressed\0" if kind else b"")), before, part(b"SSND", struct.pack(">II", offset, 0) + bytes(range(1, offset + 1)) + data, size)]
+    body = (b"AIFC" + part(b"FVER", bytes.fromhex("A2805140")) if kind else b"AIFF") + b"".join(parts[::-1] if last else parts) + behind
+    return b"FORM" + struct.pack(">I", len(body)) + body
+
+
+def ffmpeg(pcm, hz, bits, *options):
+    """the same samples as an AIFF file that another program has written"""
+    with tempfile.TemporaryDirectory() as folder:
+        name = os.path.join(folder, "a.aiff")
+        subprocess.run(["ffmpeg", "-v", "error", "-f", f"s{bits}le", "-ar", str(hz), "-ac", str(pcm.shape[1]), "-i", "-", "-c:a", *options, name], input=samples(pcm, bits), check=True)
+        with open(name, "rb") as f:
+            return f.read()
 
 
 def unit(files, decoder=FastDecoder, scatter=1, spc=64, **card):
@@ -104,6 +129,7 @@ def audio(share, shares):
         "mono": (noise(big, 1), {}),
         "other parts in front, one of odd length": (noise(big), dict(before=junk)),
         "extensible": (noise(big), dict(extensible=True)),
+        "begins at an odd place, 24 bits": (noise(big, bits=24), dict(before=chunk(b"LIST", bytes(26)), bits=24)), "the same with 16 bits, mono": (noise(big, 1), dict(before=chunk(b"LIST", bytes(26)))),
         "tag behind": (noise(big), dict(behind=chunk(b"LIST", bytes(30000)))),
         "length 0, recording broken off": (noise(big), dict(size=0)),
         "length FFFFFFFF, written to a pipe": (noise(big), dict(size=0xFFFFFFFF)),
@@ -116,30 +142,59 @@ def audio(share, shares):
                     kinds[f"{bits} bits, {hz} Hz, {'stereo' if channels == 2 else 'mono'}"] = noise(big if hz == 44100 else more, channels, bits=bits), dict(hz=hz, bits=bits)
     kinds["24 bits, extensible"] = noise(big, bits=24), dict(bits=24, extensible=True)
     kinds = dict(list(kinds.items())[share::shares])
-    u, status = unit([(f"{chr(97 + i)} {k}.{'WAV' if i & 1 else 'wav'}", wav(pcm, **opt)) for i, (k, (pcm, opt)) in enumerate(kinds.items())])
-    ok &= expect("status, tracks", (status, u.command(9, SD)), (0, len(kinds)))
-    for i, (k, (pcm, opt)) in enumerate(kinds.items()):
+    return ok & compare({k: (pcm, opt.get("hz", 44100), opt.get("bits", 16), wav(pcm, **opt)) for k, (pcm, opt) in kinds.items()}, ("wav", "WAV"))
+
+
+def compare(kinds, endings):
+    """kinds = {name: (samples, sampling rate, bits, file)}, each 900 blocks and 77 samples long"""
+    u, status = unit([(f"{chr(97 + i)} {k}.{endings[i % len(endings)]}", data) for i, (k, (*_, data)) in enumerate(kinds.items())])
+    ok = expect("status, tracks, names without their endings", (status, u.command(9, SD), titles(u, len(kinds))), (0, len(kinds), [f"{chr(97 + i)} {k}"[:32] for i, k in enumerate(kinds)]))
+    for i, (k, (pcm, hz, depth, _)) in enumerate(kinds.items()):
         ok &= expect(f"{k}: length", u.command(0x0B, SD | i), 901)
         for first, count in ((0, 150), (150, 75), (800, 101), (3, 2)):
             got, bits = get(u, i, first, count)
-            want = blocks(pcm, first, count, opt.get("hz", 44100), opt.get("bits", 16))
+            want = blocks(pcm, first, count, hz, depth)
             ok &= expect(f"  {first}+{count}: all blocks, samples as expected", (len(got), bits, got == want), (count, {0}, True))
     return ok
+
+
+def aiffs(share, shares):
+    """the same for AIFF files"""
+    short, long, kinds = 588 * 900 + 77, 640 * 900 + 77, {}
+    for bits in (16, 24):
+        for hz in (44100, 48000):
+            for channels in (2, 1):
+                pcm = noise(short if hz == 44100 else long, channels, bits=bits)
+                kinds[f"{bits} bits, {hz} Hz, {'stereo' if channels == 2 else 'mono'}"] = pcm, hz, bits, aiff(pcm, hz, bits)
+    pcm, fine = noise(short), noise(short, bits=24)
+    odd = b"NAME" + struct.pack(">I", 5) + b"Title\0" + b"ANNO" + struct.pack(">I", 4000) + bytes(4000)
+    kinds |= {
+        "AIFF-C, low byte first": (pcm, 44100, 16, aiff(pcm, kind=b"sowt")), "AIFF-C, low byte first, 24 bits": (fine, 44100, 24, aiff(fine, bits=24, kind=b"sowt")),
+        "AIFF-C, not compressed": (fine, 44100, 24, aiff(fine, bits=24, kind=b"NONE")), "AIFF-C, twos": (pcm, 44100, 16, aiff(pcm, kind=b"twos")),
+        "other parts, one of odd length": (pcm, 44100, 16, aiff(pcm, before=odd, behind=odd)), "format behind the samples": (fine, 44100, 24, aiff(fine, bits=24, last=True)),
+        "samples with an offset": (pcm, 44100, 16, aiff(pcm, offset=6)), "length 0, broken off": (fine, 44100, 24, aiff(fine, bits=24, size=0)),
+        "ffmpeg, 16 bits": (pcm, 44100, 16, ffmpeg(pcm, 44100, 16, "pcm_s16be")), "ffmpeg, 24 bits": (fine, 44100, 24, ffmpeg(fine, 44100, 24, "pcm_s24be")),
+        "ffmpeg, AIFF-C": (pcm, 44100, 16, ffmpeg(pcm, 44100, 16, "pcm_s16le")),
+    }
+    return compare(dict(list(kinds.items())[share::shares]), ("aif", "AIFF", "aiff", "AIF"))
 
 
 def pieces():
     """files in pieces, and no access that the processor cannot do"""
     ok, more = True, 640 * 900 + 77
     pcm, fine = noise(588 * 900 + 77), noise(more, bits=24)
-    u, _ = unit([("f.wav", wav(pcm)), ("g.wav", wav(fine, hz=48000, bits=24))], scatter=3, spc=8)
+    u, _ = unit([("f.wav", wav(pcm)), ("g.wav", wav(fine, hz=48000, bits=24)), ("h.aif", aiff(pcm)), ("i.aif", aiff(fine, 48000, 24))], scatter=3, spc=8)
     got, _ = get(u, 0, 0, 150)
     ok &= expect("in pieces all over the card", got == blocks(pcm, 0, 150), True)
     got, _ = get(u, 1, 0, 150)
     ok &= expect("  the same with 24 bits and 48 kHz", got == blocks(fine, 0, 150, 48000, 24), True)
+    ok &= expect("  and as AIFF", (get(u, 2, 0, 150)[0] == blocks(pcm, 0, 150), get(u, 3, 0, 150)[0] == blocks(fine, 0, 150, 48000, 24)), (True, True))
     u.watch_memory((0xE00000, 0xF80000), [(0xE00000, 0x10F0000), (0xCFA890, 0xCFA890 + 75 * 2352), (0xD80000, 0xD90000), (0x40000, 0x60000), (0x5100000, 0x5101000),
                                           (0xC53000, 0xC58000), (0xD8D000, 0xD90000), (0xCFA000, 0xCFB000), RESERVED])
     get(u, 0, 400, 100)
     get(u, 1, 400, 100)
+    get(u, 2, 400, 100)
+    get(u, 3, 400, 100)
     new = {(hex(pc), n) for pc, n in u.misaligned if pc >= 0xE00000}
     return ok & expect("no access the ARM processor cannot do", (new, {hex(a) for a in u.foreign}), (set(), set()))
 
@@ -155,7 +210,13 @@ def refused():
         "cut off in the header": (good[:20] + b"\xFF" * 2000), "size of a part too large": good[:12] + b"JUNK\xF0\xFF\xFF\xFF" + good[12:], "one block": wav(noise(588), behind=bytes(2000)),
         "nothing but parts": b"RIFF\0\0\0\0WAVE" + b"abcd\0\0\0\0" * 1000,
     }
-    u, _ = unit([(f"{i:02d}.wav", d) for i, d in enumerate(files.values())] + [("99.wav", good)])
+    plain = aiff(pcm)
+    files |= {
+        "AIFF, 96 kHz": aiff(pcm, hz=96000), "AIFF, 32 kHz": aiff(pcm, hz=32000), "AIFF, 32 bits": aiff(noise(588 * 100, bits=24), bits=32), "AIFF, four channels": aiff(noise(588 * 50, 4)),
+        "AIFF-C, floating point": aiff(pcm, kind=b"fl32"), "AIFF-C, compressed": aiff(pcm, kind=b"ima4"), "AIFF without samples": plain[:38] + bytes(3000), "AIFF, offset behind the end": aiff(pcm, offset=6).replace(struct.pack(">II", 6, 0), b"\xFF" * 7 + b"\0", 1),
+        "AIFF, cut off in the header": plain[:24] + b"\xFF" * 2000, "another FORM file": plain[:8] + b"8SVX" + plain[12:],
+    }
+    u, _ = unit([(f"{i:02d}.{'aif' if 'AIFF' in k else 'wav'}", d) for i, (k, d) in enumerate(files.items())] + [("99.wav", good)])
     ok = expect("all in the list", u.command(9, SD), len(files) + 1)
     for i, k in enumerate(files):
         ok &= expect(k, u.command(0x0B, SD | i), 1)
@@ -245,13 +306,16 @@ def quality():
     return ok & expect("full scale is limited and does not turn into the opposite", (x.max(), x.min(), 1990 <= changes <= 1998), (32767, -32768, True))
 
 
-def speed():
+def speed(share, shares):
     """How much faster than real time the audio arrives. +16 % needs 1.16. The simulation is too fast in two ways: the card that was measured gives 1066 KB/s instead of 3700,
-    and the main loop, which never waits, takes every other millisecond. The second number takes both into account"""
+    and the main loop, which never waits, takes every other millisecond. The second number takes both into account. It is too low: for 24 bits and 48 kHz it says 1.42 for a
+    WAV file, and 1.93 to 2.15 were measured. So 1.25 is enough for the same as AIFF, where every sample has to be moved and turned round as well"""
     ok = True
     pcm, fine = noise(640 * 760), noise(640 * 760, bits=24)
     files = {"16 bits, 44.1 kHz": (wav(pcm), 176.4), "24 bits, 44.1 kHz": (wav(fine, bits=24), 264.6), "16 bits, 48 kHz": (wav(pcm, hz=48000), 192),
-             "24 bits, 48 kHz": (wav(fine, hz=48000, bits=24), 288)}
+             "24 bits, 48 kHz": (wav(fine, hz=48000, bits=24), 288), "AIFF, 16 bits, 44.1 kHz": (aiff(pcm), 176.4), "AIFF, 24 bits, 48 kHz": (aiff(fine, 48000, 24), 288),
+             "24 bits, 48 kHz, with another part in front": (wav(fine, hz=48000, bits=24, before=chunk(b"LIST", bytes(26))), 288)}
+    files = dict(list(files.items())[share::shares])
     u, _ = unit([(f"{i}.wav", data) for i, (data, _) in enumerate(files.values())])
     for i, (k, (_, rate)) in enumerate(files.items()):
         get(u, i, 0, 150)
@@ -264,7 +328,7 @@ def speed():
         load = (u.t - start) / 1e6 / (done / 75)               # share of real time
         real = 1 / (2 * (load - rate / 3700) + rate / 1066)
         print(f"         {k}: {1 / load:.2f} times real time; on the real unit about {real:.2f}")
-        ok &= expect("  all blocks, fast enough", (done, real > 1.35), (450, True))
+        ok &= expect("  all blocks, fast enough", (done, real > (1.25 if k == "AIFF, 24 bits, 48 kHz" else 1.35)), (450, True))
     return ok
 
 
@@ -272,9 +336,9 @@ def tags():
     pcm = noise(588 * 100)
     id3 = tag(frame(b"TIT2", b"\0Second Floor"), frame(b"TPE1", b"\0Harbour Lights"), frame(b"TBPM", b"\000126"))
     u, _ = unit([("1.wav", wav(pcm, behind=chunk(b"id3 ", id3))), ("2.wav", wav(pcm, before=chunk(b"ID3 ", id3))), ("Somebody - Something.wav", wav(pcm)),
-                 ("x - y.wav", wav(pcm, size=0, behind=chunk(b"id3 ", id3)))])
+                 ("x - y.wav", wav(pcm, size=0, behind=chunk(b"id3 ", id3))), ("z1.aiff", aiff(pcm, behind=b"ID3 " + struct.pack(">I", len(id3)) + id3)), ("z2 - Name.aif", aiff(pcm))])
     ok = True
-    for i, want in enumerate([("Harbour Lights", "Second Floor", b"BPM:126")] * 2 + [("Somebody", "Something", b""), ("x", "y", b"")]):
+    for i, want in enumerate([("Harbour Lights", "Second Floor", b"BPM:126")] * 2 + [("Somebody", "Something", b""), ("x", "y", b""), ("Harbour Lights", "Second Floor", b"BPM:126"), ("z2", "Name", b"")]):
         ok &= expect(f"file {i + 1}", (answer(u, i, 1), answer(u, i, 0), u.command(0x0A, SD | i, 0, 5).rstrip(b"\0")), want)
     return ok
 
@@ -319,7 +383,7 @@ def both():
     from test_both import RealMD
     a, b, c = noise(588 * 400, seed=3), noise(588 * 300 + 100, 1, seed=4), noise(640 * 300 + 100, seed=5, bits=24)
     v = Volume(32, 62325760, 64, card_sectors=62333952, first_cluster=900000)
-    for name, data in (("1.wav", wav(a)), ("2.mp3", mp3(150, 320)), ("3.wav", wav(a, hz=96000)), ("4.wav", wav(b)), ("5.wav", wav(c, hz=48000, bits=24))):
+    for name, data in (("1.wav", wav(a)), ("2.mp3", mp3(150, 320)), ("3.wav", wav(a, hz=96000)), ("4.wav", wav(b)), ("5.wav", wav(c, hz=48000, bits=24)), ("6.aiff", aiff(a))):
         v.file(v.rootdir, name, data)
     u = Unit(IMAGE, decoder=FastDecoder())
     u.boot(Card("sdhc", 62333952, v.finish()))
@@ -329,14 +393,14 @@ def both():
     ok = expect("SC reports ready to play", s.run(8000, lambda s: s.prop.get(0x400D) == 1), True)
     s.press_play()
     s.run(24000, lambda s: getattr(s, "ended", None))
-    ok &= expect("every song from the first to the last block", [(at[1], a, b) for _, at, a, b, good in s.played() if b > a and good], [(0, 0, 399), (1, 0, 150 * 1152 // 588 - 1), (3, 0, 300), (4, 0, 300)])
+    ok &= expect("every song from the first to the last block", [(at[1], a, b) for _, at, a, b, good in s.played() if b > a and good], [(0, 0, 399), (1, 0, 150 * 1152 // 588 - 1), (3, 0, 300), (4, 0, 300), (5, 0, 399)])
     ok &= expect("times SC ran out of audio", getattr(s, "hold", 0), 0)
     print(f"         slowest answer to a command: {md.slowest:.0f} ms (limit 500)")
     return ok & (md.slowest < 400)
 
 
 SHARES = 5
-PARTS = dict({f"audio{i}": lambda i=i: audio(i, SHARES) for i in range(SHARES)}, pieces=pieces, refused=refused, quality=quality, speed=speed, mixed=mixed, damage=damage, tags=tags, identity=identity, both=both)
+PARTS = dict({f"audio{i}": lambda i=i: audio(i, SHARES) for i in range(SHARES)}, **{f"aiff{i}": lambda i=i: aiffs(i, SHARES) for i in range(SHARES)}, pieces=pieces, refused=refused, quality=quality, speed0=lambda: speed(0, 2), speed1=lambda: speed(1, 2), mixed=mixed, damage=damage, tags=tags, identity=identity, both=both)
 
 if __name__ == "__main__":
     good = all([PARTS[p]() for p in sys.argv[1:] or PARTS])

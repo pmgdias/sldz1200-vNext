@@ -18,5 +18,6 @@ SECTIONS
     __code_load = LOADADDR(.code);
     .bss (NOLOAD) : ALIGN(8) { *(.bss .bss.*) *(COMMON) __bss_end = .; } > sdram
     ASSERT(vn_boot == ORIGIN(flash), "vn_boot must come first")
+    ASSERT(fast_end - fast_start <= 0x240, "fast.S is larger than its place in struct fast, wav.c")
     /DISCARD/ : { *(.ARM.exidx*) *(.ARM.extab*) *(.comment) *(.ARM.attributes) }
 }

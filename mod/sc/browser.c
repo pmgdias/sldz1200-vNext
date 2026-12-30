@@ -191,8 +191,9 @@ static char *short_number(char *to, int v) { return number(to, v, v > 999 ? 4 : 
 
 static char *copy(char *to, const char *from) { while ((*to = *from++)) to++; return to; }
 
-/* MD knows the folders of the card (../src/commands.c): 6 = numbers of folder n, 7 = numbers of the folder with song n, 8 = name of folder n */
-enum { BY_NUMBER = 6, BY_SONG, NAME };
+/* MD knows the folders of the card (../src/commands.c): 6 = numbers of folder n, 7 = numbers of the folder with song n, 8 = name of folder n,
+   9 = where the first letter changes: forward, in this folder only, folders instead of songs */
+enum { BY_NUMBER = 6, BY_SONG, NAME, LETTER, NEXT = 0x100, INSIDE = 0x200, FOLDERS = 0x400 };
 static int ask_folder(int part, int n, void *answer)     /* n: a folder, or a song as album and track */
 {
     struct { u32 code, track; void *text; u32 part, result; } request = { 0x0A, media_selected + n, answer, part, 0 };
@@ -470,12 +471,8 @@ static void open_folder(void)
     draw();
 }
 
-static void move(u32 key)
+static void select(int to)
 {
-    int step = s.repeats > 40 && s.count > 999 ? 100 : s.repeats > 10 ? 10 : 1, to = s.selected + (key == K_PLUS ? step : -step);
-    ui_key_repeat(key);
-    if (s.repeats < 255)
-        s.repeats++;
     if (to < s.first)
         to = s.first;
     if (to >= s.first + s.count)
@@ -485,6 +482,28 @@ static void move(u32 key)
     s.selected = to;
     s.shift = 0;
     draw_names();
+}
+
+static void move(u32 key)
+{
+    int step = s.repeats > 40 && s.count > 999 ? 100 : s.repeats > 10 ? 10 : 1;
+    ui_key_repeat(key);
+    if (s.repeats < 255)
+        s.repeats++;
+    select(s.selected + (key == K_PLUS ? step : -step));
+}
+
+/* BANK - and +: to the last or next name with another first letter than the one before it. Only MD has all the names */
+static void letter(u32 key)
+{
+    int next = key == K_BANK_PLUS ? NEXT : 0, n = s.selected - s.choosing;
+    u8 a[36];
+    ui_key_repeat(key);
+    a[0] = 0;
+    if (s.choosing && n + !!next < 1)                   /* the line ALL SONGS is no folder */
+        select(!!next);
+    else if (ask_folder(LETTER | next | (s.choosing ? FOLDERS : s.folder ? INSIDE : 0), s.choosing ? n : word_of(n), a) && a[0] == 'L' && a[1] == 1)
+        select((a[2] | a[3] << 8) + s.choosing);
 }
 
 static void key(u32 id, u32 value)
@@ -511,6 +530,8 @@ static void key(u32 id, u32 value)
         }
     } else if (id == K_MINUS || id == K_PLUS)
         move(id);
+    else if (id == K_BANK_MINUS || id == K_BANK_PLUS)
+        letter(id);
     else if (id == K_PREVIOUS && first)
         back();
     else if (id == K_NEXT && first && s.choosing)

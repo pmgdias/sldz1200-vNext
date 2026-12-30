@@ -21,7 +21,7 @@ OUT = os.path.dirname(os.path.abspath(IMAGE))
 STOCK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "firmware")
 FOLDER = None
 MAIN, BROWSER = 0x11, 0x15
-CUE, PLAY, EXECUTE, VINYL, TYPE, ANGLE, PLUS, MINUS, NEXT, PREVIOUS = 0x1000, 0x1001, 0x1010, 0x1016, 0x1018, 0x1020, 0x1021, 0x1022, 0x1023, 0x1024
+CUE, PLAY, EXECUTE, BANK_PLUS, BANK_MINUS, VINYL, TYPE, ANGLE, PLUS, MINUS, NEXT, PREVIOUS = 0x1000, 0x1001, 0x1010, 0x1014, 0x1015, 0x1016, 0x1018, 0x1020, 0x1021, 0x1022, 0x1023, 0x1024
 NAMES = ["Basement Window", "Closer to the Speaker", "Deep End (Original Mix)", "Four in the Morning", "Harbour Lights", "Late Train Home (Extended Mix 12)", "Northern Rooms",
          "Second Floor", "Warehouse Letter"]
 
@@ -52,6 +52,17 @@ def numbers(groups, part, n):
         return bytes(32)
     name, first, count = groups[n]
     return (name.encode() if part == 8 else struct.pack("<2s4H", b"F\1", len(groups), n, first, count)).ljust(32, b"\0")
+
+
+def letters(songs, groups, how, n):
+    """what MD answers about the first letter. how: 1 = forward, 2 = only in the folder of the song, 4 = folders"""
+    names = [name for name, *_ in groups] if how & 4 else songs
+    if n >= len(names):
+        return bytes(32)
+    first, count = next((f, c) for _, f, c in groups if f <= n < f + c) if how & 2 else (0, len(names))
+    places = [i for i in range(first, first + count) if i == first or names[i][0].upper() != names[i - 1][0].upper()]
+    to = min((i for i in places if i > n), default=n) if how & 1 else max((i for i in places if i < n), default=n)
+    return struct.pack("<2sH", b"L\1", to).ljust(32, b"\0")
 
 
 def song(word):
@@ -88,6 +99,9 @@ class Browser(Screens):
             return self.storage(self.part & 0xFF, a & 0xFFFFFF, self.part >> 8)
         if code == 0x0A and self.part & 0xFF in (6, 7, 8):
             return numbers(self.groups, self.part, a & 0xFFFFFF)
+        if code == 0x0A and self.part & 0xFF == 9:
+            how = self.part >> 8
+            return letters(self.names, self.groups, how, a & 0xFFFFFF if how & 4 else song(a & 0xFFFFFF))
         if code == 0x0A:
             self.asked.append(song(a))
             return self.names[song(a)].encode("latin-1")[:32].ljust(32, b"\0")
@@ -344,6 +358,70 @@ def folders():
     return ok
 
 
+def bank():
+    """BANK - and + go to the last and next first letter"""
+    sd, tree = 0x1000000, {"": ["01 Intro", "12 Inch", "2 Many", "alone", "Apart", "Blue", "zoom", "Zulu", "_x"], "Mix 1": ["Able", "Air", "Bell", "Cone", "car"], "Mix 2": ["Cure"], "Next": ["Dawn", "Dusk"]}
+    u = tree_card(tree)
+    songs = [u.command(0x0A, sd | i)[:32].rstrip(b"\0").decode() for i in range(u.command(9, sd))]
+    groups = [("NO FOLDER", 0, 9), ("Mix 1", 9, 5), ("Mix 2", 14, 1), ("Next", 15, 2)]
+    ok = expect("MD: from every song and folder in both directions", [u.command(0x0A, sd | n, 0, 9 | how << 8) for how in range(6) for n in range(len(songs) + 2)],
+                [letters(songs, groups, how, n) if how & 4 or n < len(songs) else bytes(32) for how in range(6) for n in range(len(songs) + 2)])
+
+    def at(b):
+        return struct.unpack_from("<h", b.uc.mem_read(b.at["lcd_bmp_file"] + 4, 2))[0]
+
+    def walk(b, key):
+        out = [at(b)]
+        for _ in range(30):
+            b.press(key)
+            if at(b) == out[-1]:
+                break
+            out.append(at(b))
+        return out
+    b = Browser(songs, track=7)
+    b.ask = lambda code, a: u.command(code, a, 0, b.part if code == 0x0A else 0)     # MD's real program
+    before = b.get(0x37)
+    b.press(EXECUTE)
+    ok &= expect("all songs, forward: every letter in every folder, then it stays", [songs[i] for i in walk(b, BANK_PLUS)], ["zoom", "Able", "Bell", "car", "Dawn"])
+    b.shot("letters")
+    ok &= expect("  back, to the first name of each letter", [songs[i] for i in walk(b, BANK_MINUS)], ["Dawn", "car", "Bell", "Able", "zoom", "Blue", "alone", "_x", "2 Many", "12 Inch", "01 Intro"])
+    b.press(*[PLUS] * 5)
+    b.press(BANK_MINUS)
+    ok &= expect("  from the middle of a letter to its beginning", songs[at(b)], "alone")
+    ok &= expect("  the names around it are fetched", shown_names(b).get(at(b)), "ALONE")
+    ok &= expect("the original keeps its cue bank, nothing is loaded", (b.get(0x37) == before, b.loads), (True, []))
+    b.press(PREVIOUS)
+    ok &= expect("folders", walk(b, BANK_PLUS), [1, 2, 4])
+    ok &= expect("  back, as far as ALL SONGS", walk(b, BANK_MINUS), [4, 2, 1, 0])
+    ok &= expect("  and from there", walk(b, BANK_PLUS), [0, 1, 2, 4])
+    b.press(MINUS, MINUS, NEXT)
+    ok &= expect("in a folder: only its songs", ([songs[i] for i in walk(b, BANK_PLUS)], [songs[i] for i in walk(b, BANK_MINUS)]), (["Able", "Bell", "car"], ["car", "Bell", "Able"]))
+    b.press(NEXT, BANK_PLUS, BANK_MINUS)
+    ok &= expect("while it asks LOAD INSTEAD: nothing", (b.screen, songs[at(b)], b.loads), (BROWSER, "Able", []))
+    b.press(MINUS)
+    ok &= expect("  YES loads the song", (b.screen, b.loads), (MAIN, [(0, 9)]))
+    b.press(BANK_PLUS)
+    ok &= expect("on the main screen: the cue bank, as before", b.get(0x37), before + 1)
+
+    names = sorted((f"{chr(97 + 7 * i % 26)}{i:04d}" for i in range(1300)))
+    b = Browser(names, track=0, groups=[("All", 0, 1300)])
+    b.press(EXECUTE)
+    b.call(b.at["prop_set"], 0x04000000 | BANK_PLUS, 1)
+    t = b.t
+    while names[at(b)][0] != "z" and b.t - t < 15000:
+        b.run(50)
+    print(f"         from a to z in 1300 songs with a held key: {(b.t - t) / 500:.1f} s")
+    b.run(1000)
+    b.call(b.at["prop_set"], 0x04000000 | BANK_PLUS, 0)
+    ok &= expect("held: letter by letter, up to the last one", (names[at(b)], at(b) > 999), (next(n for n in names if n[0] == "z"), True))
+    b.ask = lambda code, a: bytes(32)
+    b.press(BANK_MINUS)
+    ok &= expect("an MD program that does not know the question: nothing", names[at(b)][0], "z")
+    v = tree_card({"Many": names[:1100]})
+    ok &= expect("MD: song 1051 is number 51 in the second album", v.command(0x0A, sd | 1 << 12 | 51, 0, 9), letters(names[:1100], [("Many", 0, 1100)], 0, 1050))
+    return ok
+
+
 def loading():
     ok = True
     b = Browser(NAMES, track=5)
@@ -571,7 +649,7 @@ def thousands():
     return ok
 
 
-PARTS = dict(names=names, keys=keys, thousands=thousands, folders=folders, loading=loading, others=others, surroundings=surroundings, playing=playing)
+PARTS = dict(names=names, keys=keys, thousands=thousands, folders=folders, bank=bank, loading=loading, others=others, surroundings=surroundings, playing=playing)
 
 if __name__ == "__main__":
     args = sys.argv[1:]

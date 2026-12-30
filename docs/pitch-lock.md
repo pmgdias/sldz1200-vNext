@@ -246,6 +246,7 @@ The rows for the original and 1.1.008 come from other songs of the same collecti
 * **Within a song the kicks lie on their grid to 0.1 to 0.5 ms.** But when the detector learns a better pattern of the kick, all later places move by the same 1 to 7 ms. So every such section gets its own offset, and all have the same tempo. Without that, three of the first 20 songs were 0.01 to 0.02 beside.
 * **The tag is where it begins.** It says which of 87 and 174 is meant. If the last eight kicks come at even distances that do not fit the tag, the kicks count.
 * The digits are shown when the probable error is below 0.003 and 40 beats have been covered. Values within 0.01 of a whole number are shown as that number.
+* **Since 1.1.012 the display does not wait for that.** It begins with the value of the tag. As soon as the length of half a beat is known to one sample, usually after 3 to 5 s, a value that differs by 0.1 or more is replaced. Smaller differences wait for the final value, because the first measurement can be up to 0.06 beside. With a limit of 0.05, two of 100 songs went wrong for a few seconds; with 0.1, none of 180 did. Of these, 80 were used only afterwards: 76 were right at once and all 80 in the end.
 * **Without pitch lock,** or with the original's, the detector runs only until the tempo is known.
 
 ## Open questions

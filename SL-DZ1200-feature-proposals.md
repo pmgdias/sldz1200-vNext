@@ -30,6 +30,7 @@ The IDs in this document (A1 to E2) are its own. The backlog also has numbers su
 | WAV files, 16 bits and 44.1 kHz | none | 1.1.003 | yes |
 | WAV files with 24 bits and with 48 kHz | none | 1.1.004 | yes, also at +16 %, at 1.93 times real time or more |
 | Folders in the song browser | none | 1.1.004 | yes |
+| AIFF files; BANK - and + jump by first letter in the song browser | none | 1.1.012 | not yet |
 | Pitch lock steps aside while scratching | same pitch at every speed | 1.1.004 | yes |
 | exFAT cards, up to 4,995 songs | FAT32 since 1.0; 999 songs | 1.1.005 | not yet |
 | Time box as progress bar | scale with a triangle | 1.1.005 | not yet |

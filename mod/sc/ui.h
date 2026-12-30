@@ -28,7 +28,7 @@ enum { P_PLAY = 0, P_STATE = 1, P_MEDIUM = 2, P_MEDIUM_ID = 3, P_ALBUM = 4, P_TR
 struct bpm { u32 medium; int track; u32 value, key; };  /* from the tag; 0 = not there. track with album in bits 12-23. key: 1 to 12 = C, Db ... B major, 13 to 24 = minor */
 extern struct bpm song_bpm;
 
-enum { K_EXECUTE = 0x1010, K_PLUS = 0x1021, K_MINUS = 0x1022, K_NEXT = 0x1023, K_PREVIOUS = 0x1024 };
+enum { K_EXECUTE = 0x1010, K_BANK_PLUS = 0x1014, K_BANK_MINUS = 0x1015, K_PLUS = 0x1021, K_MINUS = 0x1022, K_NEXT = 0x1023, K_PREVIOUS = 0x1024 };
 enum { M_OPEN = 0x3001, M_CLOSE = 0x3002, M_TITLE = 0x300F, M_TIMEOUT = 0x300D, M_TICK = 0x300E, M_HELD = 0x3010, M_LOOP = 0x3011, M_READY = 0x400B };
 #define FAST __attribute__((section(".fast"), noinline))        /* runs from internal RAM: 1 clock for an instruction instead of about 20 from flash. Copied when the DSP is started, see pitch.c */
 #define BY_SCREEN 0x06000000

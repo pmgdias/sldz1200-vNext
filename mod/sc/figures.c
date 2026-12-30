@@ -107,7 +107,7 @@ static void draw(void)
         return;
     }
     /* The first row is the narrowest: 15 characters if the legend is at the side, then 17 and 19 */
-    e = p.answer[7] ? put(t, "WAV ") : t;
+    e = p.answer[7] ? put(t, p.answer[7] >> 4 ? "AIF " : "WAV ") : t;
     e = kbps ? put(number(e, kbps), "K ") : put(e, "VBR ");
     put(e, formats[p.answer[6] < 3 ? p.answer[6] : 0]);
     window_line(state == PLAYING ? 0 : 1, t);

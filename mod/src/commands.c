@@ -66,11 +66,22 @@ static void bpm_text(char *to, u32 bpm, int key)
     }
 }
 
-/* Answers about the folders, 32 bytes. Numbers: 'F', 1, then number of folders, number of this one, first song, number of songs, low byte first. Zeros = there is none */
-static void folder_answer(u32 part, u32 n, char *to)
+/* Answers about the folders, 32 bytes. Numbers: 'F', 1, then number of folders, number of this one, first song, number of songs, low byte first. Zeros = there is none.
+   About the first letter: 'L', 1, then number of the song or folder */
+static void folder_answer(u32 part, u32 n, u32 how, char *to)
 {
     u32 v[4], i;
     memset(to, 0, 32);
+    if (part == 9) {
+        if (n >= (how & LETTER_FOLDERS ? group_count : vn.tracks))
+            return;
+        n = library_letter(n, how);
+        to[0] = 'L';
+        to[1] = 1;
+        to[2] = n;
+        to[3] = n >> 8;
+        return;
+    }
     if (part == 7)
         n = n < vn.tracks ? library_group_of(n) : group_count;
     if (n >= group_count)
@@ -95,7 +106,7 @@ static void folder_answer(u32 part, u32 n, char *to)
    1, 2 = artist and 3, 4 = title, first and second 32 characters, taken from the tag. Without a tag, and for SD-Audio, it gets what there is.
    5 = beats per minute and key from the tag, as the text BPM:128 KEY:19, or BPM:128, or nothing. 000 = not there; the numbers of the keys are those of track_key.
    The browser (../sc/browser.c) asks for the folders: 6 = numbers of folder n, 7 = numbers of the
-   folder with song n, 8 = name of folder n. 10 to 13 (hexadecimal) = measurements, see measure.c; bits 8-31 are a position in the song.
+   folder with song n, 8 = name of folder n, 9 = song or folder where the first letter changes, bits 8-31 = LETTER_... in vnext.h. 10 to 13 (hexadecimal) = measurements, see measure.c; bits 8-31 are a position in the song.
    20 to 2E = what is stored on the card, see storage.c. */
 u32 vn_media_cmd_title(const u8 *msg)
 {
@@ -124,8 +135,8 @@ u32 vn_media_cmd_title(const u8 *msg)
         storage_work();
         return 0;
     }
-    if (part >= 6 && part <= 8 && vn.active && !vn.message) {
-        folder_answer(part, part == 7 ? song : a & 0xFFF, copy);
+    if (part >= 6 && part <= 9 && vn.active && !vn.message) {
+        folder_answer(part, part == 7 || (part == 9 && !(more >> 8 & LETTER_FOLDERS)) ? song : a & 0xFFF, more >> 8, copy);
         for (i = 0; i < 5; i++)
             reply[i] = msg[i];
         memcpy(reply + 5, copy, 32);

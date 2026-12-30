@@ -233,7 +233,8 @@ def push():
     return expect("  at most 0.5 s", max(gaps) <= .5, True)
 
 
-PARTS = {"main": lambda: lock("909", 7), "hard": lambda: lock("hard", 5), "slow_memory": lambda: lock("909", 7, sdram=18), "page": lambda: lock("909", 7, page=True), "compared": compared, "keys": keys, "loop1": lambda: loop(1), "loop4": lambda: loop(4), "push": push}
+# page: at tempos from +6.8 to +7.2 % and with the memory up to 8 % faster or slower, 1.1.011 and 1.1.012 both land within 3.4 to 7.3 ms, on average 4.5 and 4.7. A limit of 6 was a matter of luck
+PARTS = {"main": lambda: lock("909", 7), "hard": lambda: lock("hard", 5), "slow_memory": lambda: lock("909", 7, sdram=18), "page": lambda: lock("909", 7, within=8, page=True), "compared": compared, "keys": keys, "loop1": lambda: loop(1), "loop4": lambda: loop(4), "push": push}
 
 if __name__ == "__main__":
     good = all([PARTS[p]() for p in sys.argv[1:] or PARTS])

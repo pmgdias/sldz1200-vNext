@@ -13,7 +13,7 @@
 #define LOCK_SEM 7                      /* kernel semaphore that the original program does not use */
 
 struct track {
-    char title[32];                     /* file name without .mp3 or .wav, plain ASCII */
+    char title[32];                     /* file name without its ending, plain ASCII */
     char more[64];                      /* the next characters of a long name */
     u32 cluster, size;                  /* position on the card */
     u32 start, end;                     /* MPEG audio without tags; end = 0: file not examined yet */
@@ -22,9 +22,10 @@ struct track {
     u32 length;                         /* in 1/75 s, 0 = not known, BAD_TRACK = cannot be played */
     u16 kbps;                           /* constant bit rate, 0 = variable */
     u8 rate;                            /* sampling rate index: 0 = 44.1, 1 = 48, 2 = 32 kHz */
-    u8 wav;                             /* 0 = MP3; WAV file: number of channels, 1 before it has been examined */
-    u8 bytes;                           /* WAV file: 2 or 3 for each sample */
+    u8 wav;                             /* 0 = MP3; WAV or AIFF file: number of channels, 1 before it has been examined */
+    u8 bytes;                           /* the same: 2 or 3 for each sample */
     u8 flat;                            /* exFAT: in one piece, the FAT says nothing about it */
+    u8 big;                             /* AIFF: the high byte of a sample comes first */
 };
 #define BAD_TRACK 1
 
@@ -66,11 +67,13 @@ extern u32 card_retries;                /* and attempts that had to be repeated 
 /* library.c */
 int library_mount(void);                /* 0 = file system readable, else the error code of FatFs */
 int library_has_sd_audio(void);
-int library_scan(void);                 /* number of MP3 and WAV files */
+int library_scan(void);                 /* number of MP3, WAV and AIFF files */
 struct group { char name[32]; u16 first, count; };      /* a folder with songs: number of its first song, how many there are */
 extern struct group groups[MAX_SEEN];
 extern u32 group_count;
 u32 library_group_of(u32 track);
+enum { LETTER_NEXT = 1, LETTER_INSIDE = 2, LETTER_FOLDERS = 4 };   /* forward; only songs in the same folder; folders instead of songs */
+u32 library_letter(u32 n, u32 how);
 char plain(u32 c);                      /* Unicode to the characters of the display */
 
 /* mp3file.c */

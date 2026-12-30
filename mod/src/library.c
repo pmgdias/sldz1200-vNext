@@ -1,4 +1,4 @@
-/* Finds the MP3 and WAV files of a card and puts them into one list: folder by folder, names in alphabetical order.
+/* Finds the MP3, WAV and AIFF files of a card and puts them into one list: folder by folder, names in alphabetical order.
    SC treats the card like SD-Audio, that is as one album, so there is no album level. */
 #include "vnext.h"
 #include "disk.h"
@@ -60,13 +60,22 @@ static void copy_name(char *to, u32 size, const TCHAR *from, u32 length)
         to[n++] = 0;
 }
 
-static int ends_with(const TCHAR *s, u32 n, const char *own)
+/* the length of own if the name ends with it, else 0 */
+static u32 ends_with(const TCHAR *s, u32 n, const char *own)
 {
-    u32 i;
-    for (i = 0; i < 4 && n > 4; i++)
-        if (s[n - 4 + i] != (u8)own[i] && s[n - 4 + i] + 32 != (u8)own[i])
+    u32 i, k = strlen(own);
+    for (i = 0; i < k && n > k; i++)
+        if (s[n - k + i] != (u8)own[i] && s[n - k + i] + 32 != (u8)own[i])
             return 0;
-    return n > 4;
+    return n > k ? k : 0;
+}
+
+/* how many characters of the name are the ending of a song, 0 = it is none */
+static u32 ending(const TCHAR *s, u32 n, u8 *wav)
+{
+    u32 k = ends_with(s, n, ".mp3");
+    *wav = !k;
+    return k ? k : (k = ends_with(s, n, ".wav")) ? k : (k = ends_with(s, n, ".aif")) ? k : ends_with(s, n, ".aiff");
 }
 
 /* Sorts the entries from first on by name; entries are size bytes long and start with a 32-byte name. Equal names keep their order.
@@ -175,6 +184,30 @@ u32 library_group_of(u32 track)
     return i;
 }
 
+static char letter(u32 i, u32 how) { return lower(how & LETTER_FOLDERS ? groups[i].name[0] : tracks[i].title[0]); }
+
+/* From song or folder n to the next place where the first letter changes, or back to the last one before n. n = there is none */
+u32 library_letter(u32 n, u32 how)
+{
+    u32 first = 0, end = how & LETTER_FOLDERS ? group_count : vn.tracks, i = n;
+    if (how & LETTER_INSIDE) {
+        const struct group *g = &groups[library_group_of(n)];
+        first = g->first;
+        end = first + g->count;
+    }
+    if (how & LETTER_NEXT) {
+        do
+            i++;
+        while (i < end && letter(i, how) == letter(i - 1, how));
+        return i < end ? i : n;
+    }
+    if (i > first)
+        do
+            i--;
+        while (i > first && letter(i, how) == letter(i - 1, how));
+    return i;
+}
+
 /* A card with thousands of songs takes several seconds, and SC asks questions meanwhile. So the others get their turn now and then. Not with a small card: there the
    original driver would come in between, which starts the card in its own way */
 static void breathe(void)
@@ -193,8 +226,9 @@ int library_scan(void)
     static FILINFO f;
     static struct folder own;                           /* the one that is being read; its place on the stack is used again for the folders in it */
     static const char top[] = "NO FOLDER";
-    u32 n = 0, depth = 1, count = 0, i;
+    u32 n = 0, depth = 1, count = 0, i, k;
     struct place at;
+    u8 wav;
 
     group_count = 0;
     memset(&folders[0], 0, sizeof folders[0]);          /* cluster 0 = root folder */
@@ -219,10 +253,10 @@ int library_scan(void)
                     memcpy(folders[depth].parent, own.name, sizeof own.name);       /* empty for the root folder */
                     folders[depth++].at = at;
                 }
-            } else if (n < MAX_TRACKS && (ends_with(f.fname, i, ".mp3") || ends_with(f.fname, i, ".wav")) && f.fsize >= 1024 && f.fsize < 0xFFFFFFFF && at.cluster) {
+            } else if (n < MAX_TRACKS && (k = ending(f.fname, i, &wav)) && f.fsize >= 1024 && f.fsize < 0xFFFFFFFF && at.cluster) {
                 memset(&tracks[n], 0, sizeof tracks[n]);
-                copy_name(tracks[n].title, sizeof tracks[0].title + sizeof tracks[0].more, f.fname, i - 4);
-                tracks[n].wav = ends_with(f.fname, i, ".wav");
+                copy_name(tracks[n].title, sizeof tracks[0].title + sizeof tracks[0].more, f.fname, i - k);
+                tracks[n].wav = wav;
                 tracks[n].cluster = at.cluster;
                 tracks[n].flat = at.flat;
                 tracks[n++].size = at.size;

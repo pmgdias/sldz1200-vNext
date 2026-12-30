@@ -242,7 +242,7 @@ void measure_answer(u32 code, u32 track, u32 from, u8 *p)
     p = put(p + 2, percent);
     p = put(p, t->length > BAD_TRACK ? t->kbps : 0);    /* 0 = variable */
     *p++ = t->rate;
-    *p++ = t->wav;
+    *p++ = t->wav | t->big << 4;                        /* 0 = MP3 */
     p = put(p, speed);
     p = put(p, wanted == DECODER ? 0 : speed_min);
     p = put(p, decoding.count ? decoding.sum * 10 / decoding.count : 0);
