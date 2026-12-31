@@ -3,7 +3,7 @@
 
    The original main screen goes on running, because it also looks after keys, media and messages, but it draws into a hidden picture: all its drawing goes through the pointer
    lcd_draw_buffer. While HALO is to be seen, the position in the song nearly stands still for it, or it would draw its time box again and again for nobody. As long as it has
-   something else to say, like NO SD CARD or TRACK ERROR, its own picture is shown instead.
+   something else to say, like TRACK ERROR, its own picture is shown instead. Only if there is nothing to play, like NO SD CARD, HALO says it itself.
 
    Everything is drawn here, dot by dot, and only what has changed. The display is slow and one picture costs 20 ms of the processor, whatever has changed in it, so there are about
    five pictures in a second. */
@@ -20,6 +20,8 @@ extern u8 ui_main_message;                              /* what the original sho
 extern u8 ui_main_blank;                                /* 1 = no digits at the moment. Changes every 0.3 s while the player is not ready */
 extern u8 ui_main_state;                                /* 0 = stopped: the original shows how many songs there are */
 static u32 hidden[0x1000] __attribute__((section(".bss.large")));
+static u16 ring_dots[RING_END] __attribute__((section(".bss.large")));         /* one eighth of a turn, see make_ring. Zero after power-on */
+static const char *const nothing[8] = { [2] = "NO DISC", "NO CD AUDIO TRACK", "NO SD CARD", "NO SD AUDIO TRACK", 0, "PLEASE WAIT" };    /* by ui_main_message */
 
 /* what is to be drawn */
 enum { H_NAMES = 1, H_TIME = 2, H_FRAMES = 4, H_VALUES = 8, H_BOXES = 0x10, H_BANK = 0x20, H_RING = 0x40, H_MARK = 0x80, H_EVERYTHING = 0xFF, H_CLEAR = 0x100 };
@@ -275,14 +277,16 @@ static void draw_name(const char *t, int y, int lines)
 static void draw_names(void)
 {
     char track[10] = "TRACK ";
-    const char *artist = s.layout ? s.text[ARTIST] : "", *title = s.layout ? s.text[TITLE] : track, *p;
-    int large = width(&font_m, title) <= 2 * half(*artist ? 39 : 35), two = 0;
-    number(track + 6, h.shown[V_NUMBER], digits(h.shown[V_NUMBER]));
+    int n = h.shown[V_NUMBER], large, two = 0, y;
+    const char *artist = s.layout && n >= 0 ? s.text[ARTIST] : "", *title = n < 0 ? nothing[-n] : s.layout ? s.text[TITLE] : track, *p;
+    large = width(&font_m, title) <= 2 * half(*artist ? 39 : 35);
+    y = *artist ? 42 : 37;
+    number(track + 6, n, digits(n));
     for (p = title; *p; p++)
         if (*p != ' ' && !glyph(&font_m, *p))
             large = 0;
     if (!large)
-        two = *line_end(&font_s, title, 42) && *line_end(&font_narrow, title, 42);
+        two = *line_end(&font_s, title, y) && *line_end(&font_narrow, title, y);
     h.parts = 0;
     rows(20, 50, 0);
     draw_number(two ? 20 : 21);
@@ -292,10 +296,10 @@ static void draw_names(void)
     else if (two)
         draw_name(title, 36, 2);
     else
-        draw_name(title, *artist ? 42 : 37, 1);
+        draw_name(title, y, 1);
 }
 
-enum { T_LIGHT = 1, T_REMAIN = 2, T_CARD = 4, T_BLANK = 8 };    /* V_TIME */
+enum { T_LIGHT = 1, T_REMAIN = 2, T_CARD = 4, T_BLANK = 8, T_NOTHING = 16 };    /* V_TIME. T_NOTHING: there is nothing to play */
 #define COLUMN 92                                       /* right of the time: CD or SD, REM, frames */
 
 static void draw_frames(void)
@@ -304,7 +308,7 @@ static void draw_frames(void)
     int v = !(h.shown[V_TIME] & T_LIGHT);
     area(COLUMN, 69, 11, 7, !v);
     number(t, h.shown[V_FRAMES], 2);
-    if (!(h.shown[V_TIME] & T_BLANK))
+    if (!(h.shown[V_TIME] & (T_BLANK | T_NOTHING)))
         put(&font_s, COLUMN, 69, t, v, 5);
 }
 
@@ -315,7 +319,9 @@ static void draw_time(void)
     *p++ = ':';
     number(p, time % 60, 2);
     rows(51, 76, !v);
-    if (what & T_BLANK)
+    if (what & T_NOTHING)
+        put(&font_l, 21, 52, "-:--", 1, 0);
+    else if (what & T_BLANK)
         ;
     else if (time < 600)
         put(&font_l, 21, 52, t, v, 19);
@@ -423,6 +429,22 @@ static void draw_bank(void)                             /* on a light plate if a
 
 /* ---- the ring */
 
+/* The dots of each zone, row by row: 5 bits for the long way from the middle minus 33, 6 bits for the short way, 5 bits for the angle */
+static void make_ring(void)
+{
+    u16 *to[4] = { ring_dots + RING_LOOP, ring_dots + RING_LINE, ring_dots + RING_BAR, ring_dots + RING_MARK };
+    int z, i, j, k;
+    for (j = 33; j < 62; j++)
+        for (i = k = 0; i <= j; i++) {
+            u32 x = 2 * i + 1, y = 2 * j + 1, d = x * x + y * y;
+            while (k < 31 && x << 16 >= ring_angles[k] * y)
+                k++;
+            for (z = 0; z < 4; z++)
+                if (d >= ring_radii[2 * z] && d < ring_radii[2 * z + 1])
+                    *to[z]++ = (j - 33) << 11 | i << 5 | k;
+        }
+}
+
 static void span(int x, int end, int y, int v)          /* the columns x to end of a row, without the area of the text */
 {
     int in = y < 17 || y > 110 ? 0 : half(y), left = end < 63 - in ? end : 63 - in, right = x > 64 + in ? x : 64 + in;
@@ -463,8 +485,8 @@ static void draw_ring(void)
     int place = h.shown[V_PLACE], loop = h.shown[V_LOOP], i;
     for (i = 0; i < 128; i++)
         span(0, 127, i, 0);
-    if (place >= 0) {                                   /* otherwise the length of the song is not known */
-        ring(d + RING_LINE, d + RING_BAR, 0, 256, 1, 2);                /* a thin line for what has been played, */
+    ring(d + RING_LINE, d + RING_BAR, 0, 256, 1, 2);    /* a thin line for what has been played, */
+    if (place >= 0) {                                   /* otherwise there is no song, or its length is not known */
         ring(d + RING_BAR, d + RING_MARK, place, 256 - place, 1, 2);    /* the whole width for what is left, */
         ring(d + RING_LINE, d + RING_MARK, place - 3, 7, 0, 2);         /* and a bar across it at the place in the song */
         ring(d + RING_LINE, d + RING_MARK, place - 1, 3, 1, 2);
@@ -475,14 +497,14 @@ static void draw_ring(void)
         ring(d + RING_LOOP, d + RING_LINE, loop & 255, (loop >> 8) + 1, 1, 2);
 }
 
-static void draw_mark(void) { ring(ring_dots + RING_MARK, ring_dots + RING_END, h.shown[V_MARK] - 11, 23, 1, 0); }
+static void draw_mark(void) { ring(ring_dots + RING_MARK, ring_dots + RING_END, h.shown[V_MARK] - 11, h.shown[V_MARK] < 0 ? 0 : 23, 1, 0); }
 
 /* ---- what is there to show? */
 
 static void look(int *now)
 {
-    int card = s.layout, frame = prop_get(P_FRAME), length = prop_get(P_LENGTH), left, time, i, v, in, out;
-    if (length < 0)
+    int card = s.layout, none = ui_main_message, frame = prop_get(P_FRAME), length = prop_get(P_LENGTH), left, time, i, v, in, out;
+    if (length < 0 || none)                             /* none: there is nothing to play. The numbers of the last song are still there */
         length = 0;
     if (frame < 0)
         frame = 0;
@@ -490,12 +512,12 @@ static void look(int *now)
     time = prop_get(P_REMAIN) == 1 ? left : frame;
     if (time > 449999)                                  /* 99:59, as in the original */
         time = 449999;
-    now[V_NUMBER] = !card ? prop_get(P_TRACK) + 1 : s.track < 0 ? 0 : song_of(s.track >> 12, s.track) + 1;
+    now[V_NUMBER] = none ? -none : !card ? prop_get(P_TRACK) + 1 : s.track < 0 ? 0 : song_of(s.track >> 12, s.track) + 1;
     now[V_TOTAL] = card ? s.total : prop_get(P_TRACKS);
     now[V_SECONDS] = time / 75;
     now[V_FRAMES] = time - now[V_SECONDS] * 75;
     now[V_TIME] = (prop_get(P_PLAY) == 1 && left > 0 && left <= ending_song && left % 75 >= 38 ? T_LIGHT : 0) | (prop_get(P_REMAIN) == 1 ? T_REMAIN : 0) | (card ? T_CARD : 0)
-        | (ui_main_blank && !prop_get(P_READY) ? T_BLANK : 0);
+        | (none ? T_NOTHING : ui_main_blank && !prop_get(P_READY) ? T_BLANK : 0);
 
     if (card)
         follow_row();                                   /* finds s.bpm, s.key and s.jump */
@@ -520,7 +542,7 @@ static void look(int *now)
     now[V_PAGE] = h.parts ? (main_get_ticks() - h.since) / PAGE : 0;
 
     now[V_PLACE] = !length ? -1 : frame >= length ? 255 : (int)((u32)frame * 256 / length);
-    now[V_MARK] = frame % 135 * 256 / 135;              /* once around in 1.8 s, as a record at 33 1/3 */
+    now[V_MARK] = none ? -1 : frame % 135 * 256 / 135;  /* once around in 1.8 s, as a record at 33 1/3 */
     for (i = 0; i < 4; i++) {
         v = length ? point(P_PADS + 3 * i, 256) : -1;
         now[V_PADS + i] = v >= 0 && h.pressed == i + 1 && !reached(h.until) ? v | 256 : v;
@@ -602,6 +624,8 @@ void halo_begin(void)
     h.on = h.asked = h.busy = h.fresh = h.pressed = h.parts = 0;
     h.todo = 0;
     h.due = main_get_ticks();
+    if (!ring_dots[RING_LINE])
+        make_ring();
 }
 
 int halo_original(u32 id, u32 value)
@@ -620,6 +644,7 @@ int halo_original(u32 id, u32 value)
         return r;
     if (lcd_draw_buffer != (u8 *)hidden) {              /* it has begun a new picture. lcd_clear always takes the visible one */
         copy(hidden, (u32 *)lcd_base_layer);
+        area(0, 0, 128, 128, 0);                        /* or it can be seen until HALO is ready, 0.3 s if the card is asked meanwhile */
         lcd_draw_buffer = (u8 *)hidden;
         h.asked = 1;
         h.fresh = h.on;
@@ -650,7 +675,12 @@ void halo_update(void)
 
 void halo_pass(void)
 {
-    int medium = prop_get(P_MEDIUM), on = ui_main_ready == 1 && !ui_main_message && !ui_main_wait_shown && ui_main_state && (medium == 0 || medium == 1);
+    int medium = prop_get(P_MEDIUM), on;
+    if (ui_main_message)
+        on = ui_main_message < 8 && nothing[ui_main_message];
+    else
+        on = ui_main_ready == 1 && ui_main_state && (medium == 0 || medium == 1);
+    on = on && !ui_main_wait_shown;
     if (on != h.on) {
         h.on = h.fresh = on;
         h.todo = 0;

@@ -3,8 +3,8 @@
     python make_halo.py [FILE]
 
 Letters: width, number of rows, then the rows with 8 dots in a byte, the first dot in the highest bit. halo_letter() in sc/halo.c draws them.
-Ring: all dots between the radii 47.5 and 61.5 of one eighth of a turn, from 12 o'clock on; the other seven are its mirror images. For each dot 5 bits for the long way from the
-middle minus 33, 6 bits for the short way, and 5 bits for its angle. A full turn has 256 steps.
+Ring: all dots between the radii 47.5 and 61.5 of one eighth of a turn, from 12 o'clock on; the other seven are its mirror images. halo.c calculates them when the unit is switched
+on, because flash is scarce. Here are the numbers that it needs: how many dots there are, the radii, and the borders between the angles. A full turn has 256 steps.
 """
 import math
 import os
@@ -76,7 +76,7 @@ def header():
         out += table("u8", f"dots_{name}", dots) + table("u16", f"at_{name}", at)
         out += f"static const struct letters font_{name} = {{ {first}, {last - first + 1}, {SPACE[name]}, {GAP[name]}, at_{name}, dots_{name} }};\n"
     zones = eighth()
-    out += table("u16", "ring_dots", [j << 11 | i << 5 | k for n in ZONES.values() for j, i, k in zones[n]], 20)
+    out += table("u16", "ring_radii", [round(4 * RADII[n + k] ** 2) for n in ZONES.values() for k in (0, 1)]) + table("u16", "ring_angles", [int(65536 * math.tan(math.pi * k / 128)) + 1 for k in range(1, 32)])
     at = 0
     for name, n in ZONES.items():
         out += f"#define RING_{name} {at}\n"

@@ -19,8 +19,10 @@ from test_card import expect
 from test_measure import symbols
 from test_names import LONG, OLD, set_point
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", *p) for p in ((), ("..", "analysis", "emulators"))]
 import make_halo  # noqa: E402
+import sc_unit  # noqa: E402
+from sc_unit import MD, Medium, Unit  # noqa: E402
 
 LAYER, MINOR, CARD, LENGTH = 0x18B6810, 12, 0x1000000, 75 * 375
 LETTERS = make_halo.letters()
@@ -105,8 +107,10 @@ RADIUS = [[math.hypot(x - 63.5, y - 63.5) for x in range(128)] for y in range(12
 
 
 def picture(b, number=(2, 6), artist="", title="", time=0, remain=False, card=True, light=False, bpm="", key="", tempo="0.00", rec=False, jump="", lit=False, auto=False, bank="1", used=False,
-            place=0, loop=None, pads=(None,) * 4, pressed=0, mark=0, page=0, blank=False):
-    """page: which part of long names is shown"""
+            place=0, loop=None, pads=(None,) * 4, pressed=0, mark=0, page=0, blank=False, nothing=""):
+    """page: which part of long names is shown. nothing: what is said if there is nothing to play"""
+    if nothing:
+        number, title, place, mark = (0, 0), nothing, None, None
     p = [[0] * 128 for _ in range(128)]
 
     def box(x, y, w, h, v=1):
@@ -145,7 +149,7 @@ def picture(b, number=(2, 6), artist="", title="", time=0, remain=False, card=Tr
     # a short title in large letters, or in one line; a long one in two lines, then number and artist move up
     y = 39 if artist else 35
     large = all(c == " " or c in LETTERS["m"] for c in title) and width("m", title) <= room(y, y)
-    two = not large and min(wide("s", title), wide("narrow", title)) > room(42)
+    two = not large and min(wide("s", title), wide("narrow", title)) > room(42 if artist else 37)
     if artist:
         name(artist, 28 if two else 30 if large else 32)
     if large:
@@ -173,7 +177,9 @@ def picture(b, number=(2, 6), artist="", title="", time=0, remain=False, card=Tr
         for j in range(51, 77):
             for i in range(128):
                 p[j][i] = int(RADIUS[j][i] < 47.5)
-    if blank:
+    if nothing:
+        put("l", 21, 52, "-:--")
+    elif blank:
         pass
     elif seconds < 600:
         put("l", 21, 52, f"{seconds // 60}:{seconds % 60:02d}", v, 19)
@@ -191,7 +197,7 @@ def picture(b, number=(2, 6), artist="", title="", time=0, remain=False, card=Tr
     put("s", 93, 53, "SD" if card else "CD", 1 - v)
     if remain:
         put("t", 92, 62, "REM", v)
-    if not blank:
+    if not blank and not nothing:
         put("s", 92, 69, f"{time % 75:02d}", v, 5)
     # BPM from column 23 on, tempo up to column 104, the key in the middle between them; if there is no room, the tempo in small letters
     cells = lambda t: sum(6 if c.isdigit() else width("s", c) + 1 for c in t) - 1
@@ -228,9 +234,9 @@ def picture(b, number=(2, 6), artist="", title="", time=0, remain=False, card=Tr
     for y in range(128):
         for x in range(128):
             a, r = int(ANGLE[y][x]) % 256, RADIUS[y][x]
-            if 51 <= r < 57 and place is not None:
-                away = (a - place + 128) % 256 - 128
-                p[y][x] = 1 if abs(away) <= 1 else 0 if abs(away) <= 3 else int(r < 52.5 or a >= place)
+            if 51 <= r < 57:
+                away = (a - place + 128) % 256 - 128 if place is not None else 128
+                p[y][x] = 1 if abs(away) <= 1 else 0 if abs(away) <= 3 else int(r < 52.5 or place is not None and a >= place)
     for i, a in enumerate(pads):
         if a is None:
             continue
@@ -250,7 +256,7 @@ def picture(b, number=(2, 6), artist="", title="", time=0, remain=False, card=Tr
             if loop and 47.5 <= r < 50 and min(loop[0], 253) <= a <= max(loop[1], min(loop[0], 253) + 2):
                 p[y][x] = 1
             if 58.5 <= r < 61.5:
-                p[y][x] = int(abs((a - mark + 128) % 256 - 128) <= 11)
+                p[y][x] = int(mark is not None and abs((a - mark + 128) % 256 - 128) <= 11)
     return bytes(v for r in p for v in r)
 
 
@@ -343,7 +349,7 @@ def times():
     ok &= check(b, "  ready", **k)
     b.set(0x58, 0)
     b.run(300)
-    ok &= check(b, "length not known: no ring", **{**base, **frames(LENGTH - 75 * 20 - 60), "place": None})
+    ok &= check(b, "length not known: only the thin line of the ring", **{**base, **frames(LENGTH - 75 * 20 - 60), "place": None})
     for title in ("Tide", "Warehouse Letter (Extended Mix)"):
         for track, count in ((0, 5), (98, 99), (6, 123), (122, 123), (226, 529), (999, 1500), (4, 1500), (4994, 4995)):
             b = Screen([("Ana", title)] * count, track=track)
@@ -477,7 +483,7 @@ def same(b, old, what):
 
 
 def messages():
-    """whatever the original says instead of the time is shown as it is, and HALO comes back"""
+    """without a card HALO says so itself; whatever else the original says instead of the time is shown as it is, and HALO comes back"""
     ok, base = True, dict(number=(3, 10), artist="ANA", title="TIDE", **frames(75 * 73))
     units = [Screen(NAMES, track=2), test_names.Screen(NAMES, track=2, sc=OLD)]
 
@@ -516,9 +522,17 @@ def messages():
         u.call(0x9277F0)
         u.run(800)
     ok &= check(b, "  over", **base)
-    both(lambda u: (u.set(0x400B, 0), u.set(2, 0xFFFFFFFF), u.set(0x4010, 0)))
-    ok &= same(b, old, "card removed")
-    b.shot("no card")
+    said = lambda: tuple(u.uc.mem_read(u.at["ui_main_message"], 1)[0] for u in units)
+    both(lambda u: [set_point(u, p, 2, frame) for p, frame in ((0x2B, 7500), (0x24, 750), (0x27, 1500))])         # neither pads nor loop may be seen without the card
+    for number, text, *state in ((7, "PLEASE WAIT", (0x400F, 1), (0x400B, 0)), (7, "PLEASE WAIT", (2, 0xFFFFFFFF)), (5, "NO SD AUDIO TRACK", (0x400B, 1)), (4, "NO SD CARD", (0x400B, 0), (0x4010, 0))):
+        both(lambda u: [u.set(*s) for s in state])
+        ok &= check(b, text, nothing=text) & expect("  number of the message", said(), (number, number))
+        b.shot(text.lower())
+    both(lambda u: (u.set(8, 10620), u.set(0x1D, 1), u.set(7, 1)))
+    ok &= check(b, "  tempo, AUTO and REM", nothing="NO SD CARD", tempo="+6.20", auto=True, remain=True)
+    b.shot("no card, values")
+    both(lambda u: (u.set(8, 10000), u.set(0x1D, 0), u.set(7, 0)))
+    both(lambda u: [u.set(p, 0xFFFFFFFF) for p in (0x2D, 0x26, 0x29)])
     both(lambda u: (u.set(0x4010, 1), u.set(2, 1), u.set(3, 0x1234), u.set(0x400B, 1)), 900)
     both(lambda u: (u.set(0x3001, MAIN), u.set(0x57, 10), u.set(4, 0), u.set(5, 2), u.set(6, 75 * 73)), 300)
     both(lambda u: u.set(1, 1))
@@ -634,6 +648,47 @@ def surroundings():
     return ok
 
 
+def start(what):
+    """The complete program from power-on: which pictures appear, one after the other? The main screen of the original is not among them, not even for a moment"""
+    signs = ".###...####.", "#...#..#...#", "#......#...#", "#......#...#", "#......#...#", "#...#..#...#", ".###...####."       # CD, at the top of the original from column 46 on
+
+    def original(p):
+        dots = [[p[128 * (y + k) + 46 + x] == (signs[k][x] == "#") for k in range(7) for x in range(12)] for y in range(6, 16)]
+        return any(all(d) or not any(d) for d in dots)
+
+    def run(u, ms):
+        seen, end = [], u.ms + ms
+        while u.ms < end:
+            u.run(20)
+            p = bytes(u.picture())
+            if not seen or p != seen[-1]:
+                seen.append(p)
+        return [bytes(p[128 * (127 - x) + y] for y in range(128) for x in range(128)) for p in seen]
+    md = MD(card=Medium("sd", [[(75 * 90, "CARD")] * 3]) if what == "card" else None)
+    md.mount[1] = 5
+    unit = Unit(os.path.join(test_browse.OUT, "DZ12SC.DAT"), md, switches={"SELECT": int(what == "disc")})
+    first = run(unit, 11500)
+    if what == "card":
+        control = run(Unit(OLD, MD(), switches={"SELECT": 0}), 9000)
+        ok = expect("control: the main screen of the original is recognised", any(map(original, control)), True)
+        return ok & expect("switched on with a card: only HALO", (any(map(original, first)), unit.r16(unit_at("ui_main_ready"))), (False, 1))
+    card = what == "nothing"
+    ok = expect("switched on: the picture at the end", first[-1] == picture(None, nothing="NO SD CARD" if card else "NO DISC", card=card, tempo="0.0"), True)
+    if card:                                                   # a card without songs
+        md.card, md.mount[1] = Medium("sd", []), 3
+        unit.switch("LID", 1, 300)
+        unit.switch("LID", 0)
+    else:
+        md.disc, md.mount[0] = Medium("mp3", []), 3
+    then = run(unit, 8000)
+    ok &= expect("nothing on it that can be played", then[-1] == picture(None, nothing="NO SD AUDIO TRACK" if card else "NO CD AUDIO TRACK", card=card, tempo="0.0"), True)
+    return ok & expect("the main screen of the original was never there", any(map(original, first + then)), False)
+
+
+def unit_at(name):
+    return next(a for a, (n, _) in sc_unit.NAMES.items() if n == name)
+
+
 def letters():
     """every sign that can occur in a name is there, and the table in the program is the one that make_halo.py makes"""
     missing = [chr(c) for c in range(33, 127) if not 97 <= c <= 122 and chr(c) not in LETTERS["s"]]
@@ -641,7 +696,8 @@ def letters():
         return expect("missing signs", missing, []) & expect("halo_dots.h is up to date", f.read() == make_halo.header(), True)
 
 
-PARTS = dict(names=names, times=times, values=values, ring=ring, messages=messages, menu=menu, discs=discs, surroundings=surroundings, letters=letters)
+PARTS = dict(names=names, times=times, values=values, ring=ring, messages=messages, menu=menu, discs=discs, surroundings=surroundings, letters=letters,
+             start_card=lambda: start("card"), start_empty=lambda: start("nothing"), start_disc=lambda: start("disc"))
 
 if __name__ == "__main__":
     args = sys.argv[1:]

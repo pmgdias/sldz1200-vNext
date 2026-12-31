@@ -48,7 +48,7 @@ Order and procedure: [Trying it on the turntable, in small steps](modifying.md#t
 | T32 | 1 | open | The new row of the main screen in 1.1.011, best with 1.1.012: [BPM with two digits](modifying.md#beats-per-minute) and the [key](modifying.md#key-of-the-song), from the usual distance and at all four display angles; a song of which the tempo is known exactly; tempo slider and all ranges; a song without a key in its tag; the two new lines of the settings page | everything can be read; with 1.1.012 the two digits are there at once and follow the tempo slider, and a wrong tag is corrected after a few seconds (with 1.1.011 they come after about 17 s); the key follows the tempo; keys and display do not become slower, also with PITCH LOCK off |
 | T33 | 1 | open | [Beat jump](modifying.md#beat-jump) of 1.1.011, together with a second deck or a metronome: TRIM + and - with 16, 8 and 4 beats, with PITCH LOCK on and off, soon after each other, near the beginning and the end of a song, in a loop, in pause | the beat goes on; no click and no gap; the second deck stays together with it after ten jumps |
 | T34 | 1 | open | New in 1.1.012. Song browser: BANK + and - in ALL SONGS, in a folder and in the list of folders, also held, while a song plays; then BANK - and + on the main screen. [AIFF files](modifying.md#wav-files) with 16 and 24 bits, best also 48 kHz: play, search, cue pads, +16 % with the measurement page open, in turns with MP3 files | the browser goes from letter to letter without a dropout, and the cue bank stays as it was; on the main screen the keys choose the cue bank as before. AIFF files sound clean, both channels in the right place; `SPEED` stays above 1.16 |
-| T35 | 1 | open | [HALO](modifying.md#main-screen-halo), the new main screen of 1.1.013: a song, a WAV file and an audio CD; read everything from the usual distance and at all four display angles; cue pads, a loop, a beat jump, remaining time, the last 30 seconds; a card with more than 999 songs; take the card out and put it back; then MAIN SCREEN on CLASSIC in the menu, and back; the new pitch lock with a song that sounded good with 1.1.008 or later | the small letters (REC, AUTO, REM and the size of the jump, 5 dots high) can be read; the platter mark leaves no trail; nothing is cut by the round frame; keys and platter react as quickly as before; no dropouts |
+| T35 | 1 | open | [HALO](modifying.md#main-screen-halo), the new main screen of 1.1.013: a song, a WAV file and an audio CD; read everything from the usual distance and at all four display angles; cue pads, a loop, a beat jump, remaining time, the last 30 seconds; a card with more than 999 songs; take the card out and put it back, also switch the unit on without one; then MAIN SCREEN on CLASSIC in the menu, and back; the new pitch lock with a song that sounded good with 1.1.008 or later | the small letters (REC, AUTO, REM and the size of the jump, 5 dots high) can be read; the platter mark leaves no trail; nothing is cut by the round frame; keys and platter react as quickly as before; no dropouts |
 | T30 | 2 | open | Relay play between the two decks of the owner, with the firmware they have now. The first step for F41. Connect the CONTROL jacks with a 3.5 mm stereo cable while both are off. MODE to TURNTABLE and Auto Cue on, best an audio CD in each. Deck 2 waits at its cue point; on deck 1 a track plays to its end. Then the other way round | the waiting deck starts by itself, in both directions. Written down: the length of the gap, and what each deck shows below DZ1200 when it is switched on |
 
 ## Features
@@ -287,6 +287,7 @@ Chosen by the owner on 31 December 2026 from several rounds of mockups. Done in 
 
 * HALO becomes the main screen, and everything that 1.1.012 shows stays.
 * No line around the platter mark. Room for 9999 songs, although the firmware reads 4,995 at most. It has to fit into the processor time and memory of the unit.
+* The screen without a card follows the same layout. So do NO DISC, media without songs, and PLEASE WAIT while a card is being read. TRACK ERROR and the display of the stopped unit still look like the original.
 * The present screen stays in the menu as CLASSIC, and HALO is there at first. MP3 discs keep the present screen. A full bar with the platter mark on; artist and title from the tag.
 
 **Different from the mockup, not confirmed by the owner:**
@@ -298,7 +299,7 @@ Chosen by the owner on 31 December 2026 from several rounds of mockups. Done in 
 
 **To watch out for:**
 
-* Only 64 bytes of SC's flash are left before the next sector. More room: without CLASSIC about 7 KB, and the table of the ring could be calculated at the start, about 700 bytes.
+* Only 352 bytes of SC's flash are left before the next sector. More room: without CLASSIC about 7 KB.
 * Only the turntable can show whether the small letters can be read and whether the mark leaves a trail.
 * The new pitch lock gets its time in fewer, longer turns now, because the main loop is faster. In the simulation it is as good as before, but it is one more reason to listen to it in T35.
 * T9, T19 and the first part of T32 are about the screen that is now CLASSIC.

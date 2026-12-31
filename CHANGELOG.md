@@ -7,6 +7,7 @@ Versions of the modified SL-DZ1200 firmware. The number is `VERSION` in `mod/bui
 Only simulated so far. Replace both `.DAT` files.
 
 - **Another main screen: HALO.** A large time in the middle, artist and title above it, everything else below, and the song as a ring around it: what is left is a full bar, with the cue pads and the loop, and a mark on the edge that goes around like a record. It shows whatever the screen of 1.1.012 shows, for songs from the card and for audio CDs. The layout was chosen by the owner from mockups. See [Main screen HALO](docs/modifying.md#main-screen-halo).
+- **Without a card or disc the layout is the same:** NO SD CARD, NO DISC, NO SD AUDIO TRACK and NO CD AUDIO TRACK stand in the place of the title, above an empty time.
 - **Long titles in two lines.** They no longer run: what does not fit takes turns. In a collection of 529 songs, 74 % of the titles can be read at once.
 - **HALO is there after the update.** The screen of 1.1.012 is now called CLASSIC: FUNCTION menu, last page, MAIN SCREEN.
 - **Less work for the processor:** in the simulation the display takes 18 instead of 32 % of its time, and keys are looked after about three times as often.
