@@ -5,6 +5,7 @@ media_command           = 0x0090999c;
 
 lcd_clear               = 0x009363cc;
 lcd_fill_rect           = 0x000027cc;
+lcd_draw_buffer         = 0x018a2fc0;
 lcd_base_layer          = 0x018b6810;
 lcd_overlay_layer       = 0x018b5810;
 lcd_bmp_file            = 0x018a2fd0;
@@ -24,8 +25,11 @@ ui_claim_lcd_keys       = 0x0090ce94;
 ui_key_repeat           = 0x0091edb0;
 ui_main_screen          = 0x00924ef0;
 ui_main_wait_shown      = 0x018cc98c;
+ui_main_message         = 0x018cc98f;
+ui_main_state           = 0x018cc995;
 
 ui_main_bar             = 0x018cc99c;
+ui_main_blank           = 0x018cc99d;
 ui_main_track           = 0x018cc9a6;
 ui_main_tracks          = 0x018cc9a8;
 ui_main_ready           = 0x018cc9b2;

@@ -1,4 +1,4 @@
-/* SC processor: the main screen with artist and title, tempo, key and beat jump, for the card, and with the time box as progress bar, for the card and audio CDs.
+/* SC processor: the main screen CLASSIC with artist and title, tempo, key and beat jump, for the card, and with the time box as progress bar, for the card and audio CDs.
 
    The original screen goes on doing its work; this file changes the picture before it is shown. With the card selected, artist and title take the place of the
    word TRACK and the large track number, and the number moves below CUE BANK. With CD selected everything is as before, except that CUE BANK is two rows higher
@@ -10,54 +10,25 @@
    The time box drains from left to right: what has been played is dark with bright digits. The scale from S to E below it gives way to marks for the cue pads
    and the loop. An MP3 disc keeps the original display, because the lengths of its songs are not known in advance.
 
+   HALO, the other main screen, is in halo.c. It uses what this file knows about names, BPM, key and jump. begin() decides which of the two is there.
+
    Everything runs in the main task and must not wait. The variables share the buffer of the browser: only one of the two screens is open at a time. */
-#include "ui.h"
+#include "mainscreen.h"
 
 /* original program, addresses in fw.ld */
 int media_command(void *request);                       /* question to MD, 0 = answered */
 int play_get_bpm(void);
-u32 main_get_ticks(void);                               /* unit 2 ms */
 extern u32 media_selected;
-extern u32 prop_values[];
-extern u8 ui_main_wait_shown, ui_main_bar;              /* ui_main_bar: what is drawn as the progress bar, 1 = scale from S to E */
-extern u16 ui_main_track, ui_main_tracks, ui_main_ready, ui_main_remain;    /* the numbers as last drawn; ready 1 = there are numbers; remain 1 = REMAIN */
 struct font { u16 width, height, unused, strips; const u8 *dots; u32 widths, zero; };
 extern const struct font lcd_font_table[16];
 void ui_main_picture(int x, int y, int number);          /* one of the 43 pictures of the main screen */
 
-#define TEXT 65
 #define HOLD 1000                                       /* 2 s: a long text stands still before it runs */
 #define STEP 50                                         /* 0.1 s, */
 #define SPEED 1                                         /* one dot. The display is slow: faster text leaves a trail */
 #define SETTLE 100                                      /* 0.2 s: with a held track key MD is not asked about every song */
-enum { ARTIST, TITLE };
-enum { D_NUMBER = 1, D_ARTIST = 2, D_TITLE = 4, D_ALL = 7, D_BOX = 8, D_MARKS = 16, D_BPM = 32, D_TEMPO = 64, D_KEYS = 128 };
-
-struct state {
-    u8 layout;                                          /* 1 = card, new picture */
-    u8 redraw;                                          /* D_... */
-    u8 part, tries;                                     /* next question to MD, 0 = none; 1, 2 artist, 3, 4 title, 5 beats per minute */
-    int track;                                          /* with album; -1 = none */
-    int total;                                          /* songs on the card */
-    u32 due, step;                                      /* times */
-    u32 hold[2];
-    short shift[2];
-    u16 seen[5];                                        /* what the original has drawn since the last time */
-    u8 box, dark;                                       /* 1 = the time box is the progress bar; how many of its columns are dark */
-    u32 points;                                         /* changes with every cue pad, the loop, the song and its length */
-    u32 frame;                                          /* the place in the song that belongs to "dark" */
-    int bpm;                                            /* as shown: in 0.01, or a whole number with the lowest bit set */
-    u8 tag;                                             /* the key that "key" was calculated from */
-    signed char key, jump;                              /* as shown: number of the key + 1; beats, negative = back, + 64 while the key is lit */
-    char text[2][TEXT];
-};
-extern struct state lcd_bmp_file;                       /* 2110 bytes */
-#define s lcd_bmp_file
-_Static_assert(sizeof(struct state) <= FREE, "the variables do not fit into the buffer");
-
 static int length(const char *t) { int n = 0; while (t[n]) n++; return n; }
 static int same(const char *a, const char *b) { while (*a && *a == *b) a++, b++; return *a == *b; }
-static int reached(u32 time) { return (int)(main_get_ticks() - time) >= 0; }
 
 /* ---- drawing */
 
@@ -118,11 +89,12 @@ static void draw_text(int which)
         line((p->left + p->right + 2 - length(t) * p->width) / 2, p->y, t, p->font, p->left, p->right);
 }
 
-static char *number(char *to, int v, int digits)
+char *number(char *to, int v, int digits)
 {
     int d = digits;
     while (d--)
         to[d] = '0' + v % 10, v /= 10;
+    to[digits] = 0;
     return to + digits;
 }
 
@@ -147,27 +119,26 @@ static void draw_number(void)
 #define WIDE 116
 #define TOP 45
 #define HIGH 23
-enum { P_LOOP = 0x23, P_LOOP_IN = 0x24, P_LOOP_OUT = 0x27, P_PADS = 0x2B, P_LAST = 0x36 };      /* a point: album, track, position */
 
-/* column of a place in the song, 0 to WIDE - 1. Songs are shorter than 450,000 frames, so nothing overflows */
-static int column(u32 frame)
+/* step of a place in the song, 0 to wide - 1. Songs are shorter than 450,000 frames, so nothing overflows */
+static int step(u32 frame, int wide)
 {
     u32 length = prop_get(P_LENGTH);
-    return frame >= length ? WIDE - 1 : frame * WIDE / length;
+    return frame >= length ? wide - 1 : (int)(frame * wide / length);
 }
+static int column(u32 frame) { return step(frame, WIDE); }
 
-/* column of a point, -1 = not set or in another song */
-static int point(int id)
+int point(int id, int wide)
 {
     u32 frame = prop_get(id + 2);
     if (frame >= 0xFFFFFF || prop_get(id) != prop_get(P_ALBUM) || prop_get(id + 1) != prop_get(P_TRACK))
         return -1;
-    return column(frame);
+    return step(frame, wide);
 }
 
 /* The first row of the box never contains a part of a digit, so it tells for every column whether it is dark already. The original always fills whole fields when
    a digit changes. So nothing has to be undone before it draws: only the columns that it has filled, or that have been reached, are changed here. */
-FAST static void drain(int dark)
+FAST_CLASSIC static void drain(int dark)
 {
     int x, y;
     for (x = 0; x < WIDE; x++) {
@@ -182,13 +153,13 @@ FAST static void drain(int dark)
 static void draw_marks(void)
 {
     static const u16 digits[4] = { 0x2C97, 0x62A7, 0x628E, 0x5BC9 };        /* 1 to 4: five rows of three dots, top left in bit 14 */
-    int in = point(P_LOOP_IN), out = point(P_LOOP_OUT), pads[4], x, i, j, next = 0;
+    int in = point(P_LOOP_IN, WIDE), out = point(P_LOOP_OUT, WIDE), pads[4], x, i, j, next = 0;
     clear(LEFT - 1, 70, LEFT + WIDE, 80);
     if (in >= 0)
         for (x = in; x <= out; x++)
             lcd_base_layer[70][LEFT + x] = lcd_base_layer[71][LEFT + x] = 1;
     for (i = 0; i < 4; i++)
-        pads[i] = point(P_PADS + 3 * i);
+        pads[i] = point(P_PADS + 3 * i, WIDE);
     for (x = 0; x < WIDE; x++)
         for (i = 0; i < 4; i++) {
             if (pads[i] != x)
@@ -205,12 +176,10 @@ static void draw_marks(void)
 
 /* ---- BPM, key, tempo, and the boxes below them. The places were chosen by the owner from mockups, see docs/backlog.md, F44 to F46 */
 
-enum { P_TEMPO = 0x08, P_RESET = 0x09, P_BPM = 0x0A, P_RANGE = 0x0B, P_PITCH_LOCK = 0x0C, P_PAD_STATE = 0x14 };
-#define NORMAL 10000                                    /* tempo in 0.01 % */
 #define WHITE_ON_BLUE 0x00000001
 #define BLUE_ON_WHITE 0x00010000
 
-static int tempo(void) { return prop_get(P_RESET) == 1 ? NORMAL : prop_get(P_TEMPO); }
+int tempo(void) { return prop_get(P_RESET) == 1 ? NORMAL : prop_get(P_TEMPO); }
 
 static void digit(int x, int c, int font, u32 colours, int y)
 {
@@ -269,14 +238,13 @@ static int heard_key(void)
     return note % 12 + key / 12 * 12 + 1;
 }
 
-static void draw_key(void)
+void key_name(char *t)
 {
     static const char names[12][3] = { "C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" };
     int note = (s.key - 1) % 12, minor = s.key > 12, n = 0, i;
-    char t[4];
     if (!s.key)
-        return;
-    if (setting(SET_KEY)) {
+        ;
+    else if (setting(SET_KEY)) {
         while (n < 2 && names[note][n]) {
             t[n] = names[note][n];
             n++;
@@ -291,6 +259,16 @@ static void draw_key(void)
         t[n++] = minor ? 'A' : 'B';
     }
     t[n] = 0;
+}
+
+static void draw_key(void)
+{
+    char t[4];
+    int n;
+    key_name(t);
+    n = length(t);
+    if (!n)
+        return;
     {
         short r[4] = { 61 - 3 * n, 82, 63 + 3 * n, 92 };
         lcd_fill_rect(r, 1);
@@ -357,7 +335,7 @@ static void draw_boxes(void)
 }
 
 /* what does not come as an event: the digits after the dot, the key from the tag, the jump */
-static void follow_row(void)
+void follow_row(void)
 {
     int bpm = beat_bpm(), key = s.key, jump = beat_jumping();
     if (s.redraw & D_TEMPO || song_bpm.key != s.tag) {  /* only then it can have changed */
@@ -379,7 +357,7 @@ static void follow_row(void)
 
 /* What has changed? In every pass, and again when the original has drawn. So it runs from internal RAM and does not call prop_get: the other tasks take their turns
    meanwhile, and make a loss of time four times as long */
-FAST static void follow_box(void)
+FAST_CLASSIC static void follow_box(void)
 {
     const u32 *value = prop_values;
     int box = ui_main_ready == 1 && ui_main_bar == 1 && !ui_main_wait_shown && value[P_MEDIUM] <= 1 && (int)value[P_LENGTH] > 0, dark, i;
@@ -418,7 +396,7 @@ static int time_shown(void)                             /* 0 = a message like PL
     return lcd_base_layer[TOP - 1][64] && !lcd_base_layer[TOP - 2][64];
 }
 
-FAST static int triangle(void)                          /* the original has drawn its scale or moved the triangle below it */
+FAST_CLASSIC static int triangle(void)                          /* the original has drawn its scale or moved the triangle below it */
 {
     int x;
     for (x = 0; x < 128; x++)
@@ -457,6 +435,10 @@ static void paint(void)
 void vn_main_update(void)
 {
     int open = prop_get(M_OPEN) == MAIN;
+    if (open && s.halo.wanted) {
+        halo_update();
+        return;
+    }
     if (open) {
         follow_box();
         s.redraw |= D_BOX | (triangle() ? D_MARKS : 0);
@@ -571,7 +553,7 @@ static void follow(void)
     }
     if (s.part && reached(s.due))
         ask();
-    if (s.part || !reached(s.step))
+    if (s.halo.wanted || s.part || !reached(s.step))    /* HALO has no running text */
         return;
     s.step = main_get_ticks() + STEP;
     for (i = 0; i < 2; i++) {
@@ -585,9 +567,20 @@ static void follow(void)
     }
 }
 
+/* the fast functions of the screen that is open are copied to internal RAM, both to the same place, see link.ld */
+extern const u32 __load_start_classic[], __load_stop_classic[], __load_start_halo[], __load_stop_halo[];
+extern u32 fast_end[];
+
 static void begin(void)
 {
+    const u32 *from, *end;
+    u32 *to = fast_end;
     int i;
+    s.halo.wanted = setting(SET_SCREEN) && prop_get(P_MEDIUM) != 2;     /* an MP3 disc: the lengths of its songs are not known in advance */
+    from = s.halo.wanted ? __load_start_halo : __load_start_classic;
+    end = s.halo.wanted ? __load_stop_halo : __load_stop_classic;
+    while (from < end)
+        *to++ = *from++;
     s.layout = prop_get(P_SD) == 1;
     s.box = s.dark = 0;
     s.redraw = D_BPM | D_TEMPO | D_KEYS;
@@ -598,6 +591,16 @@ static void begin(void)
     s.shift[0] = s.shift[1] = 0;
     for (i = 0; i < 5; i++)
         s.seen[i] = 0xFFFE;
+    halo_begin();
+}
+
+static int original(u32 id, u32 value) { return s.halo.wanted ? halo_original(id, value) : ui_main_screen(id, value); }
+
+static void again(void)                                 /* draw everything again, as the original does after PLEASE WAIT */
+{
+    begin();
+    original(M_CLOSE, MAIN);
+    original(M_OPEN, MAIN);
 }
 
 /* screen 11 */
@@ -612,6 +615,31 @@ int vn_main_screen(u32 id, u32 value)
     }
     if (event == M_OPEN)
         begin();
+    if (s.halo.wanted) {
+        if (event == M_TITLE)                           /* the original would show a title in place of the time */
+            return 0;
+        if (event == M_LOOP && s.layout)
+            follow();
+        r = original(id, value);
+        if (event == P_TEMPO || event == P_RESET || event == P_RANGE || event == P_PITCH_LOCK)
+            s.redraw |= D_TEMPO;                        /* perhaps another key */
+        if (event >= K_PAD && event < K_PAD + 4 && (value & 0xFF) && !(value >> 8 & 0xFF)) {
+            s.halo.pressed = event - K_PAD + 1;
+            s.halo.until = main_get_ticks() + 800;
+        }
+        if (s.layout && (event == P_MEDIUM || event == P_MEDIUM_ID || event == M_READY || event == P_TRACKS))
+            forget(0);                                  /* perhaps another card */
+        if (event == M_LOOP)
+            halo_pass();
+        if ((event == P_SD && (value == 1) != s.layout) || (event == P_MEDIUM && value == 2))
+            again();
+        return r;
+    }
+    if (event == P_MEDIUM && value != 2 && setting(SET_SCREEN)) {       /* no longer an MP3 disc */
+        r = ui_main_screen(id, value);
+        again();
+        return r;
+    }
     if (event == M_CLOSE || !s.layout) {
         r = ui_main_screen(id, value);
         if (event == M_LOOP) {
@@ -650,8 +678,6 @@ int vn_main_screen(u32 id, u32 value)
         if (event != P_SD || value == 1)
             return r;
     }
-    begin();                                            /* PLAY SELECT: draw everything again, as the original does after PLEASE WAIT */
-    ui_main_screen(M_CLOSE, MAIN);
-    ui_main_screen(M_OPEN, MAIN);
+    again();                                            /* PLAY SELECT */
     return r;
 }

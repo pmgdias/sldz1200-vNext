@@ -285,7 +285,7 @@ def trouble():
     u = Points(card={1: A})
     u.run(1500)
     u.lowest = 0x17C0000
-    allowed = [(0x4000, 0x3C00), (u.at["lcd_bmp_file"], 2110), (u.at["lcd_base_layer"], 0x4000), (u.at["lcd_overlay_layer"], 0x1000), (0x17C0000 - 0x2000, 0x2000), (u.at["panel_dirty"] + 13, 6), (0x18D4B40, 0x28000)]
+    allowed = [(0x4000, 0x3C00), (u.at["lcd_bmp_file"], 2110), (u.at["lcd_base_layer"], 0x4000), (u.at["lcd_overlay_layer"], 0x1000), (0x17C0000 - 0x2000, 0x2000), (u.at["panel_dirty"] + 13, 6), (0x18D4B40, 0x28000)] + test_browse.hidden(u)
     wrong = set()
 
     def written(uc, access, address, size, value, _):

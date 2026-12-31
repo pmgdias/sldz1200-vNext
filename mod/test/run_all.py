@@ -16,6 +16,7 @@ import test_controller
 import test_events
 import test_exfat
 import test_files
+import test_halo
 import test_measure
 import test_names
 import test_output
@@ -35,7 +36,7 @@ STOCK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "fi
 
 JOBS = [("test_beat.py", p) for p in test_beat.PARTS] + [("test_whole.py", p) for p in test_whole.PARTS] + [("test_stress.py", str(seed)) for seed in range(1, 5)] + [("test_both.py", p) for p in test_both.PARTS] + [("test_disc.py", "")] + [("test_play.py", p) for p in test_play.PARTS] + [("test_repair.py", p) for p in test_repair.PARTS]       # long ones first
 JOBS += [("test_controller.py", p) for p in test_controller.PARTS] + [("test_files.py", p) for p in test_files.PARTS] + [("test_damage.py", first) for first in ("0", "100", "200", "300", "1000", "1100", "1200", "1300")] + [("test_exfat.py", p) for p in test_exfat.PARTS]
-JOBS += [("test_browse.py", p) for p in test_browse.PARTS] + [("test_names.py", p) for p in test_names.PARTS] + [("test_settings.py", p) for p in test_settings.PARTS] + [("test_points.py", p) for p in test_points.PARTS]
+JOBS += [("test_browse.py", p) for p in test_browse.PARTS] + [("test_names.py", p) for p in test_names.PARTS] + [("test_halo.py", p) for p in test_halo.PARTS] + [("test_settings.py", p) for p in test_settings.PARTS] + [("test_points.py", p) for p in test_points.PARTS]
 JOBS += [("test_storage.py", p) for p in test_storage.PARTS]
 JOBS += [("test_pitchlock.py", p) for p in test_pitchlock.PARTS] + [("test_pitch.py", p) for p in test_pitch.PARTS]
 JOBS += [("test_wav.py", p) for p in test_wav.PARTS] + [("test_measure.py", p) for p in test_measure.PARTS]

@@ -366,7 +366,7 @@ def others():
     worst = dict(speed=412, lowest=398,                          # the simulated speed of 320 kbps is 1.5, a WAV file on the unit had 6.0; SC keeps 800 blocks at most
                   decode=288, decode_max=120, a=8888, a_max=100, b=8888, b_max=100, errors=12, retries=345, kbps=1411, wav=2)
     b = Page(track=2, playing=1)
-    allowed = [(b.at["lcd_bmp_file"], 2110), (b.at["lcd_base_layer"], 0x4000), (b.at["lcd_overlay_layer"], 0x1000), (0x17C0000 - 0x2000, 0x2000), (0x18D4B40, 0x28000), (0x4000, 0x3C00)]      # the last two: pitch.c
+    allowed = [(b.at["lcd_bmp_file"], 2110), (b.at["lcd_base_layer"], 0x4000), (b.at["lcd_overlay_layer"], 0x1000), (0x17C0000 - 0x2000, 0x2000), (0x18D4B40, 0x28000), (0x4000, 0x3C00)] + test_browse.hidden(b)      # the last two: pitch.c
     wrong, count = set(), [0]
 
     def written(uc, access, address, size, value, _):

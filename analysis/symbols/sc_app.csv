@@ -1319,7 +1319,10 @@ address,kind,name,prototype,confidence,comment
 018cc7c8,data,atexit_count,,high,TI RTS: number of entries in atexit_funcs
 018cc928,data,fcvt_buf,,medium,char[200]: static result buffer of _fcvt
 018cc98c,data,ui_main_wait_shown,,high,uchar: PLEASE WAIT is drawn over the main screen while pad memory is moved
+018cc98f,data,ui_main_message,,high,"uchar: message in place of the time box as last drawn on the main screen: 0 = none, 2 NO DISC, 3 NO CD AUDIO TRACK, 4 NO SD CARD, 5 NO SD AUDIO TRACK, 6 TRACK ERROR, 7 PLEASE WAIT, 8 REPLACED OLD PANEL DATA"
+018cc995,data,ui_main_state,,high,"uchar: copy of property 1 for the main screen: 0 = stopped (number and total time of all tracks are shown), 1 ready, 2 waiting at a point"
 018cc99c,data,ui_main_bar,,high,"uchar: what the main screen shows as progress bar: 0 = nothing or the running title, 1 = scale from S to E, 2 and 3 = MP3 disc"
+018cc99d,data,ui_main_blank,,high,"uchar: 1 = the digits of the time are blank. Changes every 3 x 96 ms while the player is not ready to play (property 400D = 0)"
 018cc9a6,data,ui_main_track,,high,"ushort: track number as last drawn on the main screen, counted from 1; ffff = draw again"
 018cc9a8,data,ui_main_tracks,,high,ushort: number of tracks as last drawn on the main screen; ffff = draw again
 018cc9b2,data,ui_main_ready,,high,"ushort: 1 = the main screen shows numbers, 0 = it leaves them empty (no medium), ffff = not decided yet"

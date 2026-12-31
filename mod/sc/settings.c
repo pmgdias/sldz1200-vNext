@@ -22,7 +22,7 @@ extern u16 ui_function_row;                             /* 0 = contrast, 1 = aut
 
 enum { P_TEMPO = 0x08, P_RESET = 0x09, P_VINYL = 0x1F, P_EFFECT = 0x21, P_BENDING = 0x18 };     /* the last one: bit 0 = TYPE + is held, bit 1 = TYPE - */
 enum { K_TRIM_PLUS = 0x100D, K_TRIM_MINUS = 0x100E, K_TYPE_PLUS = 0x1018, K_TYPE_MINUS = 0x1019 };
-enum { FIRST = 2, LINES = 5, ON_PAGE = 3 };
+enum { FIRST = 2, LINES = 6, ON_PAGE = 3 };
 #define NORMAL 10000                                    /* tempo in 0.01 % */
 #define FASTEST 15000
 
@@ -33,6 +33,7 @@ static const struct setting settings[LINES] = {
     [SET_LOCK] = { "PITCH LOCK", 4, 1, { "ORIGINAL", "NEW" } },
     [SET_JUMP] = { "BEAT JUMP", 5, 2, { "2 BEATS", "4 BEATS", "8 BEATS", "16 BEATS" } },
     [SET_KEY] = { "SONG KEY", 7, 1, { "6A", "Gm" } },
+    [SET_SCREEN] = { "MAIN SCREEN", 8, 1, { "CLASSIC", "HALO" } },
 };
 static const u8 bend_order[4] = { 2, 1, 3, 0 };         /* what + steps through: off, 1, 2, 4 % */
 static const u8 bend_size[4] = { 4, 1, 0, 2 };

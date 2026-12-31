@@ -1,4 +1,4 @@
-"""Artist and title on the main screen: MD's reading of the tags, and SC's screen with the answers of the complete MD program.
+"""Artist and title on the main screen: MD's reading of the tags, and SC's screen CLASSIC with the answers of the complete MD program. The other screen: test_halo.py.
 
     python test_names.py [part ...] [--save FOLDER]        --save: writes the pictures as PNG files (needs the package pillow)
 """
@@ -162,6 +162,8 @@ SONGS = [("", ""), ("Harbour Lights", "Second Floor"), ("Harbour Lights", "Late 
 
 
 class Screen(Browser):
+    HALO = False
+
     def __init__(self, songs=SONGS, bpm=(), key=(), **k):
         self.songs, self.parts, self.bpm, self.key = songs, [], dict(bpm), dict(key)      # {track: value}; key: number as in tags.c
         super().__init__([t for _, t in songs], **k)
@@ -334,7 +336,7 @@ def layout():
     b.run(4500)
     ok &= check("  and back", whole=125, part=30, key="Gm", jump="<16>")
     b.press(EXECUTE)
-    b.uc.mem_write(b.at["cfg_block"] + 12, struct.pack("<I", 0xFFFFFF1F | 1 << 5))
+    b.uc.mem_write(b.at["cfg_block"] + 12, struct.pack("<I", (0xFFFFFF1F | 1 << 5) & ~test_browse.CLASSIC))
     b.press(PREVIOUS)
     b.run(700)
     ok &= check("back from another screen, now with 4 beats and the key as 6A", whole=125, part=30, key="6A", jump="<4>")

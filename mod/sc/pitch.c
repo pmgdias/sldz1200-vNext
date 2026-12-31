@@ -66,6 +66,7 @@ enum { SPEED = 0xBF, LOCK = 0xAC, POSITION = 0xB5, JUMP = 0xC4, TABLE = 0x29A7, 
 #define KICKS 64
 #define AGAIN 1000                                      /* ms until the next attempt after a late jump, twice as long every time, */
 #define LONGEST 16000                                   /* up to this */
+#define TURN 14                                         /* ms between two turns. Short ones waste time on starting: with passes of 9 ms, as with the main screen HALO, the kick was never learned */
 #define MOST 11                                         /* ms in one pass of the main loop. The original lets the player keep its turn for 50 ms after a key */
 
 struct jump { int s, from, to, fade; };                 /* at time s, from the place "from" to the place "to" */
@@ -82,6 +83,7 @@ static struct {
     u8 state;                                           /* of the plans, see plan() */
     volatile u32 ms;                                    /* counted by the timer */
     u32 ended, resume, since;                           /* end of the last pass; when to try again; when the jumps were taken over */
+    int due;                                            /* time that is still due from the last passes, in thirds of a millisecond */
     int hold;                                           /* how long to wait after the next late jump */
     int mark, mark_platter;                             /* front and platter when the listening began */
     u32 asked, worked;                                  /* for the measurement page: ms at the last question, ms spent here */
@@ -1469,14 +1471,14 @@ FAST static int look(void)
     return 0;
 }
 
-/* everything that is left to do, but not longer than a third of the time that has passed since the last time */
+/* Everything that is left to do, but not longer than a third of the time that has passed since the last time. What is lost by rounding is made up for in the next turn */
 FAST static void work(void)
 {
-    u32 begun = v.ms, most = (begun - v.ended) / 3;
-    int i, front, jumping, steps = 0;
+    u32 begun = v.ms, most;
+    int i, front, jumping, steps = 0, due = v.due + (int)(begun - v.ended);
     if ((boost_main_until || boost_play_until) && begun - v.ended < 100)               /* A key: first the player, which may have to jump to a cue point. The plans reach further than that */
         return;
-    most = most < 1 ? 1 : most > MOST ? MOST : most;
+    most = due < 6 ? 1 : due > 3 * MOST ? MOST : due / 3;
     v.alone = 1;
     do {
         jumping = look();
@@ -1497,6 +1499,8 @@ FAST static void work(void)
     v.alone = 0;
     v.worked += v.ms - begun;
     v.ended = v.ms;
+    due -= 3 * (int)(v.ms - begun);
+    v.due = due > 12 ? 12 : due < -6 ? -6 : due;
 }
 
 /* in every pass of the main loop */
@@ -1525,7 +1529,8 @@ void pitch_step(void)
                 return;
             begin();
         }
-        work();
+        if (v.ms - v.ended >= TURN)
+            work();
     } else if (v.on)
         leave();
 }

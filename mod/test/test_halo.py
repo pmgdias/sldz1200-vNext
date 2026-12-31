@@ -1,0 +1,654 @@
+"""The main screen HALO: SC's complete screens with the original main screen running underneath. Every picture is compared, dot by dot, with the one that picture() below calculates
+from the description in docs/modifying.md.
+
+    python test_halo.py [part ...] [--save FOLDER]        --save: writes the pictures as PNG files (needs the package pillow)
+"""
+import math
+import os
+import struct
+import sys
+
+from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE
+from unicorn.arm_const import UC_ARM_REG_PC
+
+import test_browse
+import test_names
+from scscreen import save
+from test_browse import EXECUTE, MAIN, PREVIOUS
+from test_card import expect
+from test_measure import symbols
+from test_names import LONG, OLD, set_point
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import make_halo  # noqa: E402
+
+LAYER, MINOR, CARD, LENGTH = 0x18B6810, 12, 0x1000000, 75 * 375
+LETTERS = make_halo.letters()
+TRIM_PLUS, TRIM_MINUS = 0x100D, 0x100E
+
+
+class Screen(test_names.Screen):
+    HALO = True
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.set(0x400D, 1)                                    # the player is ready
+        self.run(300)
+
+    @property
+    def layer(self):
+        """the visible picture before it is turned"""
+        return bytes(self.uc.mem_read(LAYER, 0x4000))
+
+    def player(self, track, measured=0):
+        """what the playback task would do; measured: as if the unit had found this tempo before"""
+        self.uc.mem_write(self.at["play_track_id"], struct.pack("<I", CARD | track))
+        if measured:
+            self.uc.mem_write(symbols()["results"], struct.pack("<3I", CARD | track, self.get(3), round(1323000 * 256 / measured)))
+        self.set(5, track)
+
+    def shot(self, name):
+        if test_browse.FOLDER:
+            save(self.layer, os.path.join(test_browse.FOLDER, "halo " + name.replace(":", "") + ".png"))
+
+
+# ---- the picture as it should be
+
+def width(font, t):
+    w = 0
+    for c in t:
+        w += make_halo.SPACE[font] if c == " " else len(LETTERS[font][c][0]) + make_halo.GAP[font]
+    return max(0, w - make_halo.GAP[font])
+
+
+def room(y, end=None):
+    """columns of the text area that all rows of a line have"""
+    return min(sum(math.hypot(x - 63.5, r - 63.5) < 47.5 for x in range(128)) for r in (y, y + 6 if end is None else end))
+
+
+def cut(t, font, rooms):
+    """breaks a name into lines of these widths, behind spaces and _; returns the lines and what is left"""
+    lines = []
+    for r in rooms:
+        t = t.lstrip(" ")
+        n = 0
+        while n < len(t) and (t[n] == " " or wide(font, t[:n + 1]) <= r):
+            n += 1
+        if n < len(t):
+            n = max([i for i in range(1, n + 1) if t[i - 1] in " _"], default=n)
+        lines.append(t[:n].rstrip(" "))
+        t = t[n:]
+    return lines, t.lstrip(" ")
+
+
+def wide(font, t):
+    return 5 * len(t) - 1 if font == "narrow" else width(font, t)
+
+
+def parts(t, font, rooms):
+    """all parts of a name, each a list of lines. The last one begins as early as possible"""
+    result, begin = [], t
+    while True:
+        lines, rest = cut(begin, font, rooms)
+        if not rest:
+            break
+        result.append(lines)
+        last, begin = begin, rest
+    if result:
+        starts = [last[i:] for i in range(1, len(last)) if last[i - 1] in " _" and len(last) - i > len(begin)]
+        lines = next((cut(s, font, rooms)[0] for s in starts if not cut(s, font, rooms)[1]), lines)
+    return result + [lines]
+
+
+ANGLE = [[math.atan2(x - 63.5, 63.5 - y) / math.pi % 2 * 128 + 1e-9 for x in range(128)] for y in range(128)]      # in 1/256 of a turn, clockwise from the top
+RADIUS = [[math.hypot(x - 63.5, y - 63.5) for x in range(128)] for y in range(128)]
+
+
+def picture(b, number=(2, 6), artist="", title="", time=0, remain=False, card=True, light=False, bpm="", key="", tempo="0.00", rec=False, jump="", lit=False, auto=False, bank="1", used=False,
+            place=0, loop=None, pads=(None,) * 4, pressed=0, mark=0, page=0, blank=False):
+    """page: which part of long names is shown"""
+    p = [[0] * 128 for _ in range(128)]
+
+    def box(x, y, w, h, v=1):
+        for j in range(y, y + h):
+            for i in range(x, x + w):
+                p[j][i] = v
+
+    def put(font, x, y, t, v=1, cell=0):
+        for c in t:
+            if c != " ":
+                rows = LETTERS[font][c]
+                for j, r in enumerate(rows):
+                    for i, d in enumerate(r):
+                        if d == "#":
+                            p[y + j][x + i + ((cell - len(r)) // 2 if cell and c.isdigit() else 0)] = v
+            x += cell + make_halo.GAP[font] if cell and c.isdigit() else width(font, c) + make_halo.GAP[font] if c != " " else make_halo.SPACE[font]
+
+    def middle(font, y, t):
+        put(font, 64 - (width(font, t) + 1) // 2, y, t)
+
+    def name(t, *rows):
+        kinds = [parts(t, font, [room(y) for y in rows]) for font in ("s", "narrow")]
+        font = "narrow" if len(kinds[1]) < len(kinds[0]) else "s"
+        which = kinds[font == "narrow"]
+        order = [0, *range(len(which))] if len(which) > 1 else [0]      # the first part twice as long
+        for y, line in zip(rows, which[order[page % len(order)]]):
+            if font == "s":
+                middle("s", y, line)
+                continue
+            for i, c in enumerate(line):                       # the letters of the song browser
+                g = b.call(symbols()["small_glyph"], ord(c))
+                for k in range(28):
+                    if g >> (27 - k) & 1:
+                        p[y + k // 4][64 - 5 * len(line) // 2 + 5 * i + k % 4] = 1
+
+    # a short title in large letters, or in one line; a long one in two lines, then number and artist move up
+    y = 39 if artist else 35
+    large = all(c == " " or c in LETTERS["m"] for c in title) and width("m", title) <= room(y, y)
+    two = not large and min(wide("s", title), wide("narrow", title)) > room(42)
+    if artist:
+        name(artist, 28 if two else 30 if large else 32)
+    if large:
+        middle("m", y, title)
+    elif title:
+        name(title, *((36, 44) if two else (42,) if artist else (37,)))
+    # song number: 02/07, 7/123. If there is no room, the number of all songs gets smaller, then both
+    n, total = number
+    if 0 < n <= total:
+        first, second = f"{n:0{2 if n > 9 or total < 100 else 1}d}", f"/{total:02d}"
+        y = 20 if two else 21
+        if width("s", first + second) <= room(y, y):
+            middle("s", y, first + second)
+        else:
+            y = 20 if two else 22
+            if width("s", first) + 1 + width("t", second) <= room(y, y):
+                x = 64 - (width("s", first) + width("t", second) + 2) // 2
+                put("s", x, y, first)
+                put("t", x + width("s", first) + 1, y + 2, second)
+            else:
+                middle("t", y + 1, first + second)
+    # time
+    seconds, v = time // 75, 0 if light else 1
+    if light:
+        for j in range(51, 77):
+            for i in range(128):
+                p[j][i] = int(RADIUS[j][i] < 47.5)
+    if blank:
+        pass
+    elif seconds < 600:
+        put("l", 21, 52, f"{seconds // 60}:{seconds % 60:02d}", v, 19)
+    else:
+        x = 21
+        for c in f"{seconds // 60:02d}:{seconds % 60:02d}":
+            rows = LETTERS["m"][c]
+            w = 2 * len(rows[0])
+            for j in range(20):
+                for i in range(w):
+                    if rows[j // 2][i // 2] == "#":
+                        p[56 + j][x + i + (0 if c == ":" else (14 - w) // 2)] = v
+            x += 2 + (w if c == ":" else 14)
+    box(92, 52, 12, 9, v)
+    put("s", 93, 53, "SD" if card else "CD", 1 - v)
+    if remain:
+        put("t", 92, 62, "REM", v)
+    if not blank:
+        put("s", 92, 69, f"{time % 75:02d}", v, 5)
+    # BPM from column 23 on, tempo up to column 104, the key in the middle between them; if there is no room, the tempo in small letters
+    cells = lambda t: sum(6 if c.isdigit() else width("s", c) + 1 for c in t) - 1
+    left = 23 + cells(bpm) if bpm else 23
+    put("s", 23, 79, bpm, 1, 5)
+    t = tempo + "%"
+    small = key and 105 - cells(t) - left < width("s", key) + 4
+    right = 105 - (width("t", t) if small else cells(t))
+    put("t" if small else "s", right, 80 if small else 79, t, 1, 0 if small else 5)
+    if key:
+        k = width("s", key) + 2
+        x = left + (right - left - k) // 2
+        box(x, 78, k, 9)
+        put("s", x + 1, 79, key, 0)
+    # REC, jump, AUTO
+    boxes = [(t, on) for t, on in (("REC", rec), (jump, lit), ("AUTO", auto)) if t]
+    total = sum(width("t", t) + 6 for t, _ in boxes) - 2
+    x = 64 - (total + 1) // 2
+    for t, on in boxes:
+        w = width("t", t) + 4
+        box(x, 88, w, 9)
+        if not on:
+            box(x + 1, 89, w - 2, 7, 0)
+        put("t", x + 2, 90, t, 1 - on)
+        x += w + 2
+    # cue bank
+    x = 64 - (width("s", "BANK") + 4 + width("s", bank) + 1) // 2
+    put("s", x, 99, "BANK")
+    x += width("s", "BANK") + 4
+    if used:
+        box(x - 1, 98, width("s", bank) + 2, 9)
+    put("s", x, 99, bank, 1 - used)
+    # the ring
+    for y in range(128):
+        for x in range(128):
+            a, r = int(ANGLE[y][x]) % 256, RADIUS[y][x]
+            if 51 <= r < 57 and place is not None:
+                away = (a - place + 128) % 256 - 128
+                p[y][x] = 1 if abs(away) <= 1 else 0 if abs(away) <= 3 else int(r < 52.5 or a >= place)
+    for i, a in enumerate(pads):
+        if a is None:
+            continue
+        s, c, large = math.sin(a * math.pi / 128), math.cos(a * math.pi / 128), pressed == i + 1
+        x, y = (64 + round(53 * abs(s) - .5) if a < 128 else 63 - round(53 * abs(s) - .5)), (64 + round(53 * abs(c) - .5) if 64 <= a < 192 else 63 - round(53 * abs(c) - .5))
+        for j in range(max(0, y - 7), min(128, y + 8)):
+            for k in range(max(0, x - 7), min(128, x + 8)):
+                if RADIUS[j][k] >= 47.5 and math.hypot(k - x, j - y) <= 5.8 + large:
+                    p[j][k] = int(math.hypot(k - x, j - y) <= 4.3 + large)
+        for j, r in enumerate(((".#.", "##.", ".#.", ".#.", "###"), ("##.", "..#", ".#.", "#..", "###"), ("##.", "..#", ".#.", "..#", "##."), ("#.#", "#.#", "###", "..#", "..#"))[i]):
+            for k, d in enumerate(r):
+                if d == "#":
+                    p[y - 2 + j][x - 1 + k] = 0
+    for y in range(128):
+        for x in range(128):
+            a, r = int(ANGLE[y][x]) % 256, RADIUS[y][x]
+            if loop and 47.5 <= r < 50 and min(loop[0], 253) <= a <= max(loop[1], min(loop[0], 253) + 2):
+                p[y][x] = 1
+            if 58.5 <= r < 61.5:
+                p[y][x] = int(abs((a - mark + 128) % 256 - 128) <= 11)
+    return bytes(v for r in p for v in r)
+
+
+def turn(frame, length=LENGTH):
+    return min(255, frame * 256 // length)
+
+
+def check(b, what, pages=1, **k):
+    """the picture is right, with any part of a long name"""
+    got = b.layer
+    want = [picture(b, **{**k, "page": n}) for n in range(pages)]
+    ok = got in want
+    if not ok:
+        wrong = [(i % 128, i // 128) for i in range(0x4000) if got[i] != want[0][i]]
+        print(f"         {len(wrong)} dots wrong, columns {min(x for x, _ in wrong)}-{max(x for x, _ in wrong)}, rows {min(y for _, y in wrong)}-{max(y for _, y in wrong)}")
+        b.shot("BAD " + what.strip())
+        if test_browse.FOLDER:
+            save(want[0], os.path.join(test_browse.FOLDER, "halo BAD " + what.strip() + " wanted.png"))
+    lit = max(RADIUS[i // 128][i % 128] for i in range(0x4000) if got[i])
+    return expect(what, (ok, lit < 61.5), (True, True))
+
+
+# ---- the parts
+
+NAMES = [("", ""), ("Harbour Lights", "Second Floor"), ("Ana", "Tide"), (LONG, "Late Train Home (Extended Mix)"), ("", "Yuma"), ("Gypsy, Jr. & Co", "(What) a {Day}; Yes, @ 100%"),
+         ("Trio", "Why? Because, \"Now\""), ("Dana Marsh & The Night Bus, Ivo Lund", "Warehouse Letter (Extended Mix)"), ("Ana", "Four in the Morning"), ("The_Very_Long_File_Name_Without_Any_Spaces_In_It_At_All_0123456", "X" * 64)]
+
+
+def frames(frame):
+    return dict(time=frame, place=turn(frame), mark=frame % 135 * 256 // 135)
+
+
+def names():
+    """all kinds of names; long ones in parts"""
+    ok = True
+    for i, (artist, title) in enumerate(NAMES):
+        b = Screen(NAMES, track=i)
+        b.run(500)
+        b.shot(f"song{i}")
+        k = dict(number=(i + 1, len(NAMES)), artist=artist.upper(), title=title.upper(), **frames(75 * 73))
+        ok &= check(b, f"{artist[:20]} / {title[:20]}", **k)
+        seen, first = [], b.layer
+        for _ in range(12):
+            b.run(1000)
+            if b.layer not in seen:
+                seen.append(b.layer)
+        want = {picture(b, page=n, **k) for n in range(24)}
+        ok &= expect("  parts of long names, two seconds each", (set(seen) <= want, len(seen) >= min(len(want), 5)), (True, True))
+    longest = Screen([("", "")] + [("W" * 64, "W" * 64), ("_" * 64, " " * 20 + "a")] * 2, track=1)
+    longest.run(3000)
+    longest.player(2)
+    longest.run(3000)
+    return ok & expect("the longest names do no harm", longest.screen, MAIN)
+
+
+def times():
+    """passed and remaining time, ten minutes and more, the last 30 seconds, song number"""
+    ok, base = True, dict(number=(3, 10), artist="ANA", title="TIDE")
+    b = Screen(NAMES, track=2)
+    for frame in (0, 1, 74, 75 * 9 + 5, 75 * 60, 75 * 111 + 11, 75 * 240 + 40, LENGTH - 75 * 31, LENGTH - 1):
+        b.set(7, 0)
+        b.set(6, frame)
+        b.run(300)
+        ok &= check(b, f"position {frame}", **{**base, **frames(frame)}, light=LENGTH - frame <= 2250 and (LENGTH - frame) % 75 >= 38)
+        b.set(7, 1)
+        b.run(300)
+        ok &= check(b, "  remaining", **{**base, **frames(frame), "time": LENGTH - frame}, remain=True, light=LENGTH - frame <= 2250 and (LENGTH - frame) % 75 >= 38)
+    b.shot("end")
+    b.set(7, 0)
+    for length, frame in ((75 * 1500, 75 * 599), (75 * 1500, 75 * 600), (75 * 1500, 75 * 754 + 33), (75 * 5990, 75 * 5983 + 1)):
+        b.set(0x58, length)
+        b.set(6, frame)
+        b.run(300)
+        ok &= check(b, f"{frame // 75} s of {length // 75}", **{**base, **frames(frame), "place": turn(frame, length)}, light=length - frame <= 2250 and (length - frame) % 75 >= 38)
+    b.shot("long")
+    b.set(0x58, LENGTH)
+    b.set(6, LENGTH - 75 * 20 - 60)
+    b.set(0, 0)
+    b.run(300)
+    ok &= check(b, "in pause nothing flashes", **{**base, **frames(LENGTH - 75 * 20 - 60)})
+    b.set(0x400D, 0)                                           # the next song is not in memory yet
+    k, seen = {**base, **frames(LENGTH - 75 * 20 - 60)}, []
+    for _ in range(40):
+        b.run(48)
+        seen.append(b.layer)
+    want = [picture(b, **k), picture(b, **k, blank=True)]
+    ok &= expect("not ready: the digits blink", (set(seen) == set(want), .3 < seen.count(want[1]) / 40 < .7), (True, True))
+    b.set(0x400D, 1)
+    b.run(300)
+    ok &= check(b, "  ready", **k)
+    b.set(0x58, 0)
+    b.run(300)
+    ok &= check(b, "length not known: no ring", **{**base, **frames(LENGTH - 75 * 20 - 60), "place": None})
+    for title in ("Tide", "Warehouse Letter (Extended Mix)"):
+        for track, count in ((0, 5), (98, 99), (6, 123), (122, 123), (226, 529), (999, 1500), (4, 1500), (4994, 4995)):
+            b = Screen([("Ana", title)] * count, track=track)
+            b.run(500)
+            b.shot(f"number {track + 1} {title[:4]}")
+            ok &= check(b, f"song {track + 1} of {count}", number=(track + 1, count), artist="ANA", title=title.upper(), **frames(75 * 73))
+    return ok
+
+
+def values():
+    """BPM, key, tempo, the three boxes, cue bank"""
+    b = Screen(NAMES, track=2, bpm={2: 125, 3: 95}, key={2: 7 + MINOR, 3: 1 + MINOR})
+    base = dict(number=(3, 10), artist="ANA", title="TIDE", **frames(75 * 73))
+
+    def look(what, **k):
+        b.run(400)
+        b.shot("values " + what.strip())
+        return check(b, what, **{**base, **k})
+    b.set(0x0B, 1)
+    ok = look("no tempo known: no jump", key="Gm", tempo="0.0")
+    b.set(0x0A, 88)
+    ok &= look("measured by the original: a whole number", bpm="88", key="Gm", tempo="0.0")
+    b.set(0x0A, 125)
+    b.player(2)
+    ok &= look("value of the tag", bpm="125.00", key="Gm", tempo="0.0", jump="<16>")
+    b.player(3)
+    b.run(300)
+    b.player(2, 125.30)
+    b.run(300)
+    ok &= look("measured", bpm="125.30", key="Gm", tempo="0.0", jump="<16>")
+    for percent, bpm, key, tempo in ((10600, "132.82", "Abm", "+6.0"), (9400, "117.78", "F#m", "-6.0"), (11600, "145.35", "Bbm", "+16.0"), (8800, "110.26", "Fm", "-12.0"), (10005, "125.36", "Gm", "+0.0")):
+        b.set(8, percent)
+        b.set(0x0A, round(125 * percent / 10000))
+        ok &= look(f"tempo {tempo}", bpm=bpm, key=key, tempo=tempo, jump="<16>")
+    b.set(0x0B, 0)
+    b.set(8, 10625)
+    ok &= look("range 8 %: two digits", bpm="133.13", key="Abm", tempo="+6.25", jump="<16>")
+    b.set(0x0C, 1)
+    ok &= look("pitch lock: the key stays", bpm="133.13", key="Gm", tempo="+6.25", jump="<16>")
+    b.set(9, 1)
+    ok &= look("RESET", bpm="125.30", key="Gm", tempo="0.00", jump="<16>")
+    b.set(9, 0)
+    b.set(0x0B, 3)
+    b.set(8, 5000)
+    b.set(0x0A, 63)
+    ok &= look("-50 %", bpm="62.65", key="Gm", tempo="-50.0", jump="<16>")
+    b.set(0x0C, 0)
+    b.set(8, 10000)
+    b.set(0x0A, 125)
+    rest = dict(bpm="125.30", key="Gm", tempo="0.0")
+    b.set(0x1D, 1)
+    b.set(0x15, 4)
+    ok &= look("AUTO CUE on, recording", **rest, jump="<16>", auto=True, rec=True)
+    b.set(0x1D, 0)
+    b.set(0x15, 0)
+    b.set(0x23, 1)
+    ok &= look("a loop runs: no jump", **rest)
+    b.set(0x23, 0)
+    b.press(TRIM_PLUS)
+    ok &= look("TRIM +: the box is filled", **rest, jump="+16", lit=True)
+    b.press(TRIM_MINUS)
+    ok &= look("TRIM -", **rest, jump="-16", lit=True)
+    b.run(4500)
+    for bank in (0, 3, 9):
+        b.set(0x37, bank)
+        ok &= look(f"bank {bank + 1}, empty", **rest, jump="<16>", bank=str(bank + 1))
+        set_point(b, 0x38 + 3 * bank, 4, 75 * 10)
+        ok &= look("  in use", **rest, jump="<16>", bank=str(bank + 1), used=True)
+    b.set(0x5F, 1)
+    ok &= look("auto cue point", **rest, jump="<16>", bank="AT")
+    set_point(b, 0x69, 2, 75)
+    ok &= look("  found", **rest, jump="<16>", bank="AT", used=True)
+    b.set(0x5F, 0)
+    b.press(EXECUTE)
+    b.uc.mem_write(b.at["cfg_block"] + 12, struct.pack("<I", 0xFFFFFF1F | 1 << 5))
+    b.press(PREVIOUS)
+    b.run(600)
+    return ok & look("back from the browser, now with 4 beats and the key as 6A", bpm="125.30", key="6A", tempo="0.0", jump="<4>", bank="10", used=True)
+
+
+def ring():
+    """place in the song, cue pads, loop, platter mark"""
+    b = Screen(NAMES, track=2)
+    base = dict(number=(3, 10), artist="ANA", title="TIDE")
+    at = 75 * 73
+    ok = check(b, "nothing set", **base, **frames(at))
+    points = [75 * 2, 75 * 60, 75 * 180, LENGTH - 1]
+    for i, frame in enumerate(points):
+        set_point(b, 0x2B + 3 * i, 2, frame)
+    b.run(400)
+    b.shot("pads")
+    pads = [turn(f) for f in points]
+    ok &= check(b, "four cue pads", **base, **frames(at), pads=pads)
+    for i in range(4):
+        b.set(6, points[i])
+        b.press(0x1007 + i, hold=60, wait=300)
+        ok &= check(b, f"pad {i + 1} pressed", **base, **frames(points[i]), pads=pads, pressed=i + 1)
+    b.shot("pressed")
+    b.run(2000)
+    ok &= check(b, "  and small again", **base, **{**frames(points[3])}, pads=pads, light=True) if (LENGTH - points[3]) % 75 >= 38 else check(b, "  and small again", **base, **frames(points[3]), pads=pads)
+    b.set(6, at)
+    for start, end in ((75 * 170, 75 * 200), (75 * 170, 75 * 170 + 20), (0, LENGTH - 1), (LENGTH - 30, LENGTH - 1)):
+        set_point(b, 0x24, 2, start)
+        set_point(b, 0x27, 2, end)
+        b.run(400)
+        ok &= check(b, f"loop {start} to {end}", **base, **frames(at), pads=pads, loop=(turn(start), turn(end)))
+        b.shot(f"loop {start}")
+    set_point(b, 0x2B, 5, 75 * 2)                              # pad 1 belongs to another song now
+    b.set(0x30, 0xFFFFFFFF)                                    # pad 2 is erased
+    set_point(b, 0x27, 2, 0xFFFFFFFF)
+    b.run(400)
+    ok &= check(b, "another song, erased, loop without an end", **base, **frames(at), pads=[None, None, *pads[2:]])
+    for frame in range(0, LENGTH, 1999):
+        b.set(6, frame)
+        b.run(250)
+        light = LENGTH - frame <= 2250 and (LENGTH - frame) % 75 >= 38
+        if b.layer != picture(b, **base, **frames(frame), pads=[None, None, *pads[2:]], light=light):
+            ok &= check(b, f"position {frame}", **base, **frames(frame), pads=[None, None, *pads[2:]], light=light)
+    return ok & expect("the ring at 15 more places", True, True)
+
+
+def same(b, old, what):
+    """the picture of the original, except for CUE BANK, which is two rows higher"""
+    keep = [i for i in range(0x4000) if not 105 <= i // 128 < 118 and not 77 <= i // 128 < 81]      # and for the triangle, which follows in steps of 3.4 s
+    a, c = b.layer, bytes(old.uc.mem_read(LAYER, 0x4000))
+    ok = expect(what, (all(a[i] == c[i] for i in keep), any(a)), (True, True))
+    if not ok:
+        print("         different:", [(i % 128, i // 128, a[i], c[i]) for i in keep if a[i] != c[i]][:10])
+        b.shot("BAD " + what)
+    return ok
+
+
+def messages():
+    """whatever the original says instead of the time is shown as it is, and HALO comes back"""
+    ok, base = True, dict(number=(3, 10), artist="ANA", title="TIDE", **frames(75 * 73))
+    units = [Screen(NAMES, track=2), test_names.Screen(NAMES, track=2, sc=OLD)]
+
+    def both(f, ms=600):
+        for u in units:
+            f(u)
+            u.run(ms)
+    b, old = units
+    both(lambda u: u.set(0x400D, 1))
+    ok &= check(b, "at first", **base)
+    both(lambda u: (u.set(1, 2), u.set(0x5E, 1)))
+    ok &= same(b, old, "TRACK ERROR") & expect("  number of the message", b.uc.mem_read(b.at["ui_main_message"], 1)[0], 6)
+    b.shot("track error")
+    both(lambda u: (u.set(0x5E, 0), u.set(1, 1)))
+    ok &= check(b, "  over", **base)
+    both(lambda u: u.set(1, 0))
+    ok &= same(b, old, "stopped: number and time of all songs")
+    b.shot("stopped")
+    both(lambda u: u.set(1, 1))
+    ok &= check(b, "  over", **base)
+    pictures = len(b.pictures)
+    for u in units:
+        u.call(0x927A70)                                       # pad memory is moved: PLEASE WAIT, then the main screen is drawn again
+    ok &= same(b, old, "PLEASE WAIT") & expect("  shown at once", len(b.pictures) > pictures, True)
+    b.shot("please wait")
+    for u in units:
+        u.call(0x9277F0)
+        u.run(800)
+    ok &= check(b, "  over", **base)
+    for u in units:                                            # the mark for FREE WHEEL has just been drawn, which leads the original's drawing back to the visible picture
+        u.call(u.at["lcd_set_draw_layer"], 0)
+        u.call(0x927A70)
+    a, c = b.layer, bytes(old.uc.mem_read(LAYER, 0x4000))
+    ok &= expect("PLEASE WAIT right after the mark for FREE WHEEL: the message is there", (a[128 * 44:128 * 69] == c[128 * 44:128 * 69], a[128 * 80:] == picture(b, **base)[128 * 80:]), (True, True))
+    for u in units:
+        u.call(0x9277F0)
+        u.run(800)
+    ok &= check(b, "  over", **base)
+    both(lambda u: (u.set(0x400B, 0), u.set(2, 0xFFFFFFFF), u.set(0x4010, 0)))
+    ok &= same(b, old, "card removed")
+    b.shot("no card")
+    both(lambda u: (u.set(0x4010, 1), u.set(2, 1), u.set(3, 0x1234), u.set(0x400B, 1)), 900)
+    both(lambda u: (u.set(0x3001, MAIN), u.set(0x57, 10), u.set(4, 0), u.set(5, 2), u.set(6, 75 * 73)), 300)
+    both(lambda u: u.set(1, 1))
+    ok &= check(b, "card back", **base)
+    return ok
+
+
+def menu():
+    """MAIN SCREEN in the menu: CLASSIC is the screen of 1.1.012, and back"""
+    from test_browse import ANGLE, MINUS, PLUS
+    ok, base = True, dict(number=(3, 10), artist="ANA", title="TIDE", **frames(75 * 73))
+    b, classic = Screen(NAMES, track=2), test_names.Screen(NAMES, track=2)
+    classic.set(0x400D, 1)
+    classic.run(600)
+    for key, halo in ((MINUS, False), (PLUS, True), (MINUS, False)):
+        b.press(ANGLE, hold=2200)
+        b.press(*[PREVIOUS] * 7, key, hold=40, wait=60)
+        b.shot("menu")
+        b.set(0x3001, MAIN)
+        b.run(900)
+        ok &= check(b, "HALO", **base) if halo else expect("CLASSIC: the same picture as before", b.layer == bytes(classic.uc.mem_read(LAYER, 0x4000)), True)
+        ok &= expect("  drawing goes to", struct.unpack("<I", b.uc.mem_read(b.at["lcd_draw_buffer"], 4))[0] == LAYER, not halo)
+    b.shot("classic")
+    return ok
+
+
+def discs():
+    """audio CD: HALO, with TRACK and its number as the title. MP3 disc: the picture of the original"""
+    ok = True
+
+    def ready(u, track):
+        u.run(3000)
+        u.set(0x3001, MAIN)                                    # NOW LOADING would stay, because no disc answers here
+        u.run(300)
+        for p, v in ((5, track), (6, 75 * 73), (0x58, LENGTH), (0, 1), (1, 0), (1, 1)):         # 1, 0 first: only a change is reported
+            u.set(p, v)
+        u.run(700)
+    for medium in (0, 2):
+        units = [Screen(NAMES, track=1, medium=medium), test_names.Screen(NAMES, track=1, medium=medium, sc=OLD)]
+        for u in units:
+            u.set(0x12, 0)
+            u.set(0x400F, 1)
+            u.set(0x400D, 1)
+            u.set(0x0A, 128)
+            ready(u, 1)
+        b, old = units
+        b.shot(f"disc {medium}")
+        cd = dict(number=(2, 10), title="TRACK 02", card=False, bpm="128", **frames(75 * 73))
+        ok &= check(b, "audio CD", **cd) if medium == 0 else same(b, old, "MP3 disc")
+        if medium == 0:
+            b.set(5, 6)
+            b.run(500)
+            ok &= check(b, "  next track", **{**cd, "number": (7, 10), "title": "TRACK 07"})
+        for u in units:                                        # PLAY SELECT
+            u.set(2, 1)
+            u.set(0x12, 1)
+            ready(u, 2)
+        ok &= check(b, "  to the card", number=(3, 10), artist="ANA", title="TIDE", bpm="128", **frames(75 * 73))
+        for u in units:
+            u.set(0x12, 0)
+            u.set(2, medium)
+            ready(u, 2)
+        ok &= check(b, "  and back", **{**cd, "number": (3, 10), "title": "TRACK 03"}) if medium == 0 else same(b, old, "  and back")
+    return ok
+
+
+def surroundings():
+    """memory, stack, time; the original underneath draws nothing that can be seen"""
+    b = Screen(NAMES, track=3)
+    draw, values_ = b.at["lcd_draw_buffer"], b.at["prop_values"] + 4 * 6
+    allowed = [(0x4000, 0x3C00), (b.at["lcd_bmp_file"], 2110), (LAYER, 0x4000), (0x17C0000 - 0x2000, 0x2000), (0x18D4B40, 0x28000), (draw, 4), (values_, 4)]
+    wrong, seen, count = set(), set(), [0]
+
+    def written(uc, access, address, size, value, _):
+        pc = uc.reg_read(UC_ARM_REG_PC)
+        new = 0x2811E0 <= pc < 0x290000 or 0x4000 <= pc < 0x7C00
+        if new and (address % size or not any(start <= address and address + size <= start + n for start, n in allowed)):
+            wrong.add((hex(pc), hex(address)))
+        if not new and LAYER <= address < LAYER + 0x4000:
+            seen.add(hex(pc))
+    b.uc.hook_add(UC_HOOK_MEM_WRITE, written)
+    b.lowest = 0x17C0000
+    for angle in range(4):
+        b.set(0x0E, angle)
+        for t in (3, 5, 2, 7):
+            b.set(5, t)
+            b.set(8, 10000 + 100 * t)
+            b.press(0x1007 + t % 4)
+            for i in range(40):
+                b.set(6, 75 * 60 * angle + 8 * i)
+                b.run(100)
+        b.set(7, angle & 1)
+    ok = expect("writes outside its own memory, the picture and the stack", wrong, set())
+    ok &= expect("dots that the original draws into the visible picture", seen, set())
+    print(f"         {0x17C0000 - b.lowest} bytes of the stack used")
+    ok &= expect("less than 2 KB of the stack used (8 KB are there)", b.lowest > 0x17C0000 - 2048, True)
+    b.uc.hook_add(UC_HOOK_CODE, lambda *_: count.__setitem__(0, count[0] + 1), begin=0x281000, end=0x28FFFF)
+    most, n = 0, len(b.pictures)
+    for i in range(1000):
+        count[0] = 0
+        b.set(6, 75 * 100 + i)
+        if i % 100 == 50:
+            b.set(5, 3 + i // 100 % 2)
+        b.run(14)
+        most = max(most, count[0])
+    seconds = 1000 * 14 / 1000
+    print(f"         {most} instructions in flash in 14 ms at most, {(len(b.pictures) - n) / seconds:.1f} pictures a second")
+    ok &= expect("one pass is short, because keys and platter wait for it", most < 60000, True)
+    ok &= expect("not more than six pictures a second", 4 < (len(b.pictures) - n) / seconds < 6.5, True)
+    ok &= expect("the position is not changed for others", b.get(6), 75 * 100 + 999)
+    b.press(EXECUTE)
+    ok &= expect("in the browser drawing goes to the visible picture again", (b.screen, struct.unpack("<I", b.uc.mem_read(draw, 4))[0]), (test_browse.BROWSER, LAYER))
+    return ok
+
+
+def letters():
+    """every sign that can occur in a name is there, and the table in the program is the one that make_halo.py makes"""
+    missing = [chr(c) for c in range(33, 127) if not 97 <= c <= 122 and chr(c) not in LETTERS["s"]]
+    with open(os.path.join(os.path.dirname(make_halo.__file__), "sc", "halo_dots.h"), encoding="ascii") as f:
+        return expect("missing signs", missing, []) & expect("halo_dots.h is up to date", f.read() == make_halo.header(), True)
+
+
+PARTS = dict(names=names, times=times, values=values, ring=ring, messages=messages, menu=menu, discs=discs, surroundings=surroundings, letters=letters)
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if "--save" in args:
+        i = args.index("--save")
+        test_browse.FOLDER = args[i + 1]
+        del args[i:i + 2]
+    good = all([PARTS[p]() for p in args or PARTS])
+    print("  passed" if good else "  FAILED")
+    sys.exit(0 if good else 1)

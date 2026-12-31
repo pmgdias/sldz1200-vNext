@@ -48,7 +48,7 @@ Order and procedure: [Trying it on the turntable, in small steps](modifying.md#t
 | T32 | 1 | open | The new row of the main screen in 1.1.011, best with 1.1.012: [BPM with two digits](modifying.md#beats-per-minute) and the [key](modifying.md#key-of-the-song), from the usual distance and at all four display angles; a song of which the tempo is known exactly; tempo slider and all ranges; a song without a key in its tag; the two new lines of the settings page | everything can be read; with 1.1.012 the two digits are there at once and follow the tempo slider, and a wrong tag is corrected after a few seconds (with 1.1.011 they come after about 17 s); the key follows the tempo; keys and display do not become slower, also with PITCH LOCK off |
 | T33 | 1 | open | [Beat jump](modifying.md#beat-jump) of 1.1.011, together with a second deck or a metronome: TRIM + and - with 16, 8 and 4 beats, with PITCH LOCK on and off, soon after each other, near the beginning and the end of a song, in a loop, in pause | the beat goes on; no click and no gap; the second deck stays together with it after ten jumps |
 | T34 | 1 | open | New in 1.1.012. Song browser: BANK + and - in ALL SONGS, in a folder and in the list of folders, also held, while a song plays; then BANK - and + on the main screen. [AIFF files](modifying.md#wav-files) with 16 and 24 bits, best also 48 kHz: play, search, cue pads, +16 % with the measurement page open, in turns with MP3 files | the browser goes from letter to letter without a dropout, and the cue bank stays as it was; on the main screen the keys choose the cue bank as before. AIFF files sound clean, both channels in the right place; `SPEED` stays above 1.16 |
-| T35 | 1 | open | [Halo](#f52-halo-as-the-main-screen), the new main screen of F52, as soon as a version with it is installed: a song, a WAV file and an audio CD; read everything from the usual distance and at all four display angles; cue pads, a loop, a beat jump, remaining time, the last 30 seconds; a card with more than 999 songs; take the card out and put it back; then CLASSIC in the menu and back | the small letters (REC, AUTO, REM and the size of the jump, 5 dots high) can be read; the platter mark leaves no trail; nothing is cut by the round frame; keys and platter react as quickly as before; no dropouts |
+| T35 | 1 | open | [HALO](modifying.md#main-screen-halo), the new main screen of 1.1.013: a song, a WAV file and an audio CD; read everything from the usual distance and at all four display angles; cue pads, a loop, a beat jump, remaining time, the last 30 seconds; a card with more than 999 songs; take the card out and put it back; then MAIN SCREEN on CLASSIC in the menu, and back; the new pitch lock with a song that sounded good with 1.1.008 or later | the small letters (REC, AUTO, REM and the size of the jump, 5 dots high) can be read; the platter mark leaves no trail; nothing is cut by the round frame; keys and platter react as quickly as before; no dropouts |
 | T30 | 2 | open | Relay play between the two decks of the owner, with the firmware they have now. The first step for F41. Connect the CONTROL jacks with a 3.5 mm stereo cable while both are off. MODE to TURNTABLE and Auto Cue on, best an audio CD in each. Deck 2 waits at its cue point; on deck 1 a track plays to its end. Then the other way round | the waiting deck starts by itself, in both directions. Written down: the length of the gap, and what each deck shows below DZ1200 when it is switched on |
 
 ## Features
@@ -101,7 +101,7 @@ Order and procedure: [Trying it on the turntable, in small steps](modifying.md#t
 | F49 | 3 | open | FLAC files as songs: 16 or 24 bits, 44.1 or 48 kHz. **Open: whether MD's ARM processor (54 MHz) is fast enough.** It has to deliver more than 1.16 times real time for +16 %. For comparison: WAV files with 24 bits and with 48 kHz, which are only converted, reach 1.93 on the unit. So the first step is a decoder alone, measured in the simulation and then with the decoder test of the [measurement page](modifying.md#measurement-page). The rest only if that is fast enough: jumps within a song (the blocks differ in size), artist, title, BPM and key from FLAC's own kind of tag, damaged files. MD has room: about 1.5 MB of flash and 0.8 MB of RAM are free in 1.1.010. The card is no limit, because the files are smaller than WAV files. The same change of track numbers as with F48 | large |
 | F50 | 3 | open | Store the measured tempo of F45 with the song in `POINTS.DAT`, where 32 bytes for every song are still unused. Then the two digits are there at once the next time. The unit would write to the card once for every new song, not only after changes of cue points, so the owner has to decide. Not for now (owner, 29 December 2026), perhaps later. Less useful since F51. Every change there needs `test_storage.py` | small |
 | F51 | 1 | simulated | BPM with two digits from the first moment: the value of the tag times the tempo, corrected as soon as the measurement knows better. Asked for by the owner on 29 December 2026. To be tried: T32, see [details](#f44-to-f46-key-exact-bpm-and-beat-jump) | done in 1.1.012 |
-| F52 | 1 | open | Halo as the main screen: large time in the middle, artist and title above it, the song as a ring around everything, a mark that turns with the platter. Shows everything that the main screen of 1.1.012 shows. Chosen by the owner on 31 December 2026 for the next version, see [plan](#f52-halo-as-the-main-screen). To be tried: T35 | medium to large |
+| F52 | 1 | simulated | [HALO, another main screen](modifying.md#main-screen-halo): large time in the middle, artist and title above it, the song as a ring around everything, a mark that turns like a record. Shows everything that the main screen of 1.1.012 shows. Chosen by the owner on 31 December 2026, see [details](#f52-halo-as-the-main-screen). To be tried: T35 | done in 1.1.013 |
 
 Details: [Possible next steps](modifying.md#possible-next-steps) for F2 to F6 and F10, [feature proposals](../SL-DZ1200-feature-proposals.md) for F12 to F30. The IDs in brackets are those of the proposals and have nothing to do with the numbers of this page. What was dropped is listed [there](../SL-DZ1200-feature-proposals.md#5-dropped-or-already-there), too.
 
@@ -281,66 +281,27 @@ Chosen while writing the code, not confirmed by the owner:
 
 ### F52: Halo as the main screen
 
-Chosen by the owner on 31 December 2026 from several rounds of mockups, as the main screen of the next version. Nothing has been built yet. The mockup draws the exact dots: screen `halo` in the part `Deck` of the owner's canvas "SL-DZ1200 Orbit with plain rings". Its board "Halo in fifteen situations" shows the special cases.
+Chosen by the owner on 31 December 2026 from several rounds of mockups. Done in 1.1.013, only simulated so far. Layout: [Main screen HALO](modifying.md#main-screen-halo). How it works: [The main screen HALO](modifying.md#the-main-screen-halo).
 
-**Layout.** Rows are counted from 0 at the top of the 128 x 128 picture, everything is centred, radii are measured from the middle (63.5, 63.5).
+**Decided by the owner:**
 
-| Rows | Contents | Height of the letters |
-|---|---|---|
-| 21 to 28 | song number and number of songs, `02/07`. If that is wider than 42 dots, as with 1,000 songs or more, the number of songs is smaller; room for `9999/9999` | 7 dots, 5 for the smaller part |
-| 30 to 36 | artist. Without one, the title gets these rows, too | 7 |
-| 39 to 50 | title; if the large letters are too wide, the small ones | 10 or 7 |
-| 53 to 76 | minutes and seconds. From ten minutes on narrower digits, rows 57 to 76 | 24, 20 |
-| 53 to 76, on the right of it | CD or SD on a light plate (53 to 61), REM with remaining time (63 to 67), frames (70 to 76) | 7, 5, 7 |
-| 79 to 87 | BPM with two digits, key on a light plate, tempo | 7 |
-| 89 to 97 | REC, size of the beat jump, AUTO: framed, or filled while they are on | 5 |
-| 100 to 106 | BANK and its number | 7 |
+* HALO becomes the main screen, and everything that 1.1.012 shows stays.
+* No line around the platter mark. Room for 9999 songs, although the firmware reads 4,995 at most. It has to fit into the processor time and memory of the unit.
+* The present screen stays in the menu as CLASSIC, and HALO is there at first. MP3 discs keep the present screen. A full bar with the platter mark on; artist and title from the tag.
 
-| Radius | Contents |
-|---|---|
-| 47.5 to 50 | the loop, as a bar from its beginning to its end |
-| 51 to 57 | the song, clockwise from the top. What is left is a full bar, what has been played a line of 1.5 dots. A bar of 3 dots across it shows the place |
-| 49 to 57 | cue pads: light discs with dark numbers of 3 x 5 dots. One that is pressed grows by a dot for a moment |
-| 58.5 to 61.5 | the platter mark, 9 % of a turn, once around in 1.8 s of music. It moves at every half beat |
+**Different from the mockup, not confirmed by the owner:**
 
-**Decided by the owner:** Halo becomes the main screen; everything that 1.1.012 shows stays; no line around the platter mark; room for 9999 songs; it has to fit into the processor time and memory of the unit.
-
-**Recommended, the owner has not decided yet:**
-
-* The present screen stays in the menu, MAIN SCREEN: HALO or CLASSIC, with HALO at first. As with the new pitch lock, there is a way back without another update if something cannot be read.
-* MP3 discs keep the present screen, because the lengths of their songs are not known in advance and the ring would stay empty. Audio CDs get Halo.
-* Full bar with the platter mark on, artist and title from the tag as today. The mockup also offers 48 equal bars, no mark, and the file name.
-
-**How it can be built** (tried with the original main screen in the simulator **[run]**, not with new firmware):
-
-* The original keeps running for keys and states, but draws into a hidden buffer. All its drawing goes through the pointer `lcd_draw_buffer` (`018a2fc0`), so the pointer is changed before `ui_main_screen` and set back behind it. Then not a single dot reaches the visible picture while a song plays, at REMAIN, tempo, REC, AUTO CUE and a new song.
-* The position (property 6) stands still while the original has its turn. Otherwise it goes on drawing its time box in the hidden buffer: in 4 s of music 600,000 dots and 308 requests for a new picture, with this trick 74,000 and 14.
-* Halo draws only what changes: 2.3 ms for each picture, 2.7 at most. With 6 pictures a second and 19.5 ms for turning and sending each of them, that makes 13 % of the processor; the present screen takes 32 %. Not included: calculating the positions, waiting for the display, and what is left of the original's drawing.
-
-| Memory of SC | Free in 1.1.012 | Needed |
-|---|---|---|
-| flash up to the next sector | 12,720 bytes | letters 2,300, table for one eighth of the ring about 1,000, code 5,000 to 7,000 (estimated) |
-| internal RAM | 248 bytes | 236 for the two drawing loops |
-| end of the former heap | 33,796 bytes | 16,384 for the hidden buffer |
+* Long titles have two lines. In the mockup they took turns in one line, but of 529 songs of the owner hardly one would have fitted. The first part of a name stays twice as long as the others.
+* If it saves a part, a name is written in the narrow letters of the song browser.
+* The number of the cue bank has a light plate if a cue point is stored there, and `AT` stands for the auto cue point. The digits of the time blink while a song is not ready. The original shows all of that, the mockup did not.
+* Every digit has a place of the same width, so nothing moves sideways. The platter mark moves with every picture, five to six times a second, not at every half beat.
 
 **To watch out for:**
 
-* A whole picture takes 117,000 instructions, and the test allows 60,000 for one pass of the main loop, because keys and platter wait for it. So it has to be drawn in at least two passes. An update takes 25,500 at most.
-* When the screen is opened or a medium is removed, the original also writes to the visible picture directly (`lcd_clear`, `lcd_load_background`). Halo has to draw everything again after that.
-* Messages: NO SD CARD, PLEASE WAIT, REPLACED OLD PANEL DATA and others come from the original. The mockup has a place only for PLEASE WAIT. Safest: as long as there are no numbers to show, the original's picture stays visible.
-* Internal RAM is full afterwards. If Halo needs more fast code, the loops of the present screen (536 bytes) have to share their place with it.
-* The letters of the mockup lack some signs that occur in names, for example `"`, `;`, `=`, `@`, `[`, `]` and `~`. They come from the fonts Tiny5, Jersey 10 and Archivo. Their licence (SIL OFL) allows this use, but its text has to be added to the repository.
-* `REM`, REC, AUTO and the size of the jump are only 5 dots high, and the display is slow. Only the turntable can show whether they can be read and whether the mark leaves a trail.
-* T9, T19 and the first part of T32 are about the present screen. With Halo they only matter for CLASSIC.
-
-**Steps:**
-
-1. The mockup's screen and letters go into the repository as the model, with a script that makes the tables for SC from them.
-2. Hidden buffer and frozen position, with the present screen unchanged on top. All tests have to give the same pictures as before.
-3. `halo.c` draws the new screen; what [`mainscreen.c`](../mod/sc/mainscreen.c) knows about names, BPM, key, jump, pads and loop is used by both.
-4. The setting MAIN SCREEN, if the owner wants it.
-5. Tests: a new one compares Halo dot by dot with the model in all situations; the others run with CLASSIC, too; `test_whole.py` measures the time and checks that the new pitch lock still gets enough of it.
-6. Build of the next version, after the owner has seen the list of open items.
+* Only 64 bytes of SC's flash are left before the next sector. More room: without CLASSIC about 7 KB, and the table of the ring could be calculated at the start, about 700 bytes.
+* Only the turntable can show whether the small letters can be read and whether the mark leaves a trail.
+* The new pitch lock gets its time in fewer, longer turns now, because the main loop is faster. In the simulation it is as good as before, but it is one more reason to listen to it in T35.
+* T9, T19 and the first part of T32 are about the screen that is now CLASSIC.
 
 ## Development tools
 

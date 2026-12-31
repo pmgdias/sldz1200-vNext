@@ -21,6 +21,7 @@ OUT = os.path.dirname(os.path.abspath(IMAGE))
 STOCK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "firmware")
 FOLDER = None
 MAIN, BROWSER = 0x11, 0x15
+CLASSIC = 0x100                                                # bit of the settings word that is 0 for the main screen CLASSIC
 CUE, PLAY, EXECUTE, BANK_PLUS, BANK_MINUS, VINYL, TYPE, ANGLE, PLUS, MINUS, NEXT, PREVIOUS = 0x1000, 0x1001, 0x1010, 0x1014, 0x1015, 0x1016, 0x1018, 0x1020, 0x1021, 0x1022, 0x1023, 0x1024
 NAMES = ["Basement Window", "Closer to the Speaker", "Deep End (Original Mix)", "Four in the Morning", "Harbour Lights", "Late Train Home (Extended Mix 12)", "Northern Rooms",
          "Second Floor", "Warehouse Letter"]
@@ -72,12 +73,15 @@ def song(word):
 
 class Browser(Screens):
     """switched on, with a card that is ready and has these songs; a song is playing"""
+    HALO = True                                                # the main screen that is chosen in the menu
 
     def __init__(self, names, track=0, playing=1, sc=None, ask=None, medium=1, groups=()):
         self.names, self.loads, self.asked, self.groups = names, [], [], groups     # groups = folders: [(name, first song, number of songs)]
         self.reads = {}
         super().__init__(sc or os.path.join(OUT, "DZ12SC.DAT"), self.answer if ask is None else ask)
         self.stubs[self.at["play_req_goto_track"]] = self.goto  # one of the functions that are replaced already
+        if not self.HALO:
+            self.uc.mem_write(self.at["cfg_block"] + 12, struct.pack("<I", 0xFFFFFFFF & ~CLASSIC))
         self.run(9500)
         self.uc.mem_write(self.at["media_selected"], struct.pack("<I", 0x1000000))
         for p, v in ((0x12, 1), (2, medium), (3, 0x1234), (0x56, (len(names) + 998) // 999), (0x57, self.tracks(track // 999)), (4, track // 999), (5, track % 999), (6, 75 * 73), (0x58, 75 * 375), (0x4010, 1), (0x400B, 1)):
@@ -151,6 +155,15 @@ def table(sc):
     """the screens in the file"""
     with open(sc, "rb") as f:
         return struct.unpack_from("<32I", f.read(), 0x1384BC)
+
+
+class Classic(Browser):
+    HALO = False
+
+
+def hidden(b):
+    """what HALO changes for a moment: where the original draws, and the position that it sees"""
+    return [(b.at["lcd_draw_buffer"], 4), (b.at["prop_values"] + 4 * 6, 4)]
 
 
 def shown_names(b):
@@ -488,7 +501,7 @@ def others():
     ok &= expect("TYPE opens the effects as usual, with the simulator on", b.screen, 0x12)
     b.run(6000)
     ok &= expect("and the main screen follows", b.screen, MAIN)
-    b = Browser(NAMES, ask=lambda code, a: None)
+    b = Classic(NAMES, ask=lambda code, a: None)               # HALO uses more of the memory that is looked at here
     b.run(6000)                                                # every question takes seconds, so the main screen comes later
     b.press(EXECUTE)
     b.run(40000)
@@ -499,7 +512,7 @@ def others():
 def surroundings():
     """the original program around it"""
     ok = True
-    a, b = Browser(NAMES, track=5), Browser(NAMES, track=5, groups=[("Alpha", 0, 4), ("Beta", 4, 3), ("Gamma", 7, 2)])
+    a, b = Classic(NAMES, track=5), Browser(NAMES, track=5, groups=[("Alpha", 0, 4), ("Beta", 4, 3), ("Gamma", 7, 2)])
     old = Browser(NAMES, track=5, sc=os.path.join(STOCK, "DZ12SC.DAT"))
     def rest(p):                                               # what the main screen leaves as it was. Its own rows are tested in test_names.py
         return p[:128 * 19]
@@ -525,7 +538,7 @@ def surroundings():
     new, stock = table(os.path.join(OUT, "DZ12SC.DAT")), table(os.path.join(STOCK, "DZ12SC.DAT"))
     ok &= expect("changed screens", [hex(i) for i in range(32) if new[i] != stock[i]], ["0x11", "0x15", "0x1d"])
 
-    allowed = [(0x4000, 0x3C00), (b.at["lcd_bmp_file"], 2110), (b.at["lcd_base_layer"], 0x4000), (b.at["lcd_overlay_layer"], 0x1000), (0x17C0000 - 0x2000, 0x2000), (0x18D4B40, 0x28000)]
+    allowed = [(0x4000, 0x3C00), (b.at["lcd_bmp_file"], 2110), (b.at["lcd_base_layer"], 0x4000), (b.at["lcd_overlay_layer"], 0x1000), (0x17C0000 - 0x2000, 0x2000), (0x18D4B40, 0x28000)] + hidden(b)
     wrong, b.lowest = set(), 0x17C0000
 
     def written(uc, access, address, size, value, _):
