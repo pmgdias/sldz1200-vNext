@@ -13,12 +13,6 @@ SECTIONS
     .code : { *(.text.vn_show_version) *(.text .text.*) *(.rodata .rodata.*) } > flash
     .fast : ALIGN(4) { fast_start = .; *(.fast) . = ALIGN(4); fast_end = .; } > iram AT > flash
     fast_load = LOADADDR(.fast);
-    /* The fast functions of the two main screens run at the same place behind the others. begin() in mainscreen.c copies those of the screen that is opened */
-    OVERLAY fast_end : NOCROSSREFS AT(LOADADDR(.fast) + SIZEOF(.fast))
-    {
-        .classic { *(.fast.classic) . = ALIGN(4); }
-        .halo { *(.fast.halo) . = ALIGN(4); }
-    } > iram
     .fastdata (NOLOAD) : ALIGN(4) { *(.bss.fast) } > iram
     .large (NOLOAD) : ALIGN(4) { *(.bss.large) } > large
     .data : { *(.data .data.* .bss .bss.* COMMON) }

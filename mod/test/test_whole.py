@@ -4,6 +4,7 @@ clocks.py. Version 1.1.005 passed all other tests, but on the turntable its new 
     python test_whole.py [part ...]
 """
 import os
+import struct
 import sys
 
 import numpy as np
@@ -29,7 +30,9 @@ LOCK, SPEED_NOW, JUMP, READ, RING_START, FADE_AT, BITS, COUNT, TABLE = (0x40000 
 class Whole(Unit):
     """plays a song, and does what the DSP does with pitch lock: the sound goes on at normal speed and jumps to the platter by itself or as ordered"""
 
-    def __init__(self, path, song, new, sdram=None):
+    def __init__(self, path, song, new, sdram=None, face=0):
+        """face: main screen, 1 to 4 = LABEL, STICKER, LOW HORIZON, SKYLINE, with names that are too long for it, so that both of them run all the time"""
+        self.names = (b"Dana Marsh & The Night Bus, Ivo", b"Warehouse Letter (Extended Mix)") if face else None
         self.waits = {**clocks.WAITS, clocks.SDRAM: sdram or clocks.WAITS[clocks.SDRAM]}
         self.spent, self.costs, self.song, self.passes, self.orders, self.moved_to, self.passes_of_loop = 0, {}, song, [], [], 0, 0
         self.sound, self.fade, self.count, self.splices, self.own, self.s = None, None, 0, [], 0, 0
@@ -39,10 +42,20 @@ class Whole(Unit):
         for (a, b), wait in self.waits.items():
             self.uc.hook_add(UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE, self.access, wait, a, b)
         self.slice = 200                                       # instructions between two looks at the clock
-        self.run(16000)                                        # start-up screen, card
+        self.run(4000)                                         # start-up screen: the settings have been read, and the main screen is not open yet
+        self.w32(CONFIG, self.r32(CONFIG) - (face << 9))
+        self.run(12000)                                        # card
         self.w32(CONFIG, self.r32(CONFIG) | 16 if new else self.r32(CONFIG) & ~16)
         self.press("PLAY")
         self.run(500)
+
+    def request(self, p):
+        code, a, _, part = struct.unpack("<B3I", p[:13]) if len(p) >= 13 else (0, 0, 0, 0)
+        if self.names and code == 0x0A and part in (1, 3, 5):
+            self.mdlog.append((self.ms, code, a, 0, part))
+            self.reply(struct.pack("<BI", code, a) + {1: self.names[0], 3: self.names[1], 5: b"BPM:125 KEY:16"}[part].ljust(34, b"\0"))
+        else:
+            super().request(p)
 
     @property
     def cpi(self):
@@ -137,9 +150,9 @@ class Whole(Unit):
 def song(kind): return compare.song(kind, "4x4", 125, 0, bars=22)
 
 
-def listen(kind, percent, new, page=False, sdram=None):
+def listen(kind, percent, new, page=False, sdram=None, face=0):
     x, drum, on, _ = song(kind)
-    u = Whole(NEW, x, new, sdram)
+    u = Whole(NEW, x, new, sdram, face)
     if page:
         u.key("EXECUTE")
         u.run(3000)
@@ -151,7 +164,7 @@ def listen(kind, percent, new, page=False, sdram=None):
     u.passes.clear()
     u.run(14000)
     k, d = u.kicks(drum, on, kind)[5:], np.diff(u.passes)      # in the first two seconds, the DSP makes the jumps as in the original
-    print(f"         {kind}, +{percent} %, {'NEW' if new else 'ORIGINAL'}, {'measurement page' if page else 'main screen'}, SDRAM {u.waits[clocks.SDRAM]}: {d.mean():.1f} ms for a pass, {d.max():.0f} at most; "
+    print(f"         {kind}, +{percent} %, {'NEW' if new else 'ORIGINAL'}, {'measurement page' if page else 'main screen' if not face else ('LABEL', 'STICKER', 'LOW HORIZON', 'SKYLINE')[face - 1]}, SDRAM {u.waits[clocks.SDRAM]}: {d.mean():.1f} ms for a pass, {d.max():.0f} at most; "
           f"jumps {len(u.splices)}, of the DSP itself {u.own}; kicks damaged {np.sum(k[:, 1] > -10)} of {len(k)}, land within {np.ptp(k[:, 0]):.1f} ms")
     return u, k
 
@@ -235,7 +248,8 @@ def push():
 
 # page: at tempos from +6.8 to +7.2 % and with the memory up to 8 % faster or slower, 1.1.011 and 1.1.012 both land within 3.4 to 7.3 ms, on average 4.5 and 4.7. A limit of 6 was a matter of luck
 # within: the largest of 25 deviations varies a lot. In nine cases with this kind of music it was 5.5 ms on average with 1.1.012 and 5.6 with 1.1.013, and above 6 in two and three of them
-PARTS = {"main": lambda: lock("909", 7), "hard": lambda: lock("hard", 5, within=8), "slow_memory": lambda: lock("909", 7, sdram=18), "page": lambda: lock("909", 7, within=8, page=True), "compared": compared, "keys": keys, "loop1": lambda: loop(1), "loop4": lambda: loop(4), "push": push}
+PARTS = {"main": lambda: lock("909", 7), "hard": lambda: lock("hard", 5, within=8), "slow_memory": lambda: lock("909", 7, sdram=18), "page": lambda: lock("909", 7, within=8, page=True), "compared": compared, "keys": keys, "loop1": lambda: loop(1), "loop4": lambda: loop(4), "push": push,
+         **{name: lambda n=n: lock("909", 7, within=8, face=n) for n, name in enumerate(("label", "sticker", "low", "skyline"), 1)}}
 
 if __name__ == "__main__":
     good = all([PARTS[p]() for p in sys.argv[1:] or PARTS])

@@ -1,4 +1,4 @@
-"""Exact tempo and beat jump, with the complete SC program in real time (see test_whole.py): the detector for kicks, beat.c, the original player and its memory, keys.
+"""Exact tempo, with the complete SC program in real time (see test_whole.py): the detector for kicks, beat.c, the original player and its memory.
 Songs whose tag is missing or wrong are measured without real time, which is faster.
 
     python test_beat.py [part ...]
@@ -37,20 +37,6 @@ class Deck(Whole):
     def beat(self, name):
         """a field of the variable b in beat.c"""
         return self.r32(self.at["b"] + {"song": 0, "size": 16, "half": 20, "sure": 24, "kept": 28, "bpm": 32}[name])
-
-    def place(self):
-        """sample of the song under the platter"""
-        i = (self.r32hl(POSITION) - self.r32hl(BASE)) // 2 % RING
-        _, frame, _ = struct.unpack("<IiI", self.r(TAGS + 12 * (i // 588), 12))
-        return 588 * frame + i % 588
-
-    def leap(self, key, beats, ms=400):
-        """ms beside the place where it should be, after the key. How far the platter gets in this time is measured before"""
-        a = self.place()
-        self.run(ms)
-        b = self.place()
-        self.press(key, 60, ms - 60)
-        return (self.place() - 2 * b + a - beats * 2646000 / self.bpm) / 44.1
 
 
 def tempo(bpm, locked):
@@ -129,95 +115,9 @@ def stops():
     return ok
 
 
-def leaps(locked, speed):
-    """speed = how many times faster than normal MD delivers; 1.35 was measured on the turntable with 320 kbps"""
-    u = Deck(125, bars=24, speed=speed)
-    u.tempo(600)
-    if locked:
-        u.switch("LOCK", 1)
-    u.run(9000)
-    off, played, least = [], [], 1500
-    for key, beats, pause in (("TRIM_P", 16, 4000), ("TRIM_M", -16, 1500), ("TRIM_P", 16, 1500)):
-        for _ in range(80):                                    # the first one uses up nearly everything that is in memory
-            if beats < 0 or u.r32(AHEAD) > 640:
-                break
-            u.run(100)
-        off.append(round(u.leap(key, beats), 1))
-        for _ in range(pause // 100):
-            u.run(100)
-            played.append(u.r16(HOLD) == 0 and u.r16(READY) == 1)
-            least = min(least, u.r32(AHEAD))
-    print(f"         pitch lock {'on' if locked else 'off'}, MD {speed} times as fast: beside the beat {off} ms, at the least {least / 75:.1f} s left in memory")
-    return expect("  all of them land within 2 ms, and the music never stops", (max(map(abs, off)) < 2, all(played)), (True, True))
-
-
-def dsp(percent, locked):
-    """SC's code with the real program of the DSP: where does the platter land, and can the jump be heard as a click?"""
-    from dsp_fx import Player
-    x = compare.song("909", "4x4", 125, 0, bars=10)[0]
-    ring = np.zeros((RING, 2), "<i2")
-    ring[:len(x)] = x
-    ok, off, beats = True, [], 16 * 2646000 / 125
-    for at in (4000, 440000, 26037):                           # the last one in the middle of a kick
-        forward = at < 400000
-        d, p, y = Quick(x, 125), Player(ring), []
-        D = p.c.D
-        D[0xAC], D[0xAD] = locked, round(2048 * (1 + percent / 100))
-        p.seek(at)
-        p.run(4000)                                            # until the volume is up
-        d.start = 0
-        d.pair(test_pitch.RING_START, 0)
-        for name, v in (("play_position", at // 588 + 7), ("play_ahead", 1480 - at // 588 - 7), ("play_behind", at // 588 + 7)):
-            d.uc.mem_write(d.at[name], struct.pack("<i", v))
-        d.set(0x58, 1500)
-        d.uc.mem_write(d.at["prop_values"] + 4 * 0x58, struct.pack("<I", 1500))
-
-        def pointer(): return (D[0xB5] << 16 | D[0xB6]) // 2
-
-        def step(n):
-            for i in range(n):
-                y.extend(p.run(44 + (i % 10 == 0)))
-                for a in (0xAD, 0xAE, 0xB4, 0xB5, 0xB6, 0xB7):
-                    d.put(a, D[a])
-                d.call(d.timer, 0)
-                for a in (0xAA, 0xAB, 0xAE, 0xB4):
-                    D[a] = d.get(a)
-        step(30)
-        a = pointer()
-        step(40)
-        b = pointer()
-        d.call(symbols()["beat_key"], int(forward))
-        begun = len(y)
-        step(40)
-        off.append(round((pointer() - 2 * b + a - (beats if forward else -beats)) / 44.1, 2))
-        y = np.array(y, float)
-        steps, usual = np.abs(np.diff(y[begun:begun + 900])).max(), np.abs(np.diff(x[:, 0].astype(float))).max()
-        silent = int(np.sum(np.abs(y[begun:begun + 900]) < 2))
-        print(f"         from {at / 44100:.1f} s {'forward' if forward else 'back'}: largest step from sample to sample {steps:.0f}, in the song itself {usual:.0f}; {silent / 44.1:.1f} ms without sound; volume afterwards {D[0xB7]:x}")
-        ok &= expect("  no click, and the volume is up again", (bool(steps <= usual), D[0xB7]), (True, 0x7FFF))
-    print(f"         {percent:+} %, pitch lock {'on' if locked else 'off'}: beside the beat {off} ms")
-    return ok & expect("  all within 1 ms", max(map(abs, off)) < 1, True)
-
-
-def refused():
-    """no jump while a loop runs, before the beginning, or if the music does not get into memory within 3 s"""
-    u = Deck(125, bars=40)
-    u.run(5000)
-    ok = expect("before the beginning", abs(u.leap("TRIM_M", 0)) < 2, True)
-    u.press("LOOP_IN", 60, 900)
-    u.press("LOOP_OUT", 60, 600)
-    n = len(u.orders)
-    u.press("TRIM_P", 60, 300)
-    ok &= expect("while a loop runs: only the jumps of the loop", len(u.orders) - n <= 1, True)
-    return ok
-
-
 PARTS = {"tempo125": lambda: tempo(125, False), "tempo_locked": lambda: tempo(125, True), "tempo_odd": lambda: tempo(123.4, False), "stops": stops,
          "untagged": lambda: tags([("no value", "909", "4x4", 123.4, 0, 123.4), ("no value, hard", "hard", "4x4", 140, 0, 140)]), "wrong": lambda: tags([("wrong value", "909", "4x4", 129, 161, 129)]),
-         "double": lambda: tags([("counted twice as fast", "808", "4x4", 87, 174, 174), ("breakbeat", "909", "break", 172, 172, 172)]),
-         "jumps": lambda: leaps(False, 8), "jumps_locked": lambda: leaps(True, 8),
-         "jumps_slow": lambda: leaps(False, 1.35), "jumps_slow_locked": lambda: leaps(True, 1.35), "refused": refused,
-         "dsp": lambda: dsp(0, 0), "dsp_tempo": lambda: dsp(6, 0), "dsp_locked": lambda: dsp(6, 1)}
+         "double": lambda: tags([("counted twice as fast", "808", "4x4", 87, 174, 174), ("breakbeat", "909", "break", 172, 172, 172)])}
 
 if __name__ == "__main__":
     good = all([PARTS[p]() for p in sys.argv[1:] or PARTS])

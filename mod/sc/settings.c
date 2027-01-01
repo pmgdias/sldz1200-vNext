@@ -1,10 +1,10 @@
-/* SC processor: settings of the new firmware, their pages in the FUNCTION menu, and what the keys do on the main screen: pitch bend with TYPE - and +, jumps by beats with TRIM - and +
-   (beat.c).
+/* SC processor: settings of the new firmware, their pages in the FUNCTION menu, and what TYPE - and + do on the main screen: pitch bend.
 
    The settings are bits of the last word of the settings block in the EEPROM (1FFC). The original reads and writes this word together with contrast and display
    angle, but never uses it. After INITIALIZE all its bits are 1, so 1 has to mean the default everywhere.
    Bit 3 was PITCH LOCK in 1.1.005 and 1.1.006, with 1 = ORIGINAL. NEW is the default since then, so the setting has moved to bit 4: a unit where NEW was chosen has a 0
    in bit 3, and must not fall back to ORIGINAL. Do not use bit 3 for anything else, because on such units it is not 1.
+   The same goes for bits 5 and 6, the size of the beat jump from 1.1.011 to 1.1.013, and for bit 8, which was 0 for the main screen CLASSIC in 1.1.013.
 
    Everything runs in the main task. The two variables are properties that the original does not use; they are written without informing anybody. */
 #include "ui.h"
@@ -21,19 +21,18 @@ extern u8 cfg_dirty;                                    /* 1 = the main loop wri
 extern u16 ui_function_row;                             /* 0 = contrast, 1 = auto cue level; from FIRST on the lines of the new pages */
 
 enum { P_TEMPO = 0x08, P_RESET = 0x09, P_VINYL = 0x1F, P_EFFECT = 0x21, P_BENDING = 0x18 };     /* the last one: bit 0 = TYPE + is held, bit 1 = TYPE - */
-enum { K_TRIM_PLUS = 0x100D, K_TRIM_MINUS = 0x100E, K_TYPE_PLUS = 0x1018, K_TYPE_MINUS = 0x1019 };
-enum { FIRST = 2, LINES = 6, ON_PAGE = 3 };
+enum { K_TYPE_PLUS = 0x1018, K_TYPE_MINUS = 0x1019 };
+enum { FIRST = 2, LINES = 5, ON_PAGE = 3 };
 #define NORMAL 10000                                    /* tempo in 0.01 % */
 #define FASTEST 15000
 
-struct setting { const char *name; u8 shift, bits; const char *values[4]; };        /* values in the order of the bits */
+struct setting { const char *name; u8 shift, bits; const char *values[8]; };        /* values in the order of the bits, 0 = there is none */
 static const struct setting settings[LINES] = {
     [SET_BEND] = { "PITCH BEND", 0, 2, { "4 %", "1 %", "OFF", "2 %" } },
     [SET_POINTS] = { "CUE PADS, LOOP", 2, 1, { "WHOLE CARD", "EACH SONG" } },
     [SET_LOCK] = { "PITCH LOCK", 4, 1, { "ORIGINAL", "NEW" } },
-    [SET_JUMP] = { "BEAT JUMP", 5, 2, { "2 BEATS", "4 BEATS", "8 BEATS", "16 BEATS" } },
     [SET_KEY] = { "SONG KEY", 7, 1, { "6A", "Gm" } },
-    [SET_SCREEN] = { "MAIN SCREEN", 8, 1, { "CLASSIC", "HALO" } },
+    [SET_SCREEN] = { "MAIN SCREEN", 9, 3, { 0, 0, 0, "SKYLINE", "LOW HORIZON", "STICKER", "LABEL", "HALO" } },
 };
 static const u8 bend_order[4] = { 2, 1, 3, 0 };         /* what + steps through: off, 1, 2, 4 % */
 static const u8 bend_size[4] = { 4, 1, 0, 2 };
@@ -58,8 +57,6 @@ int vn_keys(u32 id, u32 value)
 {
     u32 key = id & 0xFFFF, bit = key == K_TYPE_PLUS ? 1 : key == K_TYPE_MINUS ? 2 : 0;
     int screen = prop_get(M_OPEN);
-    if ((key == K_TRIM_PLUS || key == K_TRIM_MINUS) && (value & 0xFF) && !(value >> 8 & 0xFF) && screen == MAIN)
-        beat_key(key == K_TRIM_PLUS);                   /* the original does nothing with them there */
     if (bit && !(value & 0xFF))
         prop_values[P_BENDING] &= ~bit;
     else if (bit && !prop_get(P_VINYL) && !prop_get(P_EFFECT) && (screen == MAIN || screen == BROWSER))
@@ -124,7 +121,7 @@ static void change(int step)
         set(0, bend_order[k]);
     } else {
         k = get(i) + step;
-        if (k < 0 || k >= 1 << settings[i].bits)
+        if (k < 0 || k >= 1 << settings[i].bits || !settings[i].values[k])
             return;
         set(i, k);
     }

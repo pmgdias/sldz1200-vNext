@@ -2,6 +2,18 @@
 
 Versions of the modified SL-DZ1200 firmware. The number is `VERSION` in `mod/build.py`; from 1.1 on the unit shows it when it is switched on. What has been confirmed on a real turntable is listed in [docs/modifying.md](docs/modifying.md#what-is-known-from-the-real-unit).
 
+## 1.1.014
+
+Only simulated so far. Replace both `.DAT` files.
+
+- **Four more main screens: LABEL, STICKER, LOW HORIZON and SKYLINE.** They show whatever HALO shows, in other places. FUNCTION menu, last page, MAIN SCREEN; HALO stays the one that is there at first. The layouts were chosen by the owner from mockups. See [The other four main screens](docs/modifying.md#the-other-four-main-screens).
+- **Larger names on these four:** the artist is 10 dots high and the title 14, instead of 7. A name that is too long runs to the left, one dot in every picture, and is cut off along the round edge.
+- **The beat jump of 1.1.011 is gone,** because the owner does not need it. TRIM - and TRIM + do nothing on the main screen again, as in the original, and REC and AUTO stand alone in their row.
+- **CLASSIC, the main screen of 1.1.012, is gone** to make room. A unit on which it was chosen shows HALO after the update. MP3 discs show the original main screen, now with CUE BANK at its original place.
+- While a name runs, the display takes 24 to 25 % of the processor's time in the simulation, otherwise 16 to 18 %; HALO takes 18 % and CLASSIC took 32 %. The new pitch lock works as well as with HALO.
+- Fixed in HALO: when the place in the song reached one of the four diagonals of the ring, four dots there had the wrong brightness.
+- Known limits: a title of 14 dots is nearly always too long to be read at once. Whether running letters leave a trail can only be seen on the turntable.
+
 ## 1.1.013
 
 Only simulated so far. Replace both `.DAT` files.

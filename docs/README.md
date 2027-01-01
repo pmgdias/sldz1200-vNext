@@ -3,9 +3,9 @@
 Modified firmware for the Technics SL-DZ1200, and documentation of how the original works. New code is added to Panasonic's v2.3 programs; everything else in them stays as it is. Panasonic's source code and its
 documentation of the firmware are not available. What is known comes from analysing the two public update files.
 
-* **Current version:** 1.1.013, only simulated so far. The last one reported from a real turntable is 1.1.008, on 27 December 2026. All versions are in the [changelog](../CHANGELOG.md).
+* **Current version:** 1.1.014, only simulated so far. The last one reported from a real turntable is 1.1.008, on 27 December 2026. All versions are in the [changelog](../CHANGELOG.md).
 * **[1.1.008](#new-in-11008) runs on the turntable.** Its new pitch lock works well about 80 % of the time, but [not always](pitch-lock.md#where-the-original-is-still-in-charge).
-* **Still only simulated:** [1.1.013](#new-in-11013), [1.1.012](#new-in-11012), [1.1.011](#new-in-11011), [1.1.009](#new-in-11009) and [1.1.010](#new-in-11010), of which the last two are meant to change that, [1.1.007](#new-in-11007), and what is new in [1.1.005](#new-in-11005) and [1.1.006](#new-in-11006), except the new pitch lock, which works on the turntable. Everything up to 1.1.004 is in the table below.
+* **Still only simulated:** [1.1.014](#new-in-11014), [1.1.013](#new-in-11013), [1.1.012](#new-in-11012), [1.1.011](#new-in-11011), [1.1.009](#new-in-11009) and [1.1.010](#new-in-11010), of which the last two are meant to change that, [1.1.007](#new-in-11007), and what is new in [1.1.005](#new-in-11005) and [1.1.006](#new-in-11006), except the new pitch lock, which works on the turntable. Everything up to 1.1.004 is in the table below.
 * **Before installing anything,** read [Going back to the original firmware](rollback.md). The way back works in the simulation, but has not been tried on the turntable yet.
 
 The firmware files belong to Panasonic and are not part of this repository, and neither are finished builds. To [build the firmware](modifying.md#building) you need the two original v2.3 files.
@@ -28,13 +28,22 @@ The firmware files belong to Panasonic and are not part of this repository, and 
 
 The most important limits: at most 999 songs on a card, no exFAT, and sample pads and panel data can only be saved to cards up to 2 GB. The rest is under [Limits of this version](modifying.md#limits-of-this-version).
 
+## New in 1.1.014
+
+As of 1 January 2027. Works in the simulation, not tried on the turntable yet.
+
+| ID | What |
+|---|---|
+| F53 | [Four more main screens](modifying.md#the-other-four-main-screens), LABEL, STICKER, LOW HORIZON and SKYLINE, with larger names that run along the round edge |
+| | Without the beat jump and the screen CLASSIC, both no longer wanted |
+
 ## New in 1.1.013
 
 As of 31 December 2026. Works in the simulation, not tried on the turntable yet.
 
 | ID | What |
 |---|---|
-| F52 | [Another main screen, HALO](modifying.md#main-screen-halo): a large time, long titles in two lines, and the song as a ring with cue pads, loop and a mark that turns like a record. The present one stays in the menu as CLASSIC |
+| F52 | [Another main screen, HALO](modifying.md#main-screen-halo): a large time, long titles in two lines, and the song as a ring with cue pads, loop and a mark that turns like a record. The one before stayed in the menu as CLASSIC until 1.1.013 |
 
 ## New in 1.1.012
 
@@ -54,7 +63,7 @@ As of 29 December 2026. Works in the simulation, not tried on the turntable yet.
 |---|---|
 | F44 | The [key of the song](modifying.md#key-of-the-song) on the main screen, as it is heard at the present tempo |
 | F45 | [BPM with two digits after the dot](modifying.md#beats-per-minute), measured while the song plays |
-| F46 | [Beat jump](modifying.md#beat-jump) with TRIM - and +: 2, 4, 8 or 16 beats |
+| F46 | [Beat jump](modifying.md#beat-jump) with TRIM - and +: 2, 4, 8 or 16 beats. Removed in 1.1.014 |
 
 ## New in 1.1.010
 
@@ -110,7 +119,7 @@ As of 27 December 2026. All of it is built and works in the simulation. From the
 |---|---|
 | F3 | Up to 4,995 songs on a card instead of 999 |
 | F4 | exFAT, so that SDXC cards work as sold |
-| F34 | [The time box is also the progress bar](modifying.md#time-box-as-progress-bar), with marks for cue pads and loop. For the card and audio CDs |
+| F34 | [The time box is also the progress bar](modifying.md#time-box-as-progress-bar), with marks for cue pads and loop. For the card and audio CDs. Removed in 1.1.014 |
 | F15 | [A page for new settings](modifying.md#settings-and-pitch-bend) in the FUNCTION menu |
 | F12 | [Pitch bend](modifying.md#settings-and-pitch-bend) by 1, 2 or 4 % while TYPE - or + is held |
 | F19, F20 | [Cue pads and loop for each song](modifying.md#cue-points-for-each-song), in a folder `SLDZ1200` on the card. The unit asks before it creates the folder. Only for cards above 2 GB. **The first feature that writes to the music card** |
@@ -120,11 +129,12 @@ As of 27 December 2026. All of it is built and works in the simulation. From the
 
 The most important tests that are open. The complete list is in the [backlog](backlog.md#tests-on-the-turntable).
 
+* What is new in 1.1.014: the four other main screens, and above all whether running names can be read (T36)
 * What is new in 1.1.013: the main screen HALO (T35)
 * What is new in 1.1.012: BANK keys in the song browser and AIFF files (T34)
-* What is new in 1.1.011: how readable the row of BPM, key and tempo is (T32), the beat jump (T33)
+* What is new in 1.1.011: how readable the row of BPM, key and tempo is (T32)
 * The new pitch lock in 1.1.010 (T31), and its figures (T24), DIGITAL OUT (T25)
-* Everything else that was new in 1.1.005 (T19 to T23), the cue points for each song with a card whose music exists elsewhere
+* Everything else that was new in 1.1.005 (T20 to T23), the cue points for each song with a card whose music exists elsewhere
 * Going back to the original firmware (T1)
 * Ten minutes or more of 320 kbps at +16 % (T4)
 * Audio CDs and MP3 discs (T5), sample pads (T6), SD-Audio cards (T7)

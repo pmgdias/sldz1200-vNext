@@ -1,4 +1,4 @@
-The letters of fonts t, m and l in halo_letters.txt were made from Tiny5, Jersey 10 and Archivo. Font s was drawn for this project.
+The letters of fonts t, m, l, n and d in halo_letters.txt were made from Tiny5, Jersey 10 and Archivo. Font s was drawn for this project.
 
 Copyright 2022-2024 The Tiny5 Project Authors (https://github.com/Gissio/font_tiny5)
 Copyright 2023 The Soft Type Project Authors (https://github.com/scfried/soft-type-jersey)

@@ -13,7 +13,7 @@ python test/run_all.py                                  # needs ffmpeg and the P
 |---|---|
 | `hooks.py` | every place that is changed in the original program, with the expected contents |
 | `build.py` | compiles, links, applies the changes, checks the result |
-| `sc/` | the new code for SC: `version.c` shows the version on the start-up screen, `browser.c` is the song browser, `figures.c` is the measurement page, `halo.c` draws the main screen HALO, `mainscreen.c` the other one, CLASSIC, and finds out artist, title, beats per minute and key for both, `beat.c` measures the exact tempo and makes the beat jump, `platter.c` switches pitch lock off while scratching, `settings.c` is the page with new settings and the pitch bend, `points.c` changes the cue points with the song, `pitch.c` is the new pitch lock, `output.c` opens DIGITAL OUT for the card, `ui.h` is shared by all |
+| `sc/` | the new code for SC: `version.c` shows the version on the start-up screen, `browser.c` is the song browser, `figures.c` is the measurement page, `halo.c` draws the five main screens, `mainscreen.c` finds out artist, title, beats per minute and key for them, `beat.c` measures the exact tempo, `platter.c` switches pitch lock off while scratching, `settings.c` is the page with new settings and the pitch bend, `points.c` changes the cue points with the song, `pitch.c` is the new pitch lock, `output.c` opens DIGITAL OUT for the card, `ui.h` is shared by all |
 | `src/boot.S` | copies the new code from flash to SDRAM at start-up |
 | `src/sdcard.c` | starts SD, SDHC and SDXC cards, reads sectors, and writes those that `storage.c` allows |
 | `src/disk.c`, `src/fatfs/` | FatFs R0.16 by ChaN, with exFAT and writing ([licence](src/fatfs/LICENSE.txt)); the tables for East Asian code pages were removed |
@@ -21,7 +21,7 @@ python test/run_all.py                                  # needs ffmpeg and the P
 | `src/mp3file.c` | tags, length, position of every frame; what to do with damaged places |
 | `src/wav.c`, `src/fast.S` | WAV and AIFF files: format, length, audio; the inner loops for 24 bits, 48 kHz and AIFF, which run from internal RAM |
 | `make_filter.py`, `src/filter48.h` | the filter from 48 to 44.1 kHz: how it is calculated, and the result |
-| `make_halo.py`, `sc/halo_letters.txt`, `sc/halo_dots.h` | letters and ring of the main screen HALO: how the tables are made, the letters as a readable file ([licence](sc/halo_letters_licence.txt)), and the result |
+| `make_halo.py`, `sc/halo_letters.txt`, `sc/halo_dots.h` | letters and ring of the main screens: how the tables are made, the letters as a readable file ([licence](sc/halo_letters_licence.txt)), and the result |
 | `src/storage.c` | cue points of every song in `SLDZ1200/POINTS.DAT` on the card |
 | `src/tags.c` | artist, title, beats per minute and key from ID3 tags, or the file name |
 | `src/measure.c` | figures for the measurement page, decoder test, card test |

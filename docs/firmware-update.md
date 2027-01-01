@@ -46,7 +46,7 @@ The unit itself also formats a card above 64 MB as FAT16, so SD FORMAT does not 
 ### Cards from 128 MB to 2 GB
 
 A larger card can be prepared with a small volume that the loader accepts. `mod/build.py` makes a card image with such a volume for every version: `update-card.img` lies beside the modified files, and beside the original ones in `stock/`.
-From the first version after 1.1.013 on, a card written with the image of the modified files is called `DZ1200_` and the version, for example `DZ1200_1114` for 1.1.014: a card's name has room for 11 characters and no dots. The image in `stock/` has no name.
+From version 1.1.014 on, a card written with the image of the modified files is called `DZ1200_` and the version, for example `DZ1200_1114` for 1.1.014: a card's name has room for 11 characters and no dots. The image in `stock/` has no name.
 The name does not change when only the two `.DAT` files are replaced later.
 
 Write it to the card with a raw image writer such as balenaEtcher or Win32 Disk Imager. Copying the image file onto the card is not enough. **The program overwrites whatever drive is selected.** First take all other cards and USB drives out of the PC, and

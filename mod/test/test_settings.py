@@ -21,8 +21,6 @@ WITH_ORIGINAL = 0xFFFFFFEF                                      # bit 4: PITCH L
 
 class Unit(Screen):
     """with an EEPROM that remembers, and with the speed that the main loop gives to the player"""
-    HALO = True                                                # as the word in the EEPROM says
-
     def __init__(self, word=0xFFFFFFFF, **k):
         self.memory, self.writes, self.mode = bytearray(b"\xFF" * 0x2000), [], None
         struct.pack_into("<4I", self.memory, BLOCK, 44, 1, 0, word)
@@ -235,11 +233,12 @@ def lock():
 
 
 def second():
-    """the second page: size of the beat jump, how the key is written, and the main screen"""
+    """the second page: how the key is written, and the main screen"""
     down = [PREVIOUS] * 5
     ok, asked = True, lambda u, i: u.call(symbols()["setting"], i)
+    for what, word in (("after INITIALIZE", 0xFFFFFFFF), ("1.1.013 with CLASSIC and 2 beats", 0xFFFFFE9F)):
+        ok &= expect(f"{what}: Gm, HALO", (asked(Unit(word), 3), asked(Unit(word), 4)), (1, 7))
     u = Unit()
-    ok &= expect("after INITIALIZE: 16 beats, Gm, HALO", (asked(u, 3), asked(u, 4), asked(u, 5)), (3, 1, 1))
     u.menu()
     u.press(*down[:4])
     first = u.picture
@@ -247,22 +246,21 @@ def second():
     page = u.picture
     u.shot("settings 2")
     ok &= expect("one more line down: another page", (u.screen, page != first, 0 < far(u, (0, 104)) < 62.5), (FUNCTION, True, True))
+    u.press(MINUS, MINUS)
+    ok &= expect("key as 6A", (u.word, asked(u, 3)), (0xFFFFFF7F, 0))
+    u.press(PLUS, PREVIOUS)
     seen = []
-    for key in (PLUS, MINUS, MINUS, MINUS, MINUS, PLUS, PLUS, PLUS, PLUS):
+    for key in (PLUS, MINUS, MINUS, MINUS, MINUS, MINUS, PLUS, PLUS, PLUS, PLUS, PLUS):
         u.press(key)
-        seen.append(u.word >> 5 & 3)
-    ok &= expect("  + and - step through 2, 4, 8, 16 beats and stop at the ends", seen, [3, 2, 1, 0, 0, 1, 2, 3, 3])
-    ok &= expect("  the other settings stay", (u.word, u.picture == page), (0xFFFFFFFF, True))
-    u.press(PREVIOUS, MINUS)
-    ok &= expect("key as 6A", (u.word, asked(u, 4)), (0xFFFFFF7F, 0))
-    u.press(PREVIOUS, MINUS, MINUS)
-    ok &= expect("main screen CLASSIC", (u.word, asked(u, 5)), (0xFFFFFE7F, 0))
+        seen.append(u.word >> 9 & 7)
+    ok &= expect("main screen: - and + step through all five and stop at the ends", seen, [7, 6, 5, 4, 3, 3, 4, 5, 6, 7, 7])
     u.press(PREVIOUS)
     ok &= expect("  this is the last line", u.screen, FUNCTION)
-    u.press(PLUS, NEXT, PLUS, NEXT, NEXT)
-    ok &= expect("up again: the first page", (u.word, u.picture == first), (0xFFFFFFFF, True))
+    ok &= expect("  the other settings stay", u.word, 0xFFFFFFFF)
+    u.press(NEXT, NEXT)
+    ok &= expect("up again: the first page", u.picture == first, True)
     for angle in range(4):
-        u = Unit()
+        u = Unit(0xFFFFFFFF - (3 << 9))                        # the longest name, LOW HORIZON
         u.set(0x0E, angle)
         u.menu()
         u.press(*down)

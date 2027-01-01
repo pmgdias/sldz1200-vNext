@@ -21,7 +21,6 @@ OUT = os.path.dirname(os.path.abspath(IMAGE))
 STOCK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "firmware")
 FOLDER = None
 MAIN, BROWSER = 0x11, 0x15
-CLASSIC = 0x100                                                # bit of the settings word that is 0 for the main screen CLASSIC
 CUE, PLAY, EXECUTE, BANK_PLUS, BANK_MINUS, VINYL, TYPE, ANGLE, PLUS, MINUS, NEXT, PREVIOUS = 0x1000, 0x1001, 0x1010, 0x1014, 0x1015, 0x1016, 0x1018, 0x1020, 0x1021, 0x1022, 0x1023, 0x1024
 NAMES = ["Basement Window", "Closer to the Speaker", "Deep End (Original Mix)", "Four in the Morning", "Harbour Lights", "Late Train Home (Extended Mix 12)", "Northern Rooms",
          "Second Floor", "Warehouse Letter"]
@@ -73,15 +72,15 @@ def song(word):
 
 class Browser(Screens):
     """switched on, with a card that is ready and has these songs; a song is playing"""
-    HALO = True                                                # the main screen that is chosen in the menu
+    FACE = 0                                                   # the main screen that is chosen in the menu: HALO, LABEL, STICKER, LOW HORIZON, SKYLINE
 
     def __init__(self, names, track=0, playing=1, sc=None, ask=None, medium=1, groups=()):
         self.names, self.loads, self.asked, self.groups = names, [], [], groups     # groups = folders: [(name, first song, number of songs)]
         self.reads = {}
         super().__init__(sc or os.path.join(OUT, "DZ12SC.DAT"), self.answer if ask is None else ask)
         self.stubs[self.at["play_req_goto_track"]] = self.goto  # one of the functions that are replaced already
-        if not self.HALO:
-            self.uc.mem_write(self.at["cfg_block"] + 12, struct.pack("<I", 0xFFFFFFFF & ~CLASSIC))
+        if self.FACE:
+            self.uc.mem_write(self.at["cfg_block"] + 12, struct.pack("<I", 0xFFFFFFFF - (self.FACE << 9)))
         self.run(9500)
         self.uc.mem_write(self.at["media_selected"], struct.pack("<I", 0x1000000))
         for p, v in ((0x12, 1), (2, medium), (3, 0x1234), (0x56, (len(names) + 998) // 999), (0x57, self.tracks(track // 999)), (4, track // 999), (5, track % 999), (6, 75 * 73), (0x58, 75 * 375), (0x4010, 1), (0x400B, 1)):
@@ -155,10 +154,6 @@ def table(sc):
     """the screens in the file"""
     with open(sc, "rb") as f:
         return struct.unpack_from("<32I", f.read(), 0x1384BC)
-
-
-class Classic(Browser):
-    HALO = False
 
 
 def hidden(b):
@@ -501,40 +496,22 @@ def others():
     ok &= expect("TYPE opens the effects as usual, with the simulator on", b.screen, 0x12)
     b.run(6000)
     ok &= expect("and the main screen follows", b.screen, MAIN)
-    b = Classic(NAMES, ask=lambda code, a: None)               # HALO uses more of the memory that is looked at here
+    b = Browser(NAMES, ask=lambda code, a: None)
     b.run(6000)                                                # every question takes seconds, so the main screen comes later
     b.press(EXECUTE)
-    b.run(40000)
-    ok &= expect("MD does not answer: numbers instead of names, and it closes", (b.screen, shown_names(b)[0]), (MAIN, "TRACK 001"))
+    seen = set()
+    for _ in range(400):                                       # the main screen uses the same memory afterwards
+        b.run(100)
+        if b.screen == BROWSER:
+            seen.add(shown_names(b).get(0))
+    ok &= expect("MD does not answer: numbers instead of names, and it closes", (b.screen, "TRACK 001" in seen), (MAIN, True))
     return ok
 
 
 def surroundings():
     """the original program around it"""
     ok = True
-    a, b = Classic(NAMES, track=5), Browser(NAMES, track=5, groups=[("Alpha", 0, 4), ("Beta", 4, 3), ("Gamma", 7, 2)])
-    old = Browser(NAMES, track=5, sc=os.path.join(STOCK, "DZ12SC.DAT"))
-    def rest(p):                                               # what the main screen leaves as it was. Its own rows are tested in test_names.py
-        return p[:128 * 19]
-    row = a.picture[128 * 81:128 * 105]
-    ok &= expect("main screen: CD and SD as in the original", rest(a.picture) == rest(old.picture), True)
-    old.press(EXECUTE)
-    a.run(310)
-    ok &= expect("EXECUTE does nothing there in the original", (old.screen, rest(old.picture) == rest(a.picture)), (MAIN, True))
-    pictures = []                                              # the digits blink, so all pictures of two seconds are compared
-    for x, screen in ((a, BROWSER), (old, 0x1D)):
-        for n in (screen, MAIN):
-            x.set(0x3001, n)
-            x.run(500)
-        x.set(6, 75 * 80)
-        x.run(200)
-        seen = set()
-        for _ in range(40):
-            x.run(50)
-            seen.add(rest(x.picture))
-        pictures.append(seen)
-    ok &= expect("main screen after the browser as after an original screen, BPM and tempo as before", (a.screen, pictures[0] == pictures[1], a.picture[128 * 81:128 * 105] == row), (MAIN, True, True))
-    a.shot("main")
+    b = Browser(NAMES, track=5, groups=[("Alpha", 0, 4), ("Beta", 4, 3), ("Gamma", 7, 2)])
     new, stock = table(os.path.join(OUT, "DZ12SC.DAT")), table(os.path.join(STOCK, "DZ12SC.DAT"))
     ok &= expect("changed screens", [hex(i) for i in range(32) if new[i] != stock[i]], ["0x11", "0x15", "0x1d"])
 

@@ -1349,8 +1349,6 @@ void vn_tick(int exinf)
         tick_rotate_tasks(exinf);
     if (ready)
         tick();
-    if (beat_busy)
-        beat_tick();
 }
 
 /* ---- the main loop */

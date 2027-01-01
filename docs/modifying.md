@@ -8,7 +8,7 @@ How to change the v2.3 firmware, shown with three changes that already exist as 
 
 The display shows [which firmware is running](#which-firmware-is-running) when the unit is switched on.
 
-> **Status: this page describes version 1.1.013, which has only been simulated, like 1.1.009 to 1.1.012. 1.1.008 and all versions from 1.0 to 1.1.006 have been running on a real turntable** (December 2026); 1.1.007 has not been reported. New in 1.1.009: the [new pitch lock](#new-pitch-lock) sounds better between the kicks, takes over sooner, and works in loops. New in 1.1.010: claps and hats are in time as well. New in 1.1.011: BPM with [two digits after the dot](#beats-per-minute), the [key of the song](#key-of-the-song), and a [beat jump](#beat-jump) with TRIM. New in 1.1.012: the two digits at once, [AIFF files](#wav-files), and BANK - and + in the [song browser](#song-browser). New in 1.1.013: another main screen, [HALO](#main-screen-halo). With 1.1.008 the new pitch lock works well there about 80 % of the time, but [not always](pitch-lock.md#where-the-original-is-still-in-charge). New in 1.1.008 is that the [new pitch lock](#new-pitch-lock) learns the kick of the song. New in 1.1.007 are shorter jumps of the [new pitch lock](#new-pitch-lock), and that it is on from the start. Of what was new in 1.1.005 and 1.1.006, only the [new pitch lock](#new-pitch-lock) has been reported so far: in 1.1.005 it sounded worse than the original, in 1.1.006 it works. The rest of these two versions has only been simulated. What was new in 1.1.004 works there: folders in the song browser, WAV files with 24 bits and with 48 kHz, and scratching with pitch lock. In 1.1.003 the [measurement page](#measurement-page) has given its first figures there; [WAV files](#wav-files) and songs of 320 kbps at +16 % play cleanly; the [song browser](#song-browser) and [artist and title](#artist-and-title) are readable, and [beats per minute](#beats-per-minute) from the tag appear. What was seen, and which points are still open, is listed under [What is known from the real unit](#what-is-known-from-the-real-unit).
+> **Status: this page describes version 1.1.014, which has only been simulated, like 1.1.009 to 1.1.013. 1.1.008 and all versions from 1.0 to 1.1.006 have been running on a real turntable** (December 2026); 1.1.007 has not been reported. New in 1.1.009: the [new pitch lock](#new-pitch-lock) sounds better between the kicks, takes over sooner, and works in loops. New in 1.1.010: claps and hats are in time as well. New in 1.1.011: BPM with [two digits after the dot](#beats-per-minute), and the [key of the song](#key-of-the-song). New in 1.1.012: the two digits at once, [AIFF files](#wav-files), and BANK - and + in the [song browser](#song-browser). New in 1.1.013: another main screen, [HALO](#main-screen-halo). New in 1.1.014: [four more](#the-other-four-main-screens). With 1.1.008 the new pitch lock works well there about 80 % of the time, but [not always](pitch-lock.md#where-the-original-is-still-in-charge). New in 1.1.008 is that the [new pitch lock](#new-pitch-lock) learns the kick of the song. New in 1.1.007 are shorter jumps of the [new pitch lock](#new-pitch-lock), and that it is on from the start. Of what was new in 1.1.005 and 1.1.006, only the [new pitch lock](#new-pitch-lock) has been reported so far: in 1.1.005 it sounded worse than the original, in 1.1.006 it works. The rest of these two versions has only been simulated. What was new in 1.1.004 works there: folders in the song browser, WAV files with 24 bits and with 48 kHz, and scratching with pitch lock. In 1.1.003 the [measurement page](#measurement-page) has given its first figures there; [WAV files](#wav-files) and songs of 320 kbps at +16 % play cleanly; the [song browser](#song-browser) and [artist and title](#artist-and-title) are readable, and [beats per minute](#beats-per-minute) from the tag appear. What was seen, and which points are still open, is listed under [What is known from the real unit](#what-is-known-from-the-real-unit).
 > Everything else has only been simulated. The simulation runs the unit's real programs, not a rewrite of them. Read [Going back to the original firmware](rollback.md) before installing anything.
 
 **[run]** marks results from the simulation.
@@ -36,12 +36,10 @@ This is possible because
 | WAV and AIFF files from the card | | 16 or 24 bits, 44.1 or 48 kHz |
 | Scratching with pitch lock | same pitch at every speed | sounds like a record |
 | Cue pads and loop | for the whole card | for each song, on cards above 2 GB |
-| Main screen | one | HALO, with the song as a ring, or CLASSIC, the original with artist, title and key |
-| Time box of CLASSIC | | also a progress bar |
+| Main screen | one | five to choose from, with artist, title, key, and the song as a ring or a bar |
 | Pitch bend | by hand on the platter | also with two keys |
 | BPM | whole number | two digits after the dot |
 | Key of the song | | from the tag, also at another tempo |
-| Jump by 2 to 16 beats | | with TRIM - and + |
 | DIGITAL OUT | only for discs | also for MP3, WAV and AIFF files from the card |
 | Damaged place in an MP3 file on the card | the song ends there | silence of the same length, then the song goes on |
 | Track names on the display | from SD-Audio | file names |
@@ -94,16 +92,16 @@ From version 1.1.001 on, EXECUTE on the main screen opens a list of all songs on
 
 ### Main screen HALO
 
-From version 1.1.013 on, there are two main screens. **[run]** HALO is there after the update. The one of 1.1.012 is now called CLASSIC; MAIN SCREEN on the last page of the [settings](#settings-and-pitch-bend) changes between them. The layout of HALO was chosen by the owner from mockups.
+HALO is the main screen since version 1.1.013. **[run]** Since 1.1.014 there are [four others](#the-other-four-main-screens); MAIN SCREEN on the last page of the [settings](#settings-and-pitch-bend) changes between them. The layout was chosen by the owner from mockups.
 
-* **In the middle the time, 24 dots high.** Above it song number, artist and title; below it BPM, key, tempo, REC, beat jump, AUTO CUE and cue bank. It shows whatever CLASSIC shows, and all keys do the same.
+* **In the middle the time, 24 dots high.** Above it song number, artist and title; below it BPM, key, tempo, REC, AUTO CUE and cue bank. All keys do what they do in the original.
 * **Around it the song as a ring,** clockwise from the top, with the cue pads and the loop. A mark on the edge goes around as a record does.
 * **Long titles** are written in two lines. What does not fit then takes turns: the first part for four seconds, every other one for two. Nothing runs, because the display is slow. Of 529 songs of the owner, 74 % of the titles and 61 % of the artists can be read at once.
 * **The digits blink** while a song is not ready to play, as in the original, and flash in the last 30 seconds.
 * **The picture changes five to six times a second,** so the frames jump while a song plays. In pause they are exact.
 * **Without a card or disc** the layout is the same: NO SD CARD stands in the place of the title, `-:--` in the place of the time, and the ring is only a thin line. So it is with NO DISC, NO SD AUDIO TRACK, NO CD AUDIO TRACK, and PLEASE WAIT while a card is being read. SD or CD, REM, tempo, REC, AUTO CUE and cue bank stay where they are.
 * **As in the original** are TRACK ERROR, PLEASE WAIT while the sample pads are being moved in memory, and the number and time of all tracks while the unit is stopped. NOW LOADING and SD LID OPEN are screens of their own and have not changed.
-* **Audio CDs** have HALO, too, with `TRACK 02` as the title, but without key and beat jump. **MP3 discs** keep the original screen, because the lengths of their songs are not known in advance.
+* **Audio CDs** have HALO, too, with `TRACK 02` as the title, but without a key. **MP3 discs** keep the original screen, because the lengths of their songs are not known in advance.
 
 | Rows | Contents | Height of the letters |
 |---|---|---|
@@ -114,7 +112,7 @@ From version 1.1.013 on, there are two main screens. **[run]** HALO is there aft
 | 52 to 75 | minutes and seconds. From ten minutes on narrower digits, rows 56 to 75. Dark on light for half of every second in the last 30 seconds | 24, or 20 |
 | 52 to 75, columns 92 to 106 | CD or SD on a light plate, REM with remaining time, frames | 7, 5, 7 |
 | 78 to 86 | BPM on the left, tempo on the right, the key on a light plate between them | 7 |
-| 88 to 96 | REC, size of the beat jump, AUTO: framed, or filled while they are on | 5 |
+| 88 to 96 | REC, AUTO: framed, or filled while they are on | 5 |
 | 98 to 106 | BANK and its number, on a light plate if a cue point is stored there; `AT` if CUE goes to the auto cue point | 7 |
 
 | Distance from the middle | Contents |
@@ -126,17 +124,44 @@ From version 1.1.013 on, there are two main screens. **[run]** HALO is there aft
 
 The text stays within 47.5 dots of the middle, everything together within 61.5. How well it can be read, and whether the mark leaves a trail, can only be seen on the turntable.
 
+### The other four main screens
+
+From version 1.1.014 on, LABEL, STICKER, LOW HORIZON and SKYLINE can be chosen instead of HALO. **[run]** They show the same, also without a card or disc, and on all of them the mark on the edge goes around as a record does. The layouts were chosen by the owner from mockups.
+
+| Screen | |
+|---|---|
+| LABEL | a record label: the song is a straight bar through the spindle hole, and the hole is exactly its middle. Name above it, time below |
+| STICKER | the note a DJ sticks on the label: BPM large and the key twice as large, dark on a light plate, for choosing what fits next |
+| LOW HORIZON | the song rises on the left and sets on the right. Name and time in the sky, a larger BPM on the ground |
+| SKYLINE | the song is a straight bar across the widest part of the display. The time above it, the name below |
+
+* **Artist and title are larger** than on HALO: 10 and 14 dots high instead of 7.
+* **A name that does not fit runs to the left** after two seconds, one dot in every picture, about nine dots a second. Its beginning follows 40 dots behind its end. It is cut off along the round edge, or along the inside of the ring. With letters of this size nearly every title runs.
+* **On a straight bar,** what is left is five rows high and what has been played a thin line. The cue pads stand on it with their numbers, the loop lies below it. If two pads are so close that their numbers touch, the later one covers the other. A pad that is pressed is light for 1.6 seconds.
+* A sign that the large letters do not have, such as `;` or `@`, is written in small ones.
+
+| Rows | LABEL | STICKER | LOW HORIZON | SKYLINE |
+|---|---|---|---|---|
+| song number | along the upper edge | along the upper edge | 21, letters of 5 dots | 109 |
+| artist; title; title without an artist | 23; 36; 29 | 21; 33; 27 | 30; 41; 35 | 81; 93; 87 |
+| the song | bar 61 to 65, columns 9 to 118 without 56 to 71 | bar 79 to 83, columns 11 to 116 | arc from -115 to 115 degrees, horizon in row 83 | bar 72 to 76, columns 9 to 118 |
+| time | 73 to 86, 14 dots high | 88 to 101, 14 dots high | 57 to 80, as on HALO | 38 to 61, as on HALO |
+| BPM, key, tempo | 91 | plate 49 to 68 | 87, BPM 10 dots high | 29 |
+| REC, AUTO | 102 | 105 | 99 | 18 |
+| cue bank | left of the time, below CD or SD | the same | 109 | 10 |
+
+Text stays within 57.5 dots of the middle, or within 47.5 where there is a ring.
+
 ### Artist and title
 
-From version 1.1.002 on, the main screen shows artist and title of the song when the card is selected. **[run]** This and the next sections describe CLASSIC; the names, BPM, key and jumps themselves are the same in [HALO](#main-screen-halo).
+From version 1.1.002 on, the main screen shows artist and title of the song when the card is selected. **[run]** How they look: [HALO](#main-screen-halo), [the other four](#the-other-four-main-screens).
 
 * They come from the ID3 tag (versions 2.2, 2.3 and 2.4, otherwise version 1). What is missing there comes from the file name, if it has the form `Artist - Title.mp3`, with spaces around the first dash. Without such a dash, the
   name is the title and there is no artist.
 * A track number at the beginning of the file name is left out: `01 - `, `1. `, `07 `. A number like `12 ` only counts if the file before begins with `11`, so `50 Cent` stays complete.
-* Both are shown in capitals and with at most 64 characters. A text that does not fit stands still for two seconds and then runs, one dot every 0.1 s (two dots in 1.1.002). Accents are left out; a name in a script that the display does not have, such as Japanese, counts as missing.
-* The track number is small and stands below CUE BANK. With remaining time, `REM` stands to the left of the artist.
+* Both are shown in capitals and with at most 64 characters. Accents are left out; a name in a script that the display does not have, such as Japanese, counts as missing.
 * The song browser still shows and sorts file names.
-* With CD selected, also for MP3 discs, the main screen is the original one, only CUE BANK is two rows higher.
+* An MP3 disc has the original main screen, without any change since 1.1.014.
 
 ### WAV files
 
@@ -188,13 +213,7 @@ From version 1.1.011 on, the main screen shows the musical key from the ID3 tag 
 
 ### Beat jump
 
-From version 1.1.011 on, **TRIM - and TRIM +** jump 16 beats back or forward on the main screen, while the song plays on in time. **[run]** In the original they do nothing there.
-
-* The size stands between REC and AUTO CUE: `<16>`. 2, 4 and 8 can be chosen on the [settings page](#settings-and-pitch-bend). For a second after the key, the box is filled and shows `+16` or `-16`.
-* **Forward, the music has to be in memory already.** At 320 kbps there are normally 8 to 9 seconds, and 16 beats at 125 BPM are 7.7. If it is not there yet, the box stays filled and the jump follows as soon as it is, always on the beat. After 3 seconds it is given up. After a jump by 16 beats it takes about 20 seconds until the next one forward is possible, with 8 beats two follow each other at once (calculated).
-* It is as exact as the tempo is known: with the two digits after the dot within 1 ms, and ten jumps are no worse than one. Before that it uses what has been measured so far, or the whole number of the tag; if that is half a beat per minute wrong, 16 beats are 30 ms wrong.
-* While a loop runs there is no jump, and none across the beginning or the end of a song. In pause it moves the place where the song stands, by the nearest 1/75 s.
-* At the jump the sound fades out and in within about 5 ms, so that it does not click.
+In the versions 1.1.011 to 1.1.013, TRIM - and TRIM + jumped by 2 to 16 beats on the main screen. How it works on the turntable was never reported. It was removed in 1.1.014, because the owner does not need it and its place in the flash was wanted for the main screens. The keys do nothing there again, as in the original.
 
 ### Pitch lock and scratching
 
@@ -208,11 +227,7 @@ In the original, PITCH LOCK keeps the pitch at every speed, so scratching does n
 
 ### Time box as progress bar
 
-From version 1.1.005 on, the box with the time also shows how much of the song has been played, for the card and for audio CDs. **[run]**
-
-* What has been played is dark with bright digits, what is left stays bright. The box drains from left to right, also with remaining time.
-* The scale from S to E below it is gone. In its place are a short mark with a number for every cue pad and a line for the loop, if they are in this song. If two pads are too close for two numbers, only the left one has its number.
-* With an MP3 disc everything is as before, because the lengths of its songs are not known in advance.
+In the versions 1.1.005 to 1.1.013, the box with the time also showed how much of the song had been played, at last only on the screen CLASSIC. It was removed with that screen in 1.1.014. On the new main screens the song is a ring or a bar of its own.
 
 ### Settings and pitch bend
 
@@ -223,9 +238,8 @@ From version 1.1.005 on, the FUNCTION menu has a second page, and since 1.1.011 
 | PITCH BEND | OFF, 1, **2**, 4 % | size of the pitch bend |
 | CUE PADS, LOOP | WHOLE CARD, **EACH SONG** | see [below](#cue-points-for-each-song) |
 | PITCH LOCK | ORIGINAL, **NEW** | see [below](#new-pitch-lock). In 1.1.005 and 1.1.006: **ORIGINAL**, NEW (TEST) |
-| BEAT JUMP | 2, 4, 8, **16** BEATS | see [above](#beat-jump) |
 | SONG KEY | 6A, **Gm** | how the [key](#key-of-the-song) is written |
-| MAIN SCREEN | CLASSIC, **HALO** | see [above](#main-screen-halo), since 1.1.013 |
+| MAIN SCREEN | **HALO**, LABEL, STICKER, LOW HORIZON, SKYLINE | see [above](#main-screen-halo). - goes on in this order, + goes back. In 1.1.013: CLASSIC, **HALO** |
 
 The settings survive switching off. The original firmware ignores and keeps them. Erasing everything with SAMPLE PADS 1 and 4 brings back the values in bold.
 
@@ -415,36 +429,47 @@ A song is loaded with `play_req_goto_track`, the function behind the track keys.
 
 ### Artist and title on the main screen
 
-[`mainscreen.c`](../mod/sc/mainscreen.c) stands between the original main screen and the rest of the program. The original goes on drawing everything; the new code changes the picture before it is shown.
+[`mainscreen.c`](../mod/sc/mainscreen.c) stands between the original main screen and the rest of the program, and asks MD for the names.
 
 | Problem | Solution |
 |---|---|
-| the original draws its large number at every change of the song | it no longer calls `lcd_update` itself, but a new function that first paints the rows of artist and title. So the large number is never visible |
 | a title has only 32 characters, and there is no question for an artist | command 0A has a third argument that the original always sends as 0. 1 to 4 stand for the halves of artist and title |
-| the original shows the title once in place of the progress bar | the event that starts this (300F) does not reach it while the card is selected |
+| the original shows the title once in place of the time | the event that starts this (300F) does not reach it |
 | reading a tag takes time | MD reads it at the first question about a song, which takes [a few milliseconds](../mod/test/test_names.py), and keeps the last one. SC sends one question per pass of its main loop, and none while songs are skipped quickly |
 | pictures of 100 KB and more lie in front of the names in some tags | MD jumps over them. Only in tags with "unsynchronisation" every byte has to be read; there it gives up after 16 KB and uses the file name |
 | PLAY SELECT changes the layout | the original's own events for closing and opening the screen are sent once more, as it does after PLEASE WAIT |
 
 The variables lie in the same buffer as those of the song browser, because only one of the two screens is open at a time.
 
-### The main screen HALO
+### The main screens
 
-[`halo.c`](../mod/sc/halo.c) draws it, dot by dot and only what has changed. What there is to show comes from the same functions as for CLASSIC ([`mainscreen.c`](../mod/sc/mainscreen.c)).
+[`halo.c`](../mod/sc/halo.c) draws all five, dot by dot and only what has changed. What there is to show comes from [`mainscreen.c`](../mod/sc/mainscreen.c). A table says in which rows the parts of a screen are; most functions for drawing are the same for all.
 
 | Problem | Solution |
 |---|---|
-| the original main screen also looks after media, messages and keys, so it cannot be left out | it goes on running, but draws into a hidden picture: all its drawing goes through the pointer `lcd_draw_buffer` (`018a2fc0`). If it has something else to show, the hidden picture is copied to the visible one, except for the messages that HALO shows itself (`ui_main_message` 2 to 5 and 7) |
+| the original main screen also looks after media, messages and keys, so it cannot be left out | it goes on running, but draws into a hidden picture: all its drawing goes through the pointer `lcd_draw_buffer` (`018a2fc0`). If it has something else to show, the hidden picture is copied to the visible one, except for the messages that the new screens show themselves (`ui_main_message` 2 to 5 and 7) |
 | it would draw its time box again and again for nobody | the position in the song nearly stands still for it, in steps of 3.4 s |
-| when the screen is opened it draws directly into the visible picture | the new picture is copied to the hidden one, the visible one is cleared at once, and HALO draws everything again. Without the clearing the original could be seen for 0.3 s when the unit was switched on with a card |
+| when the screen is opened it draws directly into the visible picture | the new picture is copied to the hidden one, the visible one is cleared at once, and everything is drawn again. Without the clearing the original could be seen for 0.3 s when the unit was switched on with a card |
 | a whole picture takes too long for one pass of the main loop | it is drawn in several passes and shown when it is complete |
-| internal RAM is full, but the drawing loops need it | those of HALO and CLASSIC share one place. The right ones are copied when the screen is opened |
-| finding the angle of every dot of the ring takes long | a table for one eighth of a turn; the rest are mirror images. It is calculated once after the unit has been switched on, in about 50 ms, because it would take 1 KB of flash. The numbers for that come from [`make_halo.py`](../mod/make_halo.py) |
+| internal RAM is nearly full, but the drawing loops need it | all five screens use the same four loops: fill an area, copy, draw a letter, draw a part of the ring. 24 bytes are left |
+| a name that runs has to end at a round edge, and must not touch ring and mark | it is drawn into a strip of its own first. From there every row is copied as far as it lies inside |
+| finding the angle of every dot of the ring takes long | a table for one eighth of a turn; the rest are mirror images. It is calculated once after the unit has been switched on, in about 50 ms, because it would take 1 KB of flash. The numbers for that come from [`make_halo.py`](../mod/make_halo.py). LOW HORIZON uses the same dots, but only 164 of the 256 steps of a turn |
 | a narrow 1 would move all other digits | every digit of time, BPM and tempo has a place of the same width |
 
-In the simulation of the complete SC program, with the new pitch lock on, the display takes 18 % of the processor with HALO and 32 % with CLASSIC. One pass of the main loop takes 9 ms on average with HALO and 26 with CLASSIC, so keys are looked after more often. **[run]** The [new pitch lock](#the-new-pitch-lock) worked a little in every pass. With passes that short, too much of its time went into starting, and it never learned the kick. So it now takes its turn every 14 ms or later, about as often as with CLASSIC.
+In the simulation of the complete SC program, with the new pitch lock on: **[run]**
 
-The letters are in [`halo_letters.txt`](../mod/sc/halo_letters.txt), one line for each. Three of the four fonts were made from free ones, see [their licence](../mod/sc/halo_letters_licence.txt).
+| Screen | Display, names stand still | Display, both names run | A pass of the main loop on average: standing, running |
+|---|---|---|---|
+| HALO | 18.4 % of the processor | | 9.6 ms |
+| LABEL | 16.8 % | 24.3 % | 8.6 ms, 12.4 ms |
+| STICKER | 16.8 % | 24.7 % | 8.4 ms, 12.9 ms |
+| LOW HORIZON | 17.9 % | 25.1 % | 9.6 ms, 13.5 ms |
+| SKYLINE | 16.4 % | 24.1 % | 8.4 ms, 12.1 ms |
+| CLASSIC, until 1.1.013 | | 32.5 % | running: 26.2 ms |
+
+The [new pitch lock](#the-new-pitch-lock) worked a little in every pass. With passes as short as these, too much of its time went into starting, and it never learned the kick. So since 1.1.013 it takes its turn every 14 ms or later.
+
+The letters are in [`halo_letters.txt`](../mod/sc/halo_letters.txt), one line for each. All fonts except one were made from free ones, see [their licence](../mod/sc/halo_letters_licence.txt).
 
 ### WAV files, beats per minute, measurements
 
@@ -463,17 +488,12 @@ For the beats per minute, one address in SC's program is changed: where it asks 
 The [measurement page](#measurement-page) consists of [`measure.c`](../mod/src/measure.c) in MD and [`figures.c`](../mod/sc/figures.c) in SC. While a song plays, MD takes the times along the way. The two tests run in task 2 while SC wants nothing, in pieces of at most 0.3 s, so that a request
 is always served first. For the decoder test the frames are marked as "before the beginning of the request": the original then throws their sound away itself, and nothing reaches SC.
 
-### Exact tempo, key and beat jump
+### Exact tempo and key
 
 | Problem | Solution |
 |---|---|
 | the tempo has to be known to 0.003 beats per minute | [`beat.c`](../mod/sc/beat.c) lays a line through the places of the kicks that the [new pitch lock](#the-new-pitch-lock) finds, see [Exact tempo](pitch-lock.md#exact-tempo). If pitch lock is off, `pitch.c` runs in a "quiet" mode: it listens, but leaves the DSP alone |
-| the places in memory change with every jump and every song | every block in memory carries the number of its song and its place in it |
-| the original counts places in 1/75 s, too coarse for a jump on the beat | the DSP can be sent to any sample. The original's player finds out by itself that the place has changed, as long as the music there is in memory |
-| the sound before and behind the jump does not fit together | the interrupt of the 1 ms timer sets the volume to 0, gives the order when it has arrived there, and turns it up again a millisecond later |
-| the DSP carries out the order up to 0.8 ms later | 5 ms later it is checked where the platter is. What is missing is added to the next jump, so that nothing adds up |
-| the player moves the place itself, for example at a cue pad | it pauses the DSP first. Then the beat jump is left out |
-| the original draws BPM, tempo, REC and AUTO CUE at other places | it goes on doing that when a value changes, and [`mainscreen.c`](../mod/sc/mainscreen.c) paints its own rows over it before the picture is shown, as with artist and title |
+| the places in memory change with every cue point and every song | every block in memory carries the number of its song and its place in it |
 
 ### Pitch lock while scratching
 
@@ -582,7 +602,6 @@ In `sc_app`:
 | `00238500` | table of screens, 11 | main screen: artist and title; EXECUTE opens the browser |
 | `00927ac0` | main screen, address of `lcd_update` | the new rows are painted before the picture is shown |
 | `00927af0` | redraw after PLEASE WAIT, address of `ui_main_screen` | same as in the table of screens |
-| `00925128`, `00927060`, `009270a0`, `009270c0`, `009270d8`, `00927108`, `00927120` | main screen, row of CUE BANK and its number | two rows higher |
 | `00238510` | table of screens, 15 | was empty; the browser |
 | `00238530` | table of screens, 1D | FUNCTION menu: page with new settings |
 | `0023844c`, `0023846c`, `0023849c` | table of listeners: keys; screens and timers; EEPROM | pitch bend; cue points for each song; keeps them out of the EEPROM |
@@ -601,7 +620,7 @@ In `sc_app`:
 | Internal RAM, only while an AIFF file or a WAV file with 24 bits or 48 kHz plays | `00003400-0000689b`; reserved up to `000073ff` |
 | Semaphore | 7 (unused by the original) |
 
-New code of SC lies in its flash from `002811e0` to `0028fe9f`; up to `0028ffff` is possible, so only 352 bytes are left. Without the screen CLASSIC it would be about 7 KB more. Its variables are at `018a2fd0-018a380d`, and those of the new pitch lock, of the tempo and the hidden picture and the ring of [HALO](#the-main-screen-halo) at `018d4b40-018fcb3f` and in internal RAM, `00004000-00007bff`. The version with the bit-rate change only contains neither the browser nor artist and title, and does not change pitch lock.
+New code of SC lies in its flash from `002811e0` to `0028fb1f`; up to `0028ffff` is possible, so 1,248 bytes are left. The boot loader would also take a larger file that fills another sector: tried in the simulation with all three flash chips, but never on the turntable. Its variables are at `018a2fd0-018a380d`, and those of the new pitch lock, of the tempo and the hidden picture and the ring of the [main screens](#the-main-screens) at `018d4b40-018fcb3f` and in internal RAM, `00004000-00007bff`. The version with the bit-rate change only contains neither the browser nor artist and title, and does not change pitch lock.
 
 ## What was tested
 
@@ -617,8 +636,8 @@ New code of SC lies in its flash from `002811e0` to `0028fe9f`; up to `0028ffff`
 | [`test_events.py`](../mod/test/test_events.py) | quick cueing, pulling the card while playing, a loose card contact, cue points in other tracks, changing to CD and back, saving pads while a card is selected, a decoder that does not answer, SD-Audio cards and unreadable small cards going to the original code, but never an SDHC card, not even if cards are exchanged while the unit is busy |
 | [`test_version.py`](../mod/test/test_version.py) | the start-up screen, drawn by SC's original code, shows the text of the MD program; it also tells when the MD file is the original or does not answer; everything else on the way to the main screen is as before, and then HALO says that there is no disc |
 | [`test_browse.py`](../mod/test/test_browse.py) | the song browser together with SC's original screens and MD's names: keys, folders, BANK keys, 999 songs, 999 folders, question, pause, auto cue, display angles, card removed, MD silent; it writes only to its own memory; browsing while a song plays leaves no gap, and the chosen song starts with its first block |
-| [`test_halo.py`](../mod/test/test_halo.py) | the main screen HALO: every picture is compared, dot by dot, with one that the test calculates itself from the description on this page: names of all lengths, times, all values and boxes, the ring at many places, cue pads and loops, up to 4,995 songs, audio CD, no card, no disc, and media without songs. From power-on, with and without a card, the main screen of the original never appears, not even for a moment. Other messages, MP3 discs and CLASSIC look as before. The original underneath does not draw a single visible dot; memory, stack and time |
-| [`test_names.py`](../mod/test/test_names.py) | artist and title: tags of all versions and encodings, also damaged ones and with pictures, and file names; SC's original main screen with the new lines (CLASSIC): running text, remaining time, quick changes, browser, PLEASE WAIT, card removed or changed, CD, 999 songs, MD silent or older; the row of BPM, key and tempo and the boxes below it, dot for dot in 20 situations; everything else on the screen is as in the original; reading tags while a song plays leaves no gap |
+| [`test_halo.py`](../mod/test/test_halo.py) | the five main screens: every picture is compared, dot by dot, with one that the test calculates itself from the description on this page: names of all lengths, every single step of names that run, times, all values and boxes, the ring or the bar at many places, cue pads and loops, up to 4,995 songs, audio CD, no card, no disc, and media without songs. From power-on, with and without a card, the main screen of the original never appears, not even for a moment. Other messages and MP3 discs look as in the original. TRIM does nothing. The menu goes through all five. The original underneath does not draw a single visible dot; memory, stack and time |
+| [`test_names.py`](../mod/test/test_names.py) | artist and title: tags of all versions and encodings, also damaged ones and with pictures, and file names; which questions SC asks MD and when: quick changes, browser, card removed or changed, 4,995 songs, MD silent or older; the value of the tag as BPM; reading tags while a song plays leaves no gap |
 | [`test_wav.py`](../mod/test/test_wav.py) | WAV and AIFF files of all accepted kinds, some of them written by ffmpeg: every sample arrives at SC as expected, also from a fragmented file; tones and speed with 48 kHz; files that cannot be used are refused; changes between WAV and MP3, also in the middle of a request; unreadable sectors, card pulled out; SC's original player plays a card with both kinds without a gap; the identity of a card without WAV files is the same as in 1.1.002, and with files of 16 bits and 44.1 kHz as in 1.1.003 |
 | [`test_pitchlock.py`](../mod/test/test_pitchlock.py) | scratching with pitch lock, with SC's real DSP program: no click, pitch like a record, return after half a second; corrections by hand, tempo RESET, INSTANT CHANGE, pause, saving pads and pitch lock off give the same values for the DSP as the original |
 | [`test_measure.py`](../mod/test/test_measure.py) | the figures agree with times taken from outside; both tests, also interrupted by requests, with a decoder that hangs and a card that is pulled out; nothing of the decoder test reaches SC; the page at all display angles, with large numbers, with MD silent or older |
@@ -628,8 +647,8 @@ New code of SC lies in its flash from `002811e0` to `0028fe9f`; up to `0028ffff`
 | [`test_points.py`](../mod/test/test_points.py) | cue pads and loop follow the song with SC's original keys, player requests and EEPROM code; quick changes; question, YES, NO, no answer; MD silent; in the part `together`, both real programs with a card |
 | [`test_settings.py`](../mod/test/test_settings.py) | both pages in the FUNCTION menu, no text hidden by the key legend at any display angle, storage in the EEPROM, pitch bend at all tempos, with RESET, in reverse and with effects on |
 | [`test_pitch.py`](../mod/test/test_pitch.py) | SC's real code plans the jumps for 19 test songs: 2 of 296 kicks damaged. Loops, audio that arrives slowly, flaws between the kicks, claps and hats in time, a missing kick. With the real DSP program, the sound is the calculated one. Cue points, tempo changes, scratching, pause; nobody else uses the memory it takes. In the parts `clock_...`, every instruction takes the time that it needs on the unit: with 5 to 60 ms for a pass of the main loop no jump comes too late, and if there is far too little time, the original does them all |
-| [`test_beat.py`](../mod/test/test_beat.py) | tempo and beat jump with the complete SC program in real time: the value of the tag at once, then 125 and 123.4 beats per minute exact to 0.01, with pitch lock on and off; songs whose tag is missing, wrong or counted twice as fast; the detector stops when the tempo is known; jumps with the keys land within 2 ms, also when MD delivers only 1.35 times as fast as the music, and the music never stops. With SC's real DSP program: 0.2 ms beside the beat, 1.3 ms of silence, no click |
-| [`test_whole.py`](../mod/test/test_whole.py) | the same with the complete SC program: kernel, all tasks, interrupts, display. The new pitch lock is in charge after two seconds, on the main screen and on the measurement page, also with slower memory than assumed; 0 of 25 kicks damaged at +7 %, all within 5 ms. Cue pads react 3 ms later than with the original pitch lock. Loops set with the keys, and a push of the platter |
+| [`test_beat.py`](../mod/test/test_beat.py) | the tempo with the complete SC program in real time: the value of the tag at once, then 125 and 123.4 beats per minute exact to 0.01, with pitch lock on and off; songs whose tag is missing, wrong or counted twice as fast; the detector stops when the tempo is known |
+| [`test_whole.py`](../mod/test/test_whole.py) | the same with the complete SC program: kernel, all tasks, interrupts, display. The new pitch lock is in charge after two seconds, on the main screen and on the measurement page, also with slower memory than assumed; 0 of 25 kicks damaged at +7 %, all within 6 ms, also on the four other main screens while artist and title run. Cue pads react 3 ms later than with the original pitch lock. Loops set with the keys, and a push of the platter |
 | [`test_repair.py`](../mod/test/test_repair.py) | damaged MP3 files with constant and variable bit rate, mono and stereo: the sound behind the damage is that of ffmpeg, at the right time, and nothing is louder than the song. Missing pieces, unreadable sectors, a card that fails completely, WAV files |
 | [`test_output.py`](../mod/test/test_output.py) | DIGITAL OUT is open for files and closed for SD-Audio, messages and an older MD program; PLAY SELECT, other cards, card removed |
 | [`simulate_update.py`](../analysis/scripts/simulate_update.py), [`rollback_test.py`](../analysis/scripts/rollback_test.py) | the file is accepted by the updater, and the original can be put back |

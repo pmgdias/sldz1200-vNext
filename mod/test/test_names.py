@@ -1,4 +1,4 @@
-"""Artist and title on the main screen: MD's reading of the tags, and SC's screen CLASSIC with the answers of the complete MD program. The other screen: test_halo.py.
+"""Artist, title, BPM and key from the tags: how MD reads them, and how SC asks for them. What the main screens make of them: test_halo.py.
 
     python test_names.py [part ...] [--save FOLDER]        --save: writes the pictures as PNG files (needs the package pillow)
 """
@@ -162,8 +162,6 @@ SONGS = [("", ""), ("Harbour Lights", "Second Floor"), ("Harbour Lights", "Late 
 
 
 class Screen(Browser):
-    HALO = False
-
     def __init__(self, songs=SONGS, bpm=(), key=(), **k):
         self.songs, self.parts, self.bpm, self.key = songs, [], dict(bpm), dict(key)      # {track: value}; key: number as in tags.c
         super().__init__([t for _, t in songs], **k)
@@ -181,14 +179,19 @@ class Screen(Browser):
         return super().answer(code, a)
 
 
-def dots(b, rows, columns=(0, 128)):
-    p = b.picture
-    return [bytes(p[128 * y + columns[0]:128 * y + columns[1]]) for y in range(*rows)]
-
-
 def far(b, rows):
     p = b.picture
     return max((((x - 63.5) ** 2 + (y - 63.5) ** 2) ** 0.5 for y in range(*rows) for x in range(128) if p[128 * y + x]), default=0)
+
+
+def layer(b):
+    """the visible picture before it is turned"""
+    return bytes(b.uc.mem_read(b.at["lcd_base_layer"], 0x4000))
+
+
+def rows(b, y, end):
+    """inside of the ring"""
+    return bytes(layer(b)[128 * j + x] for j in range(y, end) for x in range(128) if (x - 63.5) ** 2 + (j - 63.5) ** 2 < 47.5 ** 2)
 
 
 def symbols():
@@ -196,259 +199,55 @@ def symbols():
     return symbols()
 
 
-def row(b, whole=None, part=None, key="", tempo="0.0", jump="", lit=False, auto=False, rec=False):
-    """rows 81 to 104 as in the table of docs/backlog.md, F44 to F46, with the fonts and pictures of the original"""
-    p = [bytearray(128) for _ in range(128)]
-
-    def put(x, y, rows, v=1):
-        for j, r in enumerate(rows):
-            for i, d in enumerate(r):
-                if d:
-                    p[y + j][x + i] = v
-
-    def glyph(font, c):
-        w, h, _, _, at = struct.unpack("<4HI", b.uc.mem_read(0x1D0A00 + 20 * font, 12))
-        return [[g >> (7 - x) & 1 for x in range(w)] for g in b.uc.mem_read(at + (ord(c) - 32) * h, h)]
-
-    def small(x, y, text):
-        for i, c in enumerate(text):
-            g = b.call(symbols()["small_glyph"], ord(c))
-            put(x + 5 * i, y, [[g >> (27 - 4 * j - k) & 1 for k in range(4)] for j in range(7)])
-
-    def picture(x, y, n):
-        w, h, at = struct.unpack("<HHI", b.uc.mem_read(0x235EA4 + 8 * n, 8))
-        dots = b.uc.mem_read(at, w * h)
-        put(x, y, [[d == 1 for d in dots[w * j:w * j + w]] for j in range(h)])
-    put(35, 81, [[int(c) for c in r] for r in ("11001100101", "10101010111", "11001100101", "10101000101", "11001000101")])
-    if whole:
-        for i, c in enumerate(f"{whole:3d}"):
-            if c != " ":
-                put(9 + 8 * i + (i == 0 and c == "1"), 82, glyph(15, c))
-        if part is not None:
-            put(35, 92, [[1, 1]] * 2)
-            small(38, 87, f"{part:02d}")
-    if key:
-        n = len(key)
-        put(61 - 3 * n, 82, [[1] * (6 * n + 3)] * 11)
-        for i, c in enumerate(key):
-            put(62 - 3 * n + 6 * i, 84, glyph(3, c), 0)
-    digits, sign = tempo.lstrip("+-"), tempo[0] if tempo[0] in "+-" else ""
-    end, places = (82, (83, 94, 102)) if digits[1] == "." and len(digits) == 4 else (90, (91, 102))
-    if len(digits) == 4 and digits[2] == ".":
-        end, places = (85, (84, 91, 102)) if digits[0] == "1" else (82, (83, 91, 102))
-    for x, c in zip(places, digits.replace(".", "")):
-        put(x, 82, glyph(15, c))
-    put(92 if places[1] == 94 else 100, 92, [[1, 1]] * 2)
-    if sign:
-        put(end - 6, 82, glyph(15, sign))
-    put(110, 82, glyph(13, "%"))
-    picture(20, 95, 11 if rec else 19)
-    picture(70, 95, 8 if auto else 18)
-    if jump:
-        small(43 + (23 - 5 * len(jump)) // 2, 96, jump)
-        for y in range(95, 104):
-            for x in range(43, 65):
-                p[y][x] = p[y][x] ^ 1 if lit else p[y][x] | (y in (95, 103) or x in (43, 64))
-    return [bytes(r) for r in p[81:105]]
-
-
-def layout():
-    """BPM with two digits, key, tempo, boxes: every value at its place, also right after it has changed"""
-    MINOR, CARD = 12, 0x1000000
-    b = Screen(track=1, bpm={1: 125, 2: 95, 3: 161}, key={1: 7 + MINOR, 2: 6, 3: 1 + MINOR})
-
-    def player(track, half=0):
-        """what the playback task would do; half: as if the unit had measured this song before"""
-        b.uc.mem_write(b.at["play_track_id"], struct.pack("<I", CARD | track))
-        if half:
-            b.uc.mem_write(symbols()["results"], struct.pack("<3I", CARD | track, b.get(3), round(1323000 * 256 / half)))
-        b.set(5, track)
-
-    def check(what, **k):
-        got = dots(b, (81, 105)) == row(b, **k)
-        if not got:
-            b.shot("BAD " + what.strip())
-        return expect(what, (got, far(b, (81, 105)) < 62.5), (True, True))
-    b.set(0x0B, 1)
-    b.run(60)
-    ok = check("no tempo known: no jump", key="Gm")
-    b.set(0x0A, 125)
-    b.run(60)
-    ok &= check("measured by the original: a whole number", whole=125, key="Gm")
-    player(1)
-    b.run(700)
-    ok &= check("value of the tag: two digits at once", whole=125, part=0, key="Gm", jump="<16>")
-    b.set(8, 10350)
-    b.run(60)
-    ok &= check("  and with the tempo, before anything is measured", whole=129, part=38, key="Abm", tempo="+3.5", jump="<16>")
-    b.set(8, 10000)
-    b.shot("row 125")
-    player(2)
-    b.set(0x0A, 95)
-    b.run(700)
-    ok &= check("below 100, another key", whole=95, part=0, key="F#", jump="<16>")
-    player(1, 125.30)
-    b.set(0x0A, 125)
-    b.run(700)
-    ok &= check("measured before: two digits at once", whole=125, part=30, key="Gm", jump="<16>")
-    b.shot("row 125.30")
-    for percent, whole, part, key, shown in ((10600, 132, 82, "Abm", "+6.0"), (9400, 117, 78, "F#m", "-6.0"), (11600, 145, 35, "Bbm", "+16.0"), (8800, 110, 26, "Fm", "-12.0"), (10005, 125, 36, "Gm", "+0.0")):
-        b.set(8, percent)
-        b.set(0x0A, round(125 * percent / 10000))
-        b.run(60)
-        ok &= check(f"tempo {shown}: key and BPM follow", whole=whole, part=part, key=key, tempo=shown, jump="<16>")
-    b.set(0x0B, 0)
-    b.set(8, 10625)
-    b.run(60)
-    ok &= check("range 8 %: two digits", whole=133, part=13, key="Abm", tempo="+6.25", jump="<16>")
-    b.shot("row +6.25")
-    b.set(0x0C, 1)
-    b.run(60)
-    ok &= check("pitch lock: the key stays", whole=133, part=13, key="Gm", tempo="+6.25", jump="<16>")
-    b.set(9, 1)
-    b.run(60)
-    ok &= check("RESET", whole=125, part=30, key="Gm", tempo="0.00", jump="<16>")
-    b.set(0x0B, 3)
-    b.set(9, 0)
-    b.set(8, 5000)
-    b.set(0x0A, 63)
-    b.run(60)
-    ok &= check("-50 %", whole=62, part=65, key="Gm", tempo="-50.0", jump="<16>")
-    b.shot("row -50")
-    b.set(0x0C, 0)
-    b.set(8, 10000)
-    b.set(0x0A, 125)
-    b.set(0x1D, 1)
-    b.set(0x15, 4)
-    b.run(60)
-    ok &= check("AUTO CUE on, recording", whole=125, part=30, key="Gm", jump="<16>", auto=True, rec=True)
-    b.set(0x1D, 0)
-    b.set(0x15, 0)
-    b.set(0x23, 1)
-    b.run(60)
-    ok &= check("a loop runs: no jump, the other boxes stay", whole=125, part=30, key="Gm")
-    b.set(0x23, 0)
-    b.press(0x100D)
-    ok &= check("TRIM + : the box is filled", whole=125, part=30, key="Gm", jump="+16", lit=True)
-    b.shot("row jump")
-    b.press(0x100E)
-    ok &= check("TRIM - ", whole=125, part=30, key="Gm", jump="-16", lit=True)
-    b.run(4500)
-    ok &= check("  and back", whole=125, part=30, key="Gm", jump="<16>")
-    b.press(EXECUTE)
-    b.uc.mem_write(b.at["cfg_block"] + 12, struct.pack("<I", (0xFFFFFF1F | 1 << 5) & ~test_browse.CLASSIC))
-    b.press(PREVIOUS)
-    b.run(700)
-    ok &= check("back from another screen, now with 4 beats and the key as 6A", whole=125, part=30, key="6A", jump="<4>")
-    b.call(0x927A70)
-    b.call(0x9277F0)
-    b.run(1000)
-    ok &= check("after PLEASE WAIT", whole=125, part=30, key="6A", jump="<4>")
-    return ok
-
-
-def look():
+def questions():
+    """which questions SC asks MD, and when"""
     ok = True
     for i in range(len(SONGS)):
-        b, old = Screen(track=i), Screen(track=i, sc=OLD)
+        b = Screen(track=i)
         b.run(500)
         b.shot(f"song{i}")
         ok &= expect(f"song {i}: asked once for every part", b.parts, [(i, 1)] + [(i, 2)] * (len(SONGS[i][0]) >= 32) + [(i, 3), (i, 5)])
-        old.run(500)
-        b.run(1)
-        ok &= expect("  CD and SD as in the original, new rows for BPM and tempo", (dots(b, (0, 19)) == dots(old, (0, 19)), dots(b, (81, 105)) == row(b, tempo="0.00")), (True, True))       # range 8 %
-        ok &= expect("  CUE BANK two rows higher", dots(b, (105, 113)) == dots(old, (107, 115)), True)
-        ok &= expect("  inside the visible circle", (far(b, (19, 44)) < 62.5, far(b, (105, 128)) < 60), (True, True))
-        ok &= expect("  artist, title", (any(map(any, dots(b, (20, 31)))), any(map(any, dots(b, (31, 44))))), tuple(bool(t) for t in SONGS[i]))
-    b = Screen(track=2)
-    b.run(300)
-    first, text = dots(b, (31, 44)), []
-    for _ in range(400):                                       # one pass takes 30 s: 2 s of rest and 280 dots
-        b.run(100)
-        text.append(dots(b, (31, 44)))
-    ok &= expect("a long title runs and comes back to the beginning", (len(set(map(tuple, text))) > 250, text.count(first) > 25), (True, True))
-    ok &= expect("  the title of the original does not appear in the scale", dots(b, (70, 78)) == dots(Screen(track=1), (70, 78)), True)
-    return ok
-
-
-def remain():
+    names = lambda b: rows(b, 28, 51)                          # without the ring, which shows the place in the song
     b = Screen(track=1)
-    b.run(300)
-    a = dots(b, (19, 44))
-    b.set(7, 1)
-    b.run(300)
-    b.shot("remain")
-    c = dots(b, (19, 44))
-    ok = expect("remaining time: REM beside the artist, title as before", (a[:12] != c[:12], any(any(r[19:33]) for r in c[:12]), a[12:] == c[12:]), (True, True, True))
-    b.set(7, 0)
-    b.run(300)
-    ok &= expect("and back", dots(b, (19, 44)) == a, True)
-    return ok
-
-
-def changes():
-    ok = True
-    b = Screen(track=1)
-    b.run(300)
+    b.run(700)
+    old = names(b)
     b.parts.clear()
     n = len(b.pictures)
     b.set(5, 2)
     b.set(6, 0)
-    b.run(60)
-    ok &= expect("next song: the old names are gone at once", any(map(any, dots(b, (19, 44)))), False)
-    b.run(600)
-    ok &= expect("  new ones asked for", b.parts, [(2, 1), (2, 3), (2, 5)])
-    seen = {bytes(p[128 * 19:128 * 44]) for _, p in b.pictures[n:]}
-    ok &= expect("  shown in between: nothing but the empty rows and the new names", len(seen), 2)
+    b.run(1200)
+    ok &= expect("next song: new names are asked for", b.parts, [(2, 1), (2, 3), (2, 5)])
+    want = Screen(track=2)
+    want.run(700)
+    ok &= expect("  and shown", (names(b) == names(want), names(b) != old), (True, True))
     b.parts.clear()
     for t in (3, 4, 5, 1, 2, 3, 4):                            # key held
         b.set(5, t)
         b.run(100)
-    b.run(500)
+    b.run(900)
     ok &= expect("quick changes: only the last song is asked for", b.parts, [(4, 1), (4, 3), (4, 5)])
-    before = dots(b, (0, 128))
-    b.call(0x927A70)                                           # pad memory is moved: PLEASE WAIT, then the main screen is drawn again
-    ok &= expect("PLEASE WAIT: names stay", (dots(b, (19, 43)) == before[19:43], dots(b, (43, 70)) != before[43:70]), (True, True))
-    old = Screen(track=4, sc=OLD)
-    old.call(0x927A70)
-    ok &= expect("  message as in the original", dots(b, (43, 70)) == dots(old, (43, 70)), True)
-    b.call(0x9277F0)
-    b.run(1000)
-    ok &= expect("  and afterwards", (dots(b, (0, 44)) == before[:44], dots(b, (69, 128)) == before[69:]), (True, True))
+    before = names(b)
     b.press(EXECUTE)
     b.shot("browser")
     ok &= expect("browser", b.screen, BROWSER)
-    before = dots(Screen(track=4), (19, 44))
     b.press(PREVIOUS)
-    b.run(300)
-    ok &= expect("back from the browser: names are there again", (b.screen, dots(b, (19, 44)) == before), (MAIN, True))
+    b.run(900)
+    ok &= expect("back from the browser: names are there again", (b.screen, names(b) == before), (MAIN, True))
     b.set(0x400B, 0)
     b.set(2, 0xFFFFFFFF)
     b.set(0x4010, 0)
-    b.run(300)
-    b.shot("nocard")
-    ok &= expect("card removed: no names, no number", (any(map(any, dots(b, (19, 43)))), any(map(any, dots(b, (114, 123))))), (False, False))
-    old.set(0x400B, 0)
-    old.set(2, 0xFFFFFFFF)
-    old.set(0x4010, 0)
-    old.run(300)
-    ok &= expect("  NO SD CARD as in the original", dots(b, (43, 70)) == dots(old, (43, 70)), True)
+    b.run(600)
     b.songs = [("New", "Card")] * 6
     b.set(0x4010, 1)
     b.set(2, 1)
     b.set(0x400B, 1)
     b.set(5, 4)
-    b.run(1000)
-    ok &= expect("another card, same number of the song: new names", dots(b, (19, 44)) not in (before, [bytes(128)] * 25), True)
-    big = Screen([("A", f"Song {i}") for i in range(999)], track=998)
-    big.run(300)
-    big.shot("999")
-    ok &= expect("999 songs: number inside the circle", 0 < far(big, (114, 124)) < 61, True)
+    b.run(1500)
+    ok &= expect("another card, same number of the song: new names", names(b) != before, True)
     for track, name in ((4994, "4995"), (999, "1000 of 4995"), (5, "6 of 4995")):
         big = Screen([("A", f"Song {i}") for i in range(4995)], track=track)
-        big.run(400)
-        big.shot(name)
-        ok &= expect(f"song {name}: names of the right song, number inside the circle", (big.parts[0], 0 < far(big, (113, 124)) < 61), ((track, 1), True))
+        big.run(600)
+        ok &= expect(f"song {name}: names of the right song", big.parts[0], (track, 1))
     return ok
 
 
@@ -500,135 +299,9 @@ def beats():
     return ok
 
 
-# ---- the time box as progress bar
-
-LENGTH = 75 * 375                                              # of the song, see Browser
-DIGITS = ("010110010010111", "110001010100111", "110001010001110", "101101111001001")
-
-
-def column(frame, length=LENGTH):
-    return min(frame * 116 // length, 115)
-
-
-def drained(old, frame, length=LENGTH):
-    """rows 43 to 69 of the original, with the part that has been played inverted"""
-    rows = [bytearray(r) for r in dots(old, (43, 70))]
-    for y in range(45, 68):
-        for x in range(6, 6 + column(frame, length)):
-            rows[y - 43][x] ^= 1
-    return [bytes(r) for r in rows]
-
-
-def marks(pads=(), loop=None, length=LENGTH):
-    """rows 69 to 80 as they should look. pads = [(number, frame)], loop = (first frame, last frame)"""
-    rows, following = [bytearray(128) for _ in range(12)], 0
-    for x in range(column(loop[0], length), column(loop[1], length) + 1) if loop else ():
-        rows[1][6 + x] = rows[2][6 + x] = 1
-    for x, n in sorted((column(f, length), n) for n, f in pads):
-        rows[1][6 + x] = rows[2][6 + x] = 1
-        if x >= following:
-            following = x + 4
-            for i, dot in enumerate(DIGITS[n - 1]):
-                rows[4 + i // 3][5 + x + i % 3] |= dot == "1"
-    return [bytes(r) for r in rows]
-
-
 def set_point(b, first, track, frame):
     for i, v in enumerate((0, track, frame)):
         b.set(first + i, v)
-
-
-def pair(**k):
-    return Screen(track=1, **k), Screen(track=1, sc=OLD, **k)
-
-
-def disc(medium):
-    both = pair(medium=medium)
-    for b in both:
-        b.set(0x12, 0)
-        b.set(0x400F, 1)
-        b.run(3000)
-        b.set(0x3001, MAIN)
-        b.run(300)
-    return both
-
-
-def box():
-    ok = True
-    for what, (b, old) in (("card", pair()), ("audio CD", disc(0))):
-        def both(ms, units=(b, old)):
-            for x in units:                                    # in step, or the digits flash at different times
-                x.run(ms)
-        for x in (b, old):
-            x.run(300)
-        ok &= expect(f"{what}: numbers are shown", (b.screen, any(map(any, dots(old, (45, 46))))), (MAIN, True))
-        good = []
-        for frame in (0, 75 * 3, 75 * 73, 75 * 200, 75 * 100, 75 * 2, 75 * 344):                    # also backwards
-            for x in (b, old):
-                x.set(6, frame)
-                x.run(150)
-            good.append((dots(b, (43, 70)) == drained(old, frame), dots(b, (69, 81)) == marks()))
-        ok &= expect("  drained up to the position, no scale below", good, [(True, True)] * 7)
-        b.shot("box " + what)
-        for x in (b, old):
-            x.set(7, 1)
-            x.run(300)
-        ok &= expect("  remaining time: the same way", dots(b, (43, 70)) == drained(old, 75 * 344), True)
-        for x in (b, old):
-            x.set(6, 75 * 350)
-        seen, same = [], True
-        for _ in range(40):                                    # the digits flash
-            for x in (b, old):
-                x.run(48)
-            seen.append(dots(b, (43, 70)))
-            same &= seen[-1] == drained(old, 75 * 350)
-        ok &= expect("  last 30 s: flashes like the original", (same, len(set(map(tuple, seen))) > 1), (True, True))
-        for x in (b, old):
-            x.set(7, 0)
-            x.set(6, 75 * 150)
-        pads = [(1, 75 * 20), (2, 75 * 30), (3, 75 * 180), (4, LENGTH - 1)]
-        for n, frame in pads:
-            set_point(b, 0x28 + 3 * n, 1, frame)
-        both(200)
-        ok &= expect("  four cue pads; 1 and 2 are too close for two numbers", dots(b, (69, 81)) == marks(pads), True)
-        set_point(b, 0x24, 1, 75 * 200)
-        both(100)
-        ok &= expect("  loop without an end: nothing", dots(b, (69, 81)) == marks(pads), True)
-        set_point(b, 0x27, 1, 75 * 260)
-        both(200)
-        ok &= expect("  loop", dots(b, (69, 81)) == marks(pads, (75 * 200, 75 * 260)), True)
-        b.shot("marks " + what)
-        set_point(b, 0x2B, 2, 75 * 20)                          # pad 1 belongs to another song now
-        b.set(0x30, 0xFFFFFF)                                  # pad 2 is erased
-        both(200)
-        ok &= expect("  only points of this song", dots(b, (69, 81)) == marks(pads[2:], (75 * 200, 75 * 260)), True)
-        ok &= expect("  inside the visible circle", far(b, (69, 81)) < 62.5, True)
-        for x in (b, old):
-            x.set(5, 2)
-            x.set(0x58, 75 * 60)
-            x.set(6, 75 * 15)
-            x.run(1000)
-        ok &= expect("  next song: its own points and length", (dots(b, (43, 70)) == drained(old, 75 * 15, 75 * 60), dots(b, (69, 81)) == marks([(1, 75 * 20)], length=75 * 60)), (True, True))
-        for x in (b, old):
-            x.call(0x927A70)
-        ok &= expect("  PLEASE WAIT as in the original", dots(b, (43, 70)) == dots(old, (43, 70)), True)
-        for x in (b, old):
-            x.call(0x9277F0)
-            x.run(1000)
-        ok &= expect("  and afterwards", (dots(b, (43, 70)) == drained(old, 75 * 15, 75 * 60), dots(b, (69, 81)) == marks([(1, 75 * 20)], length=75 * 60)), (True, True))
-    b, old = pair()
-    set_point(b, 0x2B, 1, 0)
-    set_point(b, 0x2E, 1, LENGTH - 1)
-    for x in (b, old):
-        x.run(300)
-        x.set(0x400B, 0)
-        x.set(2, 0xFFFFFFFF)
-        x.set(0x4010, 0)
-        x.run(500)
-    ok &= expect("card removed: message as in the original, no marks left", dots(b, (43, 81)) == dots(old, (43, 81)), True)
-    b, old = disc(2)
-    ok &= expect("MP3 disc: as in the original", dots(b, (0, 105)) == dots(old, (0, 105)), True)
-    return ok
 
 
 def silent():
@@ -641,82 +314,11 @@ def silent():
     ok = expect("MD does not answer: the five attempts of the original, then no more", ([p for p in asked if p], b.screen), ([1] * 5, MAIN))
     b = Screen(track=1, ask=lambda code, a: b"\xFF" * 32 if code == 0x0A else 0)
     b.run(10000)
-    ok &= expect("titles not known: nothing drawn", any(map(any, dots(b, (19, 44)))), False)
+    ok &= expect("titles not known: nothing drawn", any(rows(b, 28, 51)), False)
     b = Screen(track=1, ask=lambda code, a: b"Title".ljust(32, b"\0") if code == 0x0A else 0)
     b.run(500)
-    ok &= expect("an older MD program: only the title", (any(map(any, dots(b, (20, 31)))), any(map(any, dots(b, (31, 44))))), (False, True))
+    ok &= expect("an older MD program: only the title", (any(rows(b, 28, 35)), any(rows(b, 35, 46))), (False, True))        # without an artist, a short title begins in row 35
     return ok
-
-
-def cd():
-    """CD selected: as in the original, except for CUE BANK"""
-    ok = True
-    for what, medium in (("audio CD", 0), ("MP3 disc", 2)):
-        pictures = []
-        for sc in (NEW, OLD):
-            b = Screen(track=1, medium=medium, sc=sc)
-            b.set(0x12, 0)
-            b.set(0x400F, 1)
-            b.run(3000)
-            b.set(0x3001, MAIN)                                # NOW LOADING would stay, because no disc answers here
-            b.run(300)
-            for i in (5, 7, 0x1D):
-                b.set(i, 1 if i != 5 else 3)
-                b.set(0x3001, MAIN)
-                b.run(700)
-            pictures.append(b)
-        b, old = pictures
-        b.shot("disc" + str(medium))
-        ok &= expect(f"{what}: main screen with the word TRACK", (b.screen, old.screen, any(any(r[15:46]) for r in dots(b, (29, 36)))), (MAIN, MAIN, True))
-        ok &= expect("  picture above CUE BANK, for the audio CD without time box and scale", [dots(b, r) == dots(old, r) for r in (((0, 43), (81, 105)) if medium == 0 else ((0, 105),))],
-                     [True, True] if medium == 0 else [True])
-        ok &= expect("  CUE BANK two rows higher, nothing below", (dots(b, (105, 114)) == dots(old, (107, 116)), any(map(any, dots(b, (114, 128))))), (True, False))
-        b.set(2, 1)
-        b.set(0x12, 1)
-        b.set(0x3001, MAIN)
-        b.run(1500)
-        ok &= expect("  PLAY SELECT to the card: names and small number", (any(map(any, dots(b, (31, 44)))), any(map(any, dots(b, (114, 123))))), (True, True))
-        b.set(7, 0)
-        b.set(0x12, 0)
-        b.set(2, medium)
-        b.set(0x3001, MAIN)
-        old.set(7, 0)
-        b.run(1500)
-        old.run(1500)
-        ok &= expect("  and back: TRACK and its number again", (dots(b, (19, 44)) == dots(old, (19, 44)), any(map(any, dots(b, (114, 128))))), (True, False))
-    return ok
-
-
-def surroundings():
-    """memory, stack and time"""
-    b = Screen(track=2)
-    allowed = [(0x4000, 0x3C00), (b.at["lcd_bmp_file"], 2110), (b.at["lcd_base_layer"], 0x4000), (0x17C0000 - 0x2000, 0x2000), (0x18D4B40, 0x28000)]
-    wrong, count = set(), [0]
-
-    def written(uc, access, address, size, value, _):
-        pc = uc.reg_read(UC_ARM_REG_PC)
-        if (0x2811E0 <= pc < 0x290000 or 0x4000 <= pc < 0x7C00) and (address % size or not any(start <= address and address + size <= start + n for start, n in allowed)):
-            wrong.add((hex(pc), hex(address)))
-    b.uc.hook_add(UC_HOOK_MEM_WRITE, written)
-    b.lowest = 0x17C0000
-    for angle in range(4):
-        b.set(0x0E, angle)
-        for t in (3, 5, 2):
-            b.set(5, t)
-            b.run(4000)
-        b.shot(f"angle{angle}")
-        b.set(7, angle & 1)
-    ok = expect("writes outside its own memory, the picture and the stack", wrong, set())
-    print(f"         {0x17C0000 - b.lowest} bytes of the stack used")
-    ok &= expect("less than 2 KB of the stack used (8 KB are there)", b.lowest > 0x17C0000 - 2048, True)
-    b.uc.hook_add(UC_HOOK_CODE, lambda *_: count.__setitem__(0, count[0] + 1), begin=0x281000, end=0x28FFFF)
-    most = 0
-    for _ in range(600):
-        count[0] = 0
-        b.run(6)
-        most = max(most, count[0])
-    print(f"         {most} instructions in flash in one pass at most")
-    return ok & expect("one pass is short, because keys and platter wait for it", most < 60000, True)
 
 
 def together():
@@ -737,9 +339,9 @@ def together():
     for track, (artist, title) in enumerate([("Harbour Lights", "Second Floor"), (LONG[:20], "From the Name")]):
         b = Real([("", "")] * 2, track=track)
         want = Screen([(artist, title)] * 2, track=track)
-        b.run(400)
-        want.run(400)
-        ok &= expect(f"{artist} / {title}", dots(b, (19, 44)) == dots(want, (19, 44)), True)
+        b.run(700)
+        want.run(700)
+        ok &= expect(f"{artist} / {title}", rows(b, 28, 51) == rows(want, 28, 51), True)
     return ok & expect("questions with the new argument", {1, 3} <= set(parts), True)
 
 
@@ -775,7 +377,7 @@ def playing():
     return ok & (md.slowest < 400)
 
 
-PARTS = dict(tags=tags, bpm=bpm, layout=layout, beats=beats, counting=counting, look=look, remain=remain, changes=changes, box=box, silent=silent, cd=cd, surroundings=surroundings, together=together, playing=playing)
+PARTS = dict(tags=tags, bpm=bpm, beats=beats, counting=counting, questions=questions, silent=silent, together=together, playing=playing)
 
 if __name__ == "__main__":
     args = sys.argv[1:]

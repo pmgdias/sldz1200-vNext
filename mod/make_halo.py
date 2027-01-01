@@ -1,4 +1,4 @@
-"""Makes the tables of the main screen HALO, sc/halo_dots.h, from sc/halo_letters.txt. Only needed again if a letter or the ring is to be changed.
+"""Makes the tables of the main screens, sc/halo_dots.h, from sc/halo_letters.txt. Only needed again if a letter or the ring is to be changed.
 
     python make_halo.py [FILE]
 
@@ -11,10 +11,11 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SPACE = dict(t=2, s=3, m=4, l=0)                                      # width of a space
-GAP = dict(t=1, s=1, m=1, l=2)                                        # dots between two letters
+SPACE = dict(t=2, s=3, m=4, l=0, n=5, d=0)                                     # width of a space
+GAP = dict(t=1, s=1, m=1, l=2, n=1, d=1)                                       # dots between two letters
 RADII = 47.5, 50, 51, 52.5, 57, 58.5, 61.5                             # inside is the text; loop, nothing, line of what has been played, rest of the bar, nothing, platter mark
 ZONES = dict(LOOP=0, LINE=2, BAR=3, MARK=5)                             # those with dots of their own
+FREE = 57.5                                                            # radius of the text where there is no ring, one dot before the path of the platter mark
 PADS = 53                                                              # radius on which the discs of the cue pads lie
 
 
@@ -42,9 +43,9 @@ def eighth():
     return zones
 
 
-def chord():
+def chord(radius):
     """for every row outwards from the middle: how many dots of the text area lie on each side"""
-    return [sum((i + .5) ** 2 + (n + .5) ** 2 < RADII[0] ** 2 for i in range(64)) for n in range(47)]
+    return [sum((i + .5) ** 2 + (n + .5) ** 2 < radius ** 2 for i in range(64)) for n in range(int(radius))]
 
 
 def places():
@@ -82,7 +83,7 @@ def header():
         out += f"#define RING_{name} {at}\n"
         at += len(zones[n])
     out += f"#define RING_END {at}\n"
-    return out + table("u8", "chord", chord()) + table("u8", "places", places())
+    return out + table("u8", "chord", chord(RADII[0])) + table("u8", "chord_free", chord(FREE)) + table("u8", "places", places())
 
 
 if __name__ == "__main__":

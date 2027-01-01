@@ -233,7 +233,7 @@ The rows for the original and 1.1.008 come from other songs of the same collecti
 
 ## Exact tempo
 
-**[run]** Since version 1.1.011 the places of the kicks also give the tempo of the song, for [BPM with two digits and the beat jump](modifying.md#beats-per-minute). [`beat.c`](../mod/sc/beat.c) lays a straight line through them, counted in half beats. Measured on 29 December 2026 with the kicks that SC's compiled code finds in 100 songs of the owner, 50 s of each:
+**[run]** Since version 1.1.011 the places of the kicks also give the tempo of the song, for [BPM with two digits](modifying.md#beats-per-minute). [`beat.c`](../mod/sc/beat.c) lays a straight line through them, counted in half beats. Measured on 29 December 2026 with the kicks that SC's compiled code finds in 100 songs of the owner, 50 s of each:
 
 | | Songs |
 |---|---|

@@ -1,15 +1,12 @@
-/* SC processor: the exact tempo of a song on the card, and jumps by whole beats with TRIM - and +.
+/* SC processor: the exact tempo of a song on the card.
 
-   The tempo. pitch.c learns the kick of the song and finds it up to three seconds ahead, always at the same point of the sound. Here a straight line is laid through these places,
+   pitch.c learns the kick of the song and finds it up to three seconds ahead, always at the same point of the sound. Here a straight line is laid through these places,
    counted in half beats: its slope is the length of half a beat. After about 17 s of music that is exact to 0.01 beats per minute. The value of the tag, a whole number, is where it
    begins, and shows which of 64, 128 and 256 is meant. It may be wrong, so an even kick beside the grid counts more. Without a steady kick there is no result.
    Kicks are only compared with each other within a "section": when pitch.c learns a better pattern, all places move by the same few milliseconds. So every section has its own offset,
    but all have the same slope. The numbers come from tests with 60 songs, see docs/pitch-lock.md, "Exact tempo".
 
-   The jump. The DSP goes to any sample if it is told to, and the player follows, as long as the music there is already in memory. Then nothing has to be loaded, and the beat goes on.
-   beat_tick() takes the volume away for about 5 ms, because the two places are never exactly the same. By how much a jump was late is added to the next one.
-
-   Everything runs in the main task, except beat_tick(), which is called every ms by the timer. */
+   Everything runs in the main task. */
 #include "ui.h"
 
 typedef long long s64;
@@ -18,26 +15,16 @@ typedef long long s64;
 /* original program, addresses in fw.ld */
 u32 main_get_ticks(void);                               /* unit 2 ms */
 int play_get_bpm(void);
-void play_req_jump(int bank, int album, int track, int frame);
 extern const struct tag { u32 song; int frame; u32 flags; } play_ring_tags[1500];     /* what is in memory. song: track, album from bit 12, card bit 24 */
 extern volatile u32 play_track_id;                      /* the same for the current song */
-extern volatile int play_position, play_ahead, play_behind;     /* in blocks of 588 samples */
-extern volatile u8 dsp_program;                         /* 0 = the player */
 extern u32 prop_values[];
-
-/* memory of the DSP, by its own addresses, see analysis/notes/dsp_fx_engine.md */
-#define DSP(a) (*(volatile u16 *)(0x40000 + 2 * (a)))
-enum { PART = 0x8B, TARGET = 0xAA, SPEED = 0xAD, GAIN = 0xAE, COMMAND = 0xB4, POSITION = 0xB5, GAIN_NOW = 0xB7, RING_START = 0x7044 };
-enum { SEEK = 0x200, PAUSED = 0x400 };                  /* COMMAND */
 
 #define RING 882000
 #define BLOCK_SIZE 588
 #define SONG 0x1FFFFFF
-#define P_LOOP 0x23
 #define HALF_MINUTE 1323000                             /* samples: this divided by the beats per minute is half a beat */
 #define NEAR 441                                        /* 10 ms: a kick that is farther from the grid is something else */
 #define PLACES 8192                                     /* half beats of a song */
-#define ENOUGH 25                                       /* blocks that have to be in memory behind the target of a jump: 0.33 s */
 
 struct sums { int n; s64 k, r, kk, kr, rr; };           /* k = half beats, r = samples beside the grid */
 
@@ -46,7 +33,7 @@ static struct {
     u32 id, kind;                                       /* the same as the player has it, and the kind of medium */
     int size;                                           /* half a beat in samples as assumed; 0 = not known */
     int half;                                           /* as measured, in 1/256 samples */
-    int sure;                                           /* 1 = good enough for a jump and to correct a wrong tag, 2 = exact to 0.01 */
+    int sure;                                           /* 1 = good enough to correct a wrong tag, 2 = exact to 0.01 */
     int kept;                                           /* the last result with sure = 2; 0 = none */
     int bpm, tag;                                       /* in 0.01, for the display; the value of the tag that belongs to it */
     u8 started, fresh, doubt, finished;                 /* fresh: a new section; doubt: the tag is not to be believed */
@@ -63,11 +50,6 @@ static struct {
 
 static struct { u32 song, medium; int half; } results[64] LARGE;        /* songs of the last hours: these do not have to be measured again */
 static int next_result LARGE;
-
-enum { ORDERED, FADING, MOVED };
-volatile u8 beat_busy __attribute__((section(".bss.fast")));       /* asked for every ms: internal RAM */
-static volatile struct { u8 state, ticks; u16 gain; int distance, to, late; } move LARGE;
-static struct { int beats; u32 until, lit; } wish LARGE;                 /* beats 0 = none. until: then it is given up. lit: so long the display shows the last one */
 
 static int absolute(int v) { return v < 0 ? -v : v; }
 
@@ -325,8 +307,8 @@ int beat_wanted(void)
 /* beats per minute at normal speed in 0.01, from the tag until they are measured; 0 = neither */
 int beat_bpm(void) { return b.bpm; }
 
-/* which song is it? */
-static void follow_song(void)
+/* in every pass of the main loop: which song is it? */
+void beat_step(void)
 {
     u32 song = play_track_id, medium = prop_values[P_MEDIUM_ID], kind = prop_values[P_MEDIUM];
     int i;
@@ -341,7 +323,6 @@ static void follow_song(void)
     b.song = song = kind == 1 && song >> 24 && (song & 0xFFF) < BLOCK ? song : 0;
     b.medium = medium;
     b.size = b.kept = b.doubt = b.finished = b.attempts = b.gaps = b.before = b.heard = b.bpm = b.tag = 0;
-    wish.beats = wish.lit = move.late = 0;
     clear();
     for (i = 0; i < 64; i++)
         if (song && results[i].song == song && results[i].medium == medium) {
@@ -349,159 +330,4 @@ static void follow_song(void)
             b.finished = 1;
         }
     publish();
-}
-
-/* ---- the jump */
-
-static int pointer(int a)                               /* two words that may change while they are read */
-{
-    int high, low;
-    do {
-        high = DSP(a);
-        low = DSP(a + 1);
-    } while (high != DSP(a));
-    return high << 16 | low;
-}
-
-/* half a beat in 1/256 samples, as well as it is known; 0 = not at all */
-static int half_beat(void)
-{
-    int v;
-    if (b.kept || b.sure)
-        return folded(b.kept ? b.kept : b.half);
-    v = b.doubt || !tagged() ? play_get_bpm() : tagged();
-    return v ? (HALF_MINUTE << 8) / v : 0;
-}
-
-/* how many beats TRIM jumps, 0 = not possible: no card, no tempo, or a loop is running */
-int beat_size(void)
-{
-    return b.song && prop_get(P_LOOP) != 1 && (b.kept || b.sure || tagged() || play_get_bpm()) ? 2 << setting(SET_JUMP) : 0;
-}
-
-/* the jump that was just made or is about to be: beats, negative = back; 0 = none */
-int beat_jumping(void)
-{
-    return (int)(wish.lit - main_get_ticks()) > 0 && beat_size() ? wish.beats : 0;
-}
-
-static void done(int waiting)
-{
-    wish.until = 0;
-    wish.lit = waiting ? main_get_ticks() + 500 : main_get_ticks();
-}
-
-/* tries to do what the key has asked for. If the music at the target is not in memory yet, it is tried again in the next pass: later is as good, because it is still a whole number of beats */
-static void try_jump(void)
-{
-    s64 way = (s64)half_beat() * 2 * wish.beats;
-    int distance = (int)((way + 128) >> 8) + move.late, place, frame, rest, ahead, length = prop_get(P_LENGTH);
-    const struct tag *t;
-
-    if (beat_busy)
-        return;
-    if (!beat_size()) {
-        done(0);
-        return;
-    }
-    if (prop_get(P_PLAY) != 1 && DSP(COMMAND) & PAUSED) {               /* it stands still: the original goes there, to the nearest block */
-        rest = play_position * BLOCK_SIZE + distance;
-        frame = (rest + BLOCK_SIZE / 2) / BLOCK_SIZE;
-        if (rest >= 0 && frame < length) {
-            move.late = rest - frame * BLOCK_SIZE;
-            play_req_jump(0, b.song >> 12 & 0xFFF, b.song & 0xFFF, frame);
-            done(1);
-        } else
-            done(0);
-        return;
-    }
-    if (DSP(COMMAND) & (PAUSED | SEEK) || DSP(PART) != 0x6220 || dsp_program)        /* just jumping, or a short loop because there is no music */
-        return;
-    place = (pointer(POSITION) - pointer(RING_START)) / 2;
-    if (place < 0 || place >= RING)
-        return;
-    t = &play_ring_tags[place / BLOCK_SIZE];
-    rest = t->frame * BLOCK_SIZE + place % BLOCK_SIZE + distance;
-    if ((t->song & SONG) != b.song)
-        return;
-    frame = rest / BLOCK_SIZE;
-    if (rest < 0 || frame + ENOUGH >= length) {         /* before the beginning or behind the end */
-        done(0);
-        return;
-    }
-    ahead = frame - play_position;
-    if (ahead > play_ahead - ENOUGH || ahead < 2 - play_behind)
-        return;
-    t = &play_ring_tags[(place + distance + RING) % RING / BLOCK_SIZE];
-    if ((t->song & SONG) != b.song || t->frame != frame || t->flags >> 28 & 1)
-        return;
-    move.distance = distance;
-    move.late = 0;
-    move.state = ORDERED;
-    beat_busy = 1;
-    done(1);
-}
-
-/* TRIM - or + on the main screen */
-void beat_key(int forward)
-{
-    int beats = beat_size();
-    if (!beats)
-        return;
-    wish.beats = forward ? beats : -beats;
-    wish.until = main_get_ticks() + 1500;               /* 3 s */
-    wish.lit = wish.until + 1;
-    try_jump();
-}
-
-/* in every pass of the main loop */
-void beat_step(void)
-{
-    follow_song();
-    if (!wish.until)
-        return;
-    if ((int)(main_get_ticks() - wish.until) >= 0)
-        done(0);
-    else
-        try_jump();
-}
-
-/* every ms while beat_busy is 1, in the interrupt of the timer. While the player moves the position itself, it is paused, and has set the volume to 0: then its order counts */
-void beat_tick(void)
-{
-    int start, place, d;
-    if (DSP(COMMAND) & PAUSED) {
-        beat_busy = 0;
-        return;
-    }
-    start = pointer(RING_START);
-    place = (pointer(POSITION) - start) / 2;
-    if (move.state == ORDERED) {
-        move.gain = DSP(GAIN);
-        DSP(GAIN) = 0;
-        move.ticks = 0;
-        move.state = FADING;
-    } else if (move.state == FADING) {
-        if (DSP(GAIN_NOW) && ++move.ticks < 20) {
-            DSP(GAIN) = 0;                              /* a message of the platter may have turned it up again */
-            return;
-        }
-        d = place + move.distance;
-        d = d < 0 ? d + RING : d >= RING ? d - RING : d;
-        move.to = d;
-        d = start + 2 * d;
-        DSP(TARGET) = d >> 16;
-        DSP(TARGET + 1) = d;
-        DSP(COMMAND) = DSP(COMMAND) | SEEK;
-        move.ticks = 0;
-        move.state = MOVED;
-    } else if (++move.ticks == 1)
-        DSP(GAIN) = move.gain;                          /* not earlier: the DSP needs up to 0.8 ms until it is there */
-    else if (move.ticks == 5) {
-        d = move.to + ((short)DSP(SPEED) * 441 >> 12) - place;          /* where it should be after 5 ms, and where it is */
-        d = d > RING / 2 ? d - RING : d < -RING / 2 ? d + RING : d;
-        if (absolute(d) < 200)
-            move.late = d;
-        beat_busy = 0;
-    }
 }
