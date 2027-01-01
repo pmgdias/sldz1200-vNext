@@ -1,6 +1,6 @@
 """Build an SD card image that the DZ1200 boot loader can read.
 
-    python make_card_image.py card.img [--md FILE] [--sc FILE] [--mb 32]
+    python make_card_image.py card.img [--md FILE] [--sc FILE] [--mb 32] [--label NAME]
 
 The MD boot loader is picky (checked by running its own code, see emu_card.py):
 it wants a FAT12 volume with 512-byte sectors, two FAT copies and at most 512
@@ -26,7 +26,7 @@ import fwimage
 SEC = 512
 
 
-def build(files: dict[str, bytes], mb: int = 32) -> bytes:
+def build(files: dict[str, bytes], mb: int = 32, label: str = "") -> bytes:
     total = mb * 1024 * 1024 // SEC
     start = 64                                     # partition start, aligned to 32 KiB
     vol = total - start
@@ -43,7 +43,7 @@ def build(files: dict[str, bytes], mb: int = 32) -> bytes:
     b[0:11] = b"\xEB\x3C\x90" + b"DZ1200  "
     struct.pack_into("<HBHBHHBHHHII", b, 11, SEC, spc, 1, 2, root, vol if vol < 65536 else 0, 0xF8, spf, 63, 255, start,
                      vol if vol >= 65536 else 0)
-    b[36:62] = b"\x80\x00\x29" + struct.pack("<I", 0x12001200) + b"NO NAME    " + b"FAT12   "
+    b[36:62] = b"\x80\x00\x29" + struct.pack("<I", 0x12001200) + (label or "NO NAME").ljust(11).encode() + b"FAT12   "
     b[510:] = b"\x55\xAA"                          # bytes 62-509 stay zero on purpose
     v = start * SEC
     img[v:v + SEC] = b
@@ -72,6 +72,8 @@ def build(files: dict[str, bytes], mb: int = 32) -> bytes:
         struct.pack_into("<8s3sB10sHHHI", rd, i * 32, base.ljust(8).encode(), ext.ljust(3).encode(), 0x20, b"\0" * 10,
                          0, 0x34D2, c if n else 0, len(body))
         c += n
+    if label:                                      # Windows reads the name of the drive here, not in the boot sector
+        struct.pack_into("<11sB10sHHHI", rd, len(files) * 32, label.ljust(11).encode(), 0x08, b"\0" * 10, 0, 0x34D2, 0, 0)
     for k in range(2):
         img[v + (1 + k * spf) * SEC:v + (1 + (k + 1) * spf) * SEC] = fat
     r = v + (1 + 2 * spf) * SEC
@@ -89,12 +91,13 @@ if __name__ == "__main__":
     ap.add_argument("--md", default=os.path.join(fwimage.FW_DIR, "DZ12MD.DAT"))
     ap.add_argument("--sc", default=os.path.join(fwimage.FW_DIR, "DZ12SC.DAT"))
     ap.add_argument("--mb", type=int, default=32)
+    ap.add_argument("--label", default="", help="name of the card, at most 11 characters: A-Z, 0-9 and _")
     a = ap.parse_args()
     fs = {}
     for side, p in (("MD", a.md), ("SC", a.sc)):
         body = open(p, "rb").read()
         fs[card_name(side, body)] = body
-    out = build(fs, a.mb)
+    out = build(fs, a.mb, a.label)
     open(a.image, "wb").write(out)
     print(f"{a.image}: {len(out) // 1048576} MiB with", ", ".join(f"{n} ({len(b)} bytes)" for n, b in fs.items()))
     print("check it with: python simulate_update.py --card", a.image)

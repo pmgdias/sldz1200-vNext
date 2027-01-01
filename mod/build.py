@@ -4,7 +4,8 @@
 
 Compiles src/ (MD) and sc/ (SC), puts the results behind the original programs and changes the places listed in hooks.py. Writes to out/:
     DZ12MD.DAT, DZ12SC.DAT     the modified files: both belong on the card
-    update-card.img            the same two files as a card image that the updater accepts, for a raw image writer; for any SD card of 128 MB to 2 GB
+    update-card.img            the same two files as a card image that the updater accepts, for a raw image writer; for any SD card of 128 MB to 2 GB. The card is then called
+                               DZ1200_ and the version without dots and leading zeros: DZ1200_1114 for 1.1.014
     version.txt                what the unit shows when it is switched on with these files
     vnext.elf, vnext.map       for debugging and for the tests
     stock/                     the original pair and a card image with it, for the way back
@@ -173,11 +174,11 @@ def write(path, data):
     os.replace(path + ".new", path)
 
 
-def write_set(folder, files):
+def write_set(folder, files, label=""):
     os.makedirs(folder, exist_ok=True)
     for name, data in files.items():
         write(os.path.join(folder, name), data)
-    write(os.path.join(folder, "update-card.img"), make_card_image.build({n: bytes(d) for n, d in files.items()}, 64))
+    write(os.path.join(folder, "update-card.img"), make_card_image.build({n: bytes(d) for n, d in files.items()}, 64, label))
 
 
 def main():
@@ -210,6 +211,9 @@ def main():
     title, kind = f"VNEXT {VERSION}", "320K" if a.only_bitrate else "FULL"
     if len(title) > ROOM[0]:
         die(f"{title!r} is too long for the display")
+    label = "DZ1200_" + "".join(str(int(p)) for p in VERSION.split("."))
+    if len(label) > 11:
+        die(f"{label!r} is too long for the name of a card")
     md.change(*ALBUM_TITLE, branch(ALBUM_TITLE[0], at), "answer to \"album title\": the name of this firmware")
     print(f"new code of SC: {len(blob)} bytes")
     md.append(at, struct.pack("<III", 0xE59F0000, 0xE12FFF1E, at + 12) + title.encode().ljust(32, b"\0"))
@@ -234,7 +238,7 @@ def main():
         if f[:0x10000] != stock[f.name][:0x10000]:
             die(f"{f.name}: the boot loader part has changed")
     check_free(out)
-    write_set(out, {f.name: f for f in (md, sc)})
+    write_set(out, {f.name: f for f in (md, sc)}, label)
     write_set(os.path.join(out, "stock"), stock)
     sums = "".join(f"{f.name}  {len(f)} bytes  SHA-256 {hashlib.sha256(f).hexdigest()}\n" for f in (md, sc))
     write(os.path.join(out, "version.txt"), f"{title}\n{second}\n\n{sums}".encode())

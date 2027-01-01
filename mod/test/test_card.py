@@ -335,8 +335,10 @@ def update_card():
     import make_card_image
     files = {n: open(os.path.join(os.path.dirname(IMAGE), n), "rb").read() for n in ("DZ12MD.DAT", "DZ12SC.DAT")}
     image = open(os.path.join(os.path.dirname(IMAGE), "update-card.img"), "rb").read()
-    ok = expect("image contains the files of this build", image == make_card_image.build(files, 64), True)
-    image = make_card_image.build({**files, "SONG.MP3": mp3(500, 320)}, 64)
+    version = open(os.path.join(os.path.dirname(IMAGE), "version.txt")).readline().split()[1]
+    label = "DZ1200_" + "".join(str(int(p)) for p in version.split("."))
+    ok = expect(f"image contains the files of this build and is called {label}", image == make_card_image.build(files, 64, label), True)
+    image = make_card_image.build({**files, "SONG.MP3": mp3(500, 320)}, 64, label)
     c = Card("sd", 247808, {i // 512: image[i:i + 512] for i in range(0, len(image), 512) if any(image[i:i + 512])})
     u, status = start(c)
     return ok & expect("status, titles, length", (status, titles(u, u.command(9, SD)), u.command(0x0B, SD)), (0, ["SONG"], 500 * 1152 // 588))
