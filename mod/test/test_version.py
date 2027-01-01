@@ -11,6 +11,7 @@ import tempfile
 from mdsim import Unit
 from scscreen import Screens, reach, save
 from test_card import IMAGE, expect
+from test_halo import picture as halo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.dirname(os.path.abspath(IMAGE))
@@ -64,8 +65,7 @@ def shown():
         ok &= expect("  text on the display", [same(s.read(picture, *r)) for r in rows(want)], [same(t) for t in want])
         ok &= expect("  DZ1200 itself looks as before", picture[:0x52 * 128] == a.pictures[7][1][:0x52 * 128], True)
         ok &= expect("  all other pictures, up to the main screen, are the same", [p[1] for p in s.pictures[:8]] == [p[1] for p in a.pictures[:8]], True)
-        rest = lambda p: p[:128 * 19] + p[128 * 44:128 * 81]             # without artist, title, BPM, tempo, track number and CUE BANK, see test_names.py
-        ok &= expect("  main screen, too, except for the new lines", [rest(p[1]) for p in s.pictures[9:]] == [rest(p[1]) for p in a.pictures[8:]], True)
+        ok &= expect("  then the main screen HALO, which says that there is no disc", s.pictures[9][1] == halo(None, nothing="NO DISC", card=False), True)
         far = reach(picture, 0x52), reach(a.pictures[8][1], 0x60)
         print(f"         distance from the middle of the display: {far[0]:.0f} dots (lowest lines of the original main screen: {far[1]:.0f})")
         ok &= expect("  not nearer to the edge than those, clear of the corner that shows card access",
